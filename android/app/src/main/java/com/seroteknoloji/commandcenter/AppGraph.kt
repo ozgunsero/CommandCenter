@@ -61,6 +61,7 @@ class AppGraph private constructor(val context: Context) {
     val profiles = ProfileRepository(context)
     val settings = SettingsRepository(context)
     val transfers = TransferRepository(context)
+    val appOrder = com.seroteknoloji.commandcenter.data.AppOrderStore(context)
     val connections by lazy { ConnectionManager(context, profiles, signer) }
     val pairing by lazy { PairingFlow(signer) }
     val updater by lazy { com.seroteknoloji.commandcenter.update.AppUpdater(context).also { com.seroteknoloji.commandcenter.update.AppUpdater.instance = it } }

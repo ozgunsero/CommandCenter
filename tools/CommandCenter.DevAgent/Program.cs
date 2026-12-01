@@ -16,7 +16,14 @@ Directory.CreateDirectory(data);
 var cfg = new AgentConfig
 {
     PcName = "DEV-AGENT", Port = port, MdnsEnabled = false, UsbEnabled = false, IncludeStartMenu = false,
-    Apps = [new AppEntry { Id = "notepad", Name = "Not Defteri", Kind = "exe", Target = @"C:\Windows\System32\notepad.exe" }],
+    Apps =
+    [
+        new AppEntry { Id = "notepad", Name = "Not Defteri", Kind = "exe", Target = @"C:\Windows\System32\notepad.exe" },
+        new AppEntry { Id = "calc", Name = "Hesap Makinesi", Kind = "exe", Target = @"C:\Windows\System32\calc.exe" },
+        new AppEntry { Id = "mspaint", Name = "Paint", Kind = "exe", Target = @"C:\Windows\System32\mspaint.exe" },
+        new AppEntry { Id = "cmd", Name = "Komut İstemi", Kind = "exe", Target = @"C:\Windows\System32\cmd.exe" },
+        new AppEntry { Id = "explorer", Name = "Dosya Gezgini", Kind = "exe", Target = @"C:\Windows\explorer.exe" },
+    ],
     Macros = [new MacroDef { Id = "wait", Name = "Bekle", ColorRole = "active", Steps = [new MacroStep { Type = "wait", Ms = 300 }] }],
 };
 foreach (var k in cfg.Transfers.Folders.Keys.ToList()) cfg.Transfers.Folders[k] = Path.Combine(data, "received", "{category}");

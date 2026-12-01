@@ -2,6 +2,7 @@ package com.seroteknoloji.commandcenter.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -102,6 +103,21 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.zIndex
+import com.seroteknoloji.commandcenter.data.AppOrderStore
 
 private data class PowerChoice(val action: String, val label: String, val icon: BrandIconDef, val confirm: String?)
 
@@ -127,6 +143,28 @@ fun ControlTab(graph: AppGraph, state: ConnState, snackbar: SnackbarHostState) {
     var confirm by remember { mutableStateOf<PowerChoice?>(null) }
     var closeWindow by remember { mutableStateOf<WindowInfo?>(null) }
     val running = remember { mutableStateMapOf<String, Float>() }   // macroId → ilerleme
+
+    // ── Uygulama sırası (telefonda, PC başına) ve sürükle-bırak durumu ──
+    val pcId = c.profile.pcId
+    val savedOrder by remember(pcId) { graph.appOrder.order(pcId) }.collectAsState(initial = emptyList())
+    var ordered by remember { mutableStateOf<List<AppInfo>>(emptyList()) }
+    var draggingId by remember { mutableStateOf<String?>(null) }
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    var arranging by remember { mutableStateOf(false) }
+    val gridState = rememberLazyGridState()
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(apps, savedOrder) { if (draggingId == null) ordered = AppOrderStore.apply(apps.orEmpty(), savedOrder) { it.appId } }
+    val currentOrdered by rememberUpdatedState(ordered)
+
+    fun persist(list: List<AppInfo>) = scope.launch { graph.appOrder.save(pcId, list.map { it.appId }) }
+    fun moveBy(id: String, delta: Int) {
+        val from = ordered.indexOfFirst { it.appId == id }
+        val to = (from + delta).coerceIn(0, ordered.lastIndex)
+        if (from < 0 || from == to) return
+        ordered = AppOrderStore.move(ordered, from, to)
+        persist(ordered)
+        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+    }
 
     fun act(success: String? = null, block: suspend () -> Unit) = scope.launch {
         runCatching { block() }.onSuccess { success?.let { snackbar.showSnackbar(it) } }.onFailure { snackbar.showSnackbar(it.message ?: "İşlem başarısız") }
@@ -154,7 +192,7 @@ fun ControlTab(graph: AppGraph, state: ConnState, snackbar: SnackbarHostState) {
 
     val columns = when (widthLevel()) { 3 -> 4; 2 -> 3; else -> 2 }
     val full = GridItemSpan(columns)
-    LazyVerticalGrid(GridCells.Fixed(columns), contentPadding = PaddingValues(16.dp), horizontalArrangement = GridSpacing, verticalArrangement = GridSpacing, modifier = Modifier.fillMaxSize()) {
+    LazyVerticalGrid(GridCells.Fixed(columns), state = gridState, contentPadding = PaddingValues(16.dp), horizontalArrangement = GridSpacing, verticalArrangement = GridSpacing, modifier = Modifier.fillMaxSize()) {
 
         // ── Medya ve ses (tek elle erişim için en üstte) ──
         if (Scopes.MEDIA_CONTROL in scopes) {
@@ -216,15 +254,76 @@ fun ControlTab(graph: AppGraph, state: ConnState, snackbar: SnackbarHostState) {
         if (Scopes.APPS_LAUNCH in scopes) {
             item(span = { full }) {
                 SectionHeader("Uygulamalar") {
-                    IconButton(onClick = { reload++ }) { Icon(Icons.Filled.Refresh, "Listeyi yenile") }
+                    if (arranging && savedOrder.isNotEmpty())
+                        TextButton(onClick = { scope.launch { graph.appOrder.reset(pcId) } }) { Text("Varsayılan sıra") }
+                    TextButton(onClick = { arranging = !arranging }) { Text(if (arranging) "Bitti" else "Sırala") }
+                    if (!arranging) IconButton(onClick = { reload++ }) { Icon(Icons.Filled.Refresh, "Listeyi yenile") }
                 }
             }
             val list = apps
             if (list == null) item(span = { full }) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             else if (list.isEmpty()) item(span = { full }) { EmptyState(BrandIconData.apps, "Uygulama yok", "PC'de Uygulamalar ve makrolar → Uygulama ekle.") }
-            else list.take(if (columns == 2) 40 else 80).forEach { a ->
-                item(key = "a-${a.appId}") {
-                    AppTile(graph, c, a) { act("${a.name} açılıyor") { graph.connections.call<AppsLaunch, LaunchResult>(Ops.APPS_LAUNCH, AppsLaunch(a.appId)) } }
+            else {
+                item(span = { full }) {
+                    Text(if (arranging) "Okları kullanın ya da kartı basılı tutup sürükleyin. Sıra bu telefonda saklanır."
+                         else "Yerini değiştirmek için bir uygulamaya basılı tutup sürükleyin.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                ordered.take(if (columns == 2) 40 else 80).forEachIndexed { index, a ->
+                    item(key = "a-${a.appId}") {
+                        val dragging = draggingId == a.appId
+                        val lastIndex = minOf(ordered.lastIndex, if (columns == 2) 39 else 79)
+                        Box(
+                            (if (dragging) Modifier.zIndex(1f).graphicsLayer {
+                                translationX = dragOffset.x; translationY = dragOffset.y
+                                scaleX = 1.05f; scaleY = 1.05f; shadowElevation = 12f
+                            } else Modifier.animateItem())
+                                .semantics {
+                                    customActions = listOfNotNull(
+                                        if (index > 0) CustomAccessibilityAction("Sola taşı") { moveBy(a.appId, -1); true } else null,
+                                        if (index < lastIndex) CustomAccessibilityAction("Sağa taşı") { moveBy(a.appId, 1); true } else null,
+                                        if (index > 0) CustomAccessibilityAction("Başa taşı") { moveBy(a.appId, -index); true } else null,
+                                    )
+                                }
+                                .pointerInput(a.appId) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = {
+                                            draggingId = a.appId; dragOffset = Offset.Zero
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        },
+                                        onDrag = { change, amount ->
+                                            change.consume()
+                                            dragOffset += amount
+                                            val infos = gridState.layoutInfo.visibleItemsInfo
+                                            val me = infos.firstOrNull { it.key == "a-${a.appId}" } ?: return@detectDragGesturesAfterLongPress
+                                            val center = Offset(me.offset.x + me.size.width / 2f + dragOffset.x, me.offset.y + me.size.height / 2f + dragOffset.y)
+                                            val target = infos.firstOrNull { info ->
+                                                (info.key as? String)?.startsWith("a-") == true && info.key != me.key &&
+                                                    center.x in info.offset.x.toFloat()..(info.offset.x + info.size.width).toFloat() &&
+                                                    center.y in info.offset.y.toFloat()..(info.offset.y + info.size.height).toFloat()
+                                            } ?: return@detectDragGesturesAfterLongPress
+                                            val list0 = currentOrdered
+                                            val from = list0.indexOfFirst { it.appId == a.appId }
+                                            val to = list0.indexOfFirst { "a-${it.appId}" == target.key }
+                                            if (from >= 0 && to >= 0) {
+                                                ordered = AppOrderStore.move(list0, from, to)
+                                                // Kart hedefin yerine geçecek: parmağın altındaki konumu korumak için kaydırmayı düzelt.
+                                                dragOffset += Offset((me.offset.x - target.offset.x).toFloat(), (me.offset.y - target.offset.y).toFloat())
+                                                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                            }
+                                        },
+                                        onDragEnd = { draggingId = null; dragOffset = Offset.Zero; persist(currentOrdered) },
+                                        onDragCancel = { draggingId = null; dragOffset = Offset.Zero; persist(currentOrdered) },
+                                    )
+                                },
+                        ) {
+                            AppTile(graph, c, a, lifted = dragging,
+                                arrange = if (arranging) ({ d -> moveBy(a.appId, d) }) else null,
+                                canLeft = index > 0, canRight = index < lastIndex) {
+                                if (!arranging) act("${a.name} açılıyor") { graph.connections.call<AppsLaunch, LaunchResult>(Ops.APPS_LAUNCH, AppsLaunch(a.appId)) }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -312,7 +411,11 @@ private fun MacroCard(m: MacroInfo, progress: Float?, onRun: () -> Unit) {
 private val iconCache = ConcurrentHashMap<String, ImageBitmap>()
 
 @Composable
-private fun AppTile(graph: AppGraph, c: ConnState.Connected, a: AppInfo, onLaunch: () -> Unit) {
+private fun AppTile(
+    graph: AppGraph, c: ConnState.Connected, a: AppInfo,
+    lifted: Boolean = false, arrange: ((Int) -> Unit)? = null, canLeft: Boolean = false, canRight: Boolean = false,
+    onLaunch: () -> Unit,
+) {
     val icon by produceState<ImageBitmap?>(iconCache[a.iconUrl ?: ""], a.iconUrl) {
         val url = a.iconUrl ?: return@produceState
         iconCache[url]?.let { value = it; return@produceState }
@@ -325,7 +428,10 @@ private fun AppTile(graph: AppGraph, c: ConnState.Connected, a: AppInfo, onLaunc
             }.getOrNull()
         }?.also { iconCache[url] = it }
     }
-    FlatCard(Modifier.fillMaxWidth().semantics { contentDescription = "${a.name} uygulamasını aç" + if (a.running) ", çalışıyor" else "" }, onClick = onLaunch) {
+    val border = if (lifted) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)) else Modifier
+    FlatCard(Modifier.fillMaxWidth().then(border).semantics {
+        contentDescription = (if (arrange != null) "${a.name}, sıralama modunda" else "${a.name} uygulamasını aç") + if (a.running) ", çalışıyor" else ""
+    }, onClick = onLaunch) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val bmp = icon
             if (bmp != null) Image(bmp, null, Modifier.size(28.dp)) else BrandIcon(if (a.kind == "url") BrandIconData.globe else BrandIconData.apps, size = 24.dp)
@@ -333,5 +439,9 @@ private fun AppTile(graph: AppGraph, c: ConnState.Connected, a: AppInfo, onLaunc
             if (a.running) Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(LocalStatus.current.ok))
         }
         Text(a.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp).height(40.dp))
+        if (arrange != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            IconButton(onClick = { arrange(-1) }, enabled = canLeft) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "${a.name}: sola taşı") }
+            IconButton(onClick = { arrange(1) }, enabled = canRight) { Icon(Icons.AutoMirrored.Filled.ArrowForward, "${a.name}: sağa taşı") }
+        }
     }
 }

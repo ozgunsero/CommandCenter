@@ -84,3 +84,16 @@ class CategoryTest {
         assertEquals("other", TransferRepository.category(null, "x.bin"))
     }
 }
+
+class AppOrderTest {
+    private val ids = listOf("a", "b", "c", "d")
+    @Test fun appliesSavedOrderAndKeepsNewAppsAtEnd() =
+        assertEquals(listOf("c", "a", "b", "d"), com.seroteknoloji.commandcenter.data.AppOrderStore.apply(ids, listOf("c", "x", "a")) { it })
+    @Test fun emptySavedOrderKeepsServerOrder() =
+        assertEquals(ids, com.seroteknoloji.commandcenter.data.AppOrderStore.apply(ids, emptyList()) { it })
+    @Test fun movesItem() {
+        assertEquals(listOf("b", "c", "a", "d"), com.seroteknoloji.commandcenter.data.AppOrderStore.move(ids, 0, 2))
+        assertEquals(listOf("d", "a", "b", "c"), com.seroteknoloji.commandcenter.data.AppOrderStore.move(ids, 3, 0))
+        assertEquals(ids, com.seroteknoloji.commandcenter.data.AppOrderStore.move(ids, 1, 9))
+    }
+}
