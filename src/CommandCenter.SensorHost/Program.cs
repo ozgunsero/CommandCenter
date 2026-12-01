@@ -31,7 +31,7 @@ internal sealed class SensorBroadcaster(ILogger<SensorBroadcaster> log) : Backgr
             {
                 sensors ??= new HardwareSensors();
                 var r = sensors.Read();
-                var line = SensorPipe.Serialize(new SensorPipe.Message(r.Cpu, r.Gpus, r.StorageTemps, r.CpuName, elevated));
+                var line = SensorPipe.Serialize(new SensorPipe.Message(r.Cpu, r.Gpus, r.Storage, r.CpuName, elevated));
                 List<StreamWriter> snapshot;
                 lock (_gate) snapshot = [.. _clients];
                 foreach (var w in snapshot)

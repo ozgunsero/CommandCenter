@@ -11,7 +11,7 @@ public static class SensorPipe
 {
     public const string Name = "ccbridge-sensors";
 
-    public sealed record Message(CpuMetrics? Cpu, IReadOnlyList<GpuMetrics> Gpus, IReadOnlyList<double?> StorageTemps, string? CpuName, bool Elevated);
+    public sealed record Message(CpuMetrics? Cpu, IReadOnlyList<GpuMetrics> Gpus, IReadOnlyList<StorageReading>? Storage, string? CpuName, bool Elevated);
 
     public static NamedPipeServerStream CreateServer()
     {

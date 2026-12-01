@@ -27,7 +27,7 @@ public sealed class HardwareSensors : IDisposable
         _computer.Open();
     }
 
-    public sealed record Reading(CpuMetrics? Cpu, IReadOnlyList<GpuMetrics> Gpus, IReadOnlyList<double?> StorageTemps, string? CpuName);
+    public sealed record Reading(CpuMetrics? Cpu, IReadOnlyList<GpuMetrics> Gpus, IReadOnlyList<StorageReading> Storage, string? CpuName);
 
     public Reading Read()
     {
@@ -36,7 +36,7 @@ public sealed class HardwareSensors : IDisposable
             CpuMetrics? cpu = null;
             string? cpuName = null;
             var gpus = new List<GpuMetrics>();
-            var storageTemps = new List<double?>();
+            var storage = new List<StorageReading>();
             var gpuIndex = 0;
 
             foreach (var hw in _computer.Hardware)
@@ -55,11 +55,12 @@ public sealed class HardwareSensors : IDisposable
                         gpus.Add(ReadGpu($"gpu{gpuIndex++}", hw.Name, sensors));
                         break;
                     case HardwareType.Storage:
-                        storageTemps.Add(First(sensors, SensorType.Temperature, "Temperature", "Composite Temperature", null));
+                        storage.Add(new StorageReading(hw.Name, hw.Identifier.ToString(),
+                            First(sensors, SensorType.Temperature, "Temperature", "Composite Temperature", null)));
                         break;
                 }
             }
-            return new Reading(cpu, gpus, storageTemps, cpuName);
+            return new Reading(cpu, gpus, storage, cpuName);
         }
     }
 

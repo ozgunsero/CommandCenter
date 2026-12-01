@@ -74,18 +74,18 @@ public sealed class TelemetryHub : IDisposable
     {
         CpuMetrics? cpu = null;
         IReadOnlyList<GpuMetrics> gpus = [];
-        IReadOnlyList<double?> storageTemps = [];
+        IReadOnlyList<StorageReading> storage = [];
 
         if (_pipe.Latest is { } m)
         {
             Source = "service";
-            cpu = m.Cpu; gpus = m.Gpus; storageTemps = m.StorageTemps; CpuName = m.CpuName;
+            cpu = m.Cpu; gpus = m.Gpus; storage = m.Storage ?? []; CpuName = m.CpuName;
         }
         else if (_inProc.Value is { } hw)
         {
             Source = "inproc";
             var r = hw.Read();
-            cpu = r.Cpu; gpus = r.Gpus; storageTemps = r.StorageTemps; CpuName = r.CpuName;
+            cpu = r.Cpu; gpus = r.Gpus; storage = r.Storage; CpuName = r.CpuName;
         }
         else Source = "basic";
 
@@ -98,7 +98,7 @@ public sealed class TelemetryHub : IDisposable
             Cpu = cpu,
             Gpu = gpus,
             Ram = SystemMetrics.Ram(),
-            Disk = _system.Disks(storageTemps),
+            Disk = _system.Disks(storage),
             Net = _system.Network(),
         };
     }

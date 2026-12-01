@@ -9,6 +9,7 @@ namespace CommandCenter.Sensors;
 public sealed class SystemMetrics : IDisposable
 {
     private readonly Dictionary<string, (PerformanceCounter Read, PerformanceCounter Write)> _disk = [];
+    private readonly DiskMap _diskMap = new();
     private PerformanceCounter? _cpuTotal;
     private Dictionary<string, (long Rx, long Tx)> _lastNet = [];
     private long _lastNetTicks;
@@ -37,11 +38,9 @@ public sealed class SystemMetrics : IDisposable
         };
     }
 
-    public List<DiskMetrics> Disks(IReadOnlyList<double?> physicalTemps)
+    public List<DiskMetrics> Disks(IReadOnlyList<StorageReading> storage)
     {
         var list = new List<DiskMetrics>();
-        // Tek fiziksel disk varsa sıcaklığı tüm bölümlere yansıtılır; çoklu diskte eşleme yapılamadığından null.
-        double? sharedTemp = physicalTemps.Count == 1 ? physicalTemps[0] : null;
         foreach (var d in DriveInfo.GetDrives())
         {
             if (d.DriveType != DriveType.Fixed || !d.IsReady) continue;
@@ -67,7 +66,7 @@ public sealed class SystemMetrics : IDisposable
                 UsedPct = d.TotalSize > 0 ? Math.Round((d.TotalSize - d.TotalFreeSpace) * 100.0 / d.TotalSize, 1) : null,
                 ReadBps = r,
                 WriteBps = w,
-                Temp = sharedTemp,
+                Temp = _diskMap.TempFor(id, storage),
             });
         }
         return list;
