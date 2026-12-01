@@ -2,40 +2,48 @@ package com.seroteknoloji.commandcenter.ui.screens
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.seroteknoloji.commandcenter.AppGraph
 import com.seroteknoloji.commandcenter.net.ConnState
+import com.seroteknoloji.commandcenter.protocol.AlertRule
 import com.seroteknoloji.commandcenter.protocol.Scopes
 import com.seroteknoloji.commandcenter.protocol.TelemetryFrame
 import com.seroteknoloji.commandcenter.ui.Fmt
 import com.seroteknoloji.commandcenter.ui.components.EmptyState
+import com.seroteknoloji.commandcenter.ui.components.GaugeCard
 import com.seroteknoloji.commandcenter.ui.components.InfoBanner
 import com.seroteknoloji.commandcenter.ui.components.MetricCard
 import com.seroteknoloji.commandcenter.ui.components.SectionHeader
 import com.seroteknoloji.commandcenter.ui.icons.BrandIconData
-import kotlinx.coroutines.delay
+import com.seroteknoloji.commandcenter.ui.icons.BrandIconDef
+import kotlin.math.roundToInt
 
+/** Panel: panel ikonundaki gibi ibreli göstergeler (kullanım ya da sıcaklık), ağ kartı, uyarılar ve kurallar. */
 @Composable
 fun DashboardTab(graph: AppGraph, state: ConnState, onOpenPcs: () -> Unit) {
     val frame by graph.connections.telemetry.collectAsState()
     val history by graph.connections.history.collectAsState()
     val alerts by graph.connections.alerts.collectAsState()
+    val rules by graph.connections.alertRules.collectAsState()
     val info by graph.connections.systemInfo.collectAsState()
-    val now = remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { delay(1000); now.longValue = System.currentTimeMillis() } }
+    var tempMode by rememberSaveable { mutableStateOf(false) }
     val columns = when (widthLevel()) { 3 -> 4; 2 -> 3; else -> 2 }
     val full = GridItemSpan(columns)
     val connected = state as? ConnState.Connected
@@ -69,14 +77,27 @@ fun DashboardTab(graph: AppGraph, state: ConnState, onOpenPcs: () -> Unit) {
         if (f == null) {
             if (connected != null) item(span = { full }) { Text("Sensörler okunuyor…", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp)) }
         } else {
-            metricItems(f, history, alerts.map { it.metric }.toSet()).forEach { m ->
-                item(key = m.key) {
-                    MetricCard(m.icon, m.title, m.value, m.unit, m.secondary, m.role, m.status, m.history, max = m.max, threshold = m.threshold)
+            item(span = { full }) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SegmentedButton(selected = !tempMode, onClick = { tempMode = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("Kullanım") }
+                    SegmentedButton(selected = tempMode, onClick = { tempMode = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("Sıcaklık") }
+                }
+            }
+            gauges(f, rules, alerts.map { it.metric }.toSet(), tempMode).forEach { g ->
+                item(key = g.key) {
+                    GaugeCard(g.icon, g.title, g.value, g.max, g.threshold, g.valueText, g.unit, g.secondary, g.role, g.status, g.a11y)
+                }
+            }
+            f.net?.takeIf { it.isNotEmpty() }?.let { n ->
+                item(span = { full }, key = "net") {
+                    val rx = n.sumOf { it.rxBps ?: 0.0 }; val tx = n.sumOf { it.txBps ?: 0.0 }
+                    val (v, u) = Fmt.rate(rx)
+                    MetricCard(BrandIconData.network, "Ağ", v, "$u ↓", "Yükleme ${Fmt.rate(tx).let { "${it.first} ${it.second}" }} ↑", "active", "Aktif",
+                        history.map { fr -> fr.net?.sumOf { it.rxBps ?: 0.0 } }, max = 1.0)
                 }
             }
             item(span = { full }) {
-                val stale = connected == null
-                Text(if (stale) "Son bilinen değerler" else "Canlı · ${Fmt.transport(connected?.transport)}",
+                Text(if (connected == null) "Son bilinen değerler" else "Canlı · ${Fmt.transport(connected.transport)}",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -95,44 +116,51 @@ fun DashboardTab(graph: AppGraph, state: ConnState, onOpenPcs: () -> Unit) {
     }
 }
 
-private data class MetricItem(
-    val key: String, val icon: com.seroteknoloji.commandcenter.ui.icons.BrandIconDef, val title: String, val value: String, val unit: String,
-    val secondary: String, val role: String, val status: String, val history: List<Double?>, val max: Double = 100.0, val threshold: Double? = null,
+private data class GaugeItem(
+    val key: String, val icon: BrandIconDef, val title: String, val value: Double?, val max: Double, val threshold: Double?,
+    val valueText: String, val unit: String, val secondary: String, val role: String, val status: String, val a11y: String,
 )
 
-private fun metricItems(f: TelemetryFrame, h: List<TelemetryFrame>, alerted: Set<String>): List<MetricItem> {
-    fun state(metric: String, v: Double?, warnAbove: Double? = null): Pair<String, String> = when {
-        metric in alerted -> "warn" to "Eşik aşıldı"
-        v == null -> "neutral" to "Veri yok"
-        warnAbove != null && v > warnAbove -> "warn" to "Yüksek"
-        else -> "ok" to "Normal"
+/** Etkin "üstünde" kurallar içinde en düşük eşik (uyarının başladığı nokta). */
+private fun thresholdFor(rules: List<AlertRule>, vararg metrics: String): Double? =
+    rules.filter { it.enabled && it.op.startsWith(">") && metrics.any { m -> it.metric == m || it.metric.startsWith(m.substringBefore('.') + "[") && it.metric.endsWith("." + m.substringAfter('.')) } }
+        .minOfOrNull { it.value }
+
+private fun gauges(f: TelemetryFrame, rules: List<AlertRule>, alerted: Set<String>, tempMode: Boolean): List<GaugeItem> {
+    fun pct(v: Double?) = v?.roundToInt()?.toString() ?: "—"
+    fun item(key: String, icon: BrandIconDef, title: String, metric: String, value: Double?, unit: String, secondary: String, kind: String): GaugeItem {
+        val threshold = thresholdFor(rules, metric)
+        val over = value != null && threshold != null && value >= threshold
+        val (role, status) = when {
+            metric in alerted || over -> "warn" to "Eşik aşıldı"
+            value == null -> "neutral" to "Veri yok"
+            else -> "ok" to "Normal"
+        }
+        val spoken = if (value == null) "veri yok" else if (unit == "°C") "${value.roundToInt()} derece" else "yüzde ${value.roundToInt()}"
+        val limit = threshold?.let { if (unit == "°C") ", sınır ${it.roundToInt()} derece" else ", sınır yüzde ${it.roundToInt()}" } ?: ""
+        return GaugeItem(key, icon, title, value, 100.0, threshold, pct(value), if (unit == "%") "%" else unit, secondary, role, status,
+            "$title $kind $spoken$limit, $status. $secondary")
     }
-    val items = mutableListOf<MetricItem>()
-    f.cpu?.let { c ->
-        val (r, s) = state("cpu.temp", c.temp ?: c.load)
-        items += MetricItem("cpu", BrandIconData.cpu, "CPU", Fmt.pct(c.load), "%",
-            "Sıcaklık ${Fmt.temp(c.temp)}" + (c.clockMhz?.let { " · ${"%.2f".format(it / 1000)} GHz" } ?: ""), r, s, h.map { it.cpu?.load })
+
+    val list = mutableListOf<GaugeItem>()
+    val c = f.cpu
+    val g = f.gpu?.firstOrNull()
+    val r = f.ram
+    val d = f.disk?.firstOrNull()
+    val clock = c?.clockMhz?.let { " · ${String.format(java.util.Locale.forLanguageTag("tr-TR"), "%.2f", it / 1000)} GHz" } ?: ""
+
+    if (!tempMode) {
+        if (c != null) list += item("cpu", BrandIconData.cpu, "CPU", "cpu.load", c.load, "%", (listOfNotNull(c.temp?.let { Fmt.temp(it) }).joinToString() + clock).removePrefix(" · ").ifBlank { "—" }, "kullanımı")
+        if (g != null) list += item("gpu", BrandIconData.gpu, "GPU", "gpu.load", g.load, "%",
+            listOfNotNull(g.temp?.let { Fmt.temp(it) }, g.vramUsedMb?.let { "VRAM ${Fmt.mb(it)}" }).joinToString(" · ").ifBlank { g.name ?: "" }, "kullanımı")
+        if (r != null) list += item("ram", BrandIconData.ram, "RAM", "ram.used_pct", r.usedPct, "%", "${Fmt.mb(r.usedMb)} / ${Fmt.mb(r.totalMb)}", "kullanımı")
+        if (d != null) list += item("disk", BrandIconData.disk, "Disk ${d.id}", "disk.used_pct", d.usedPct, "%", listOfNotNull("dolu", d.temp?.let { Fmt.temp(it) }).joinToString(" · "), "doluluğu")
+    } else {
+        if (c != null) list += item("cpu", BrandIconData.temperature, "CPU", "cpu.temp", c.temp, "°C", "Yük %${pct(c.load)}$clock", "sıcaklığı")
+        if (g != null) list += item("gpu", BrandIconData.temperature, "GPU", "gpu.temp", g.temp, "°C",
+            listOfNotNull("Yük %${pct(g.load)}", g.fanPct?.let { "Fan %${it.roundToInt()}" }).joinToString(" · "), "sıcaklığı")
+        if (d != null) list += item("disk", BrandIconData.temperature, "Disk ${d.id}", "disk.temp", d.temp, "°C", "Doluluk %${pct(d.usedPct)}", "sıcaklığı")
+        if (r != null) list += item("ram", BrandIconData.ram, "RAM", "ram.used_pct", r.usedPct, "%", "${Fmt.mb(r.usedMb)} / ${Fmt.mb(r.totalMb)}", "kullanımı")
     }
-    f.gpu?.firstOrNull()?.let { g ->
-        val (r, s) = state("gpu.temp", g.temp ?: g.load)
-        items += MetricItem("gpu", BrandIconData.gpu, "GPU", Fmt.pct(g.load), "%",
-            listOfNotNull(g.temp?.let { Fmt.temp(it) }, g.vramUsedMb?.let { "VRAM ${Fmt.mb(it)}" }).joinToString(" · ").ifBlank { g.name ?: "" }, r, s, h.map { it.gpu?.firstOrNull()?.load })
-    }
-    f.ram?.let { m ->
-        val (r, s) = state("ram.used_pct", m.usedPct)
-        items += MetricItem("ram", BrandIconData.ram, "RAM", Fmt.pct(m.usedPct), "%", "${Fmt.mb(m.usedMb)} / ${Fmt.mb(m.totalMb)}", r, s, h.map { it.ram?.usedPct }, threshold = 92.0)
-    }
-    f.net?.takeIf { it.isNotEmpty() }?.let { n ->
-        val rx = n.sumOf { it.rxBps ?: 0.0 }; val tx = n.sumOf { it.txBps ?: 0.0 }
-        val (v, u) = Fmt.rate(rx)
-        items += MetricItem("net", BrandIconData.network, "Ağ", v, "$u ↓", "Yükleme ${Fmt.rate(tx).let { "${it.first} ${it.second}" }}", "active", "Aktif",
-            h.map { fr -> fr.net?.sumOf { it.rxBps ?: 0.0 } }, max = 1.0)
-    }
-    f.disk?.firstOrNull()?.let { d ->
-        val (r, s) = state("disk.temp", d.usedPct, warnAbove = 90.0)
-        items += MetricItem("disk", BrandIconData.disk, "Disk ${d.id}", Fmt.pct(d.usedPct), "% dolu",
-            listOfNotNull(d.temp?.let { Fmt.temp(it) }, "yazma ${Fmt.rate(d.writeBps).let { "${it.first} ${it.second}" }}").joinToString(" · "), r, s,
-            h.map { fr -> fr.disk?.firstOrNull { it.id == d.id }?.writeBps?.let { w -> minOf(100.0, w / 1e6) } })
-    }
-    return items
+    return list
 }

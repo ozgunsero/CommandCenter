@@ -30,6 +30,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -150,7 +151,11 @@ private val Metrics = listOf("cpu.temp", "cpu.load", "gpu.temp", "gpu.load", "gp
 @Composable
 fun AlertRulesSection(graph: AppGraph) {
     val scope = rememberCoroutineScope()
+    val sharedRules by graph.connections.alertRules.collectAsState()
     var rules by remember { mutableStateOf<List<AlertRule>?>(null) }
+    LaunchedEffect(sharedRules) { if (sharedRules.isNotEmpty()) rules = sharedRules }
+    // Kural değişince panel göstergeleri de güncellensin.
+    LaunchedEffect(rules) { rules?.let { graph.connections.setAlertRules(it) } }
     var editing by remember { mutableStateOf<AlertRule?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -168,7 +173,8 @@ fun AlertRulesSection(graph: AppGraph) {
                 if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 ListRow(if (r.severity == "critical") BrandIconData.alert else BrandIconData.temperature,
                     "${Fmt.metricName(r.metric)} ${r.op} ${Fmt.metric(r.metric, r.value)}",
-                    "${if (r.severity == "critical") "Kritik" else "Uyarı"} · ${r.forMs / 1000} sn" + (r.clearBelow?.let { " · ${Fmt.metric(r.metric, it)} altında kapanır" } ?: "")) {
+                    "${if (r.severity == "critical") "Kritik" else "Uyarı"} · ${r.forMs / 1000} sn" + (r.clearBelow?.let { " · ${Fmt.metric(r.metric, it)} altında kapanır" } ?: ""),
+                    titleLines = 2) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Switch(r.enabled, onCheckedChange = { on ->
                             scope.launch { runCatching { rules = graph.connections.call<AlertRule, AlertRules>(Ops.ALERTS_SET, r.copy(enabled = on)).rules } }

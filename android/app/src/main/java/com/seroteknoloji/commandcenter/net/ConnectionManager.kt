@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 
 sealed interface ConnState {
@@ -66,6 +67,10 @@ class ConnectionManager(
     private val _alerts = MutableStateFlow<List<AlertRaised>>(emptyList())
     private val _events = MutableSharedFlow<Envelope>(extraBufferCapacity = 32)
     private val _systemInfo = MutableStateFlow<SystemInfo?>(null)
+    private val _alertRules = MutableStateFlow<List<com.seroteknoloji.commandcenter.protocol.AlertRule>>(emptyList())
+    /** PC'deki eşik kuralları (göstergelerin eşik işaretleri ve kural listesi aynı kaynağı kullanır). */
+    val alertRules: StateFlow<List<com.seroteknoloji.commandcenter.protocol.AlertRule>> = _alertRules
+    fun setAlertRules(rules: List<com.seroteknoloji.commandcenter.protocol.AlertRule>) { _alertRules.value = rules }
     private val _updateInfo = MutableStateFlow<com.seroteknoloji.commandcenter.protocol.UpdateInfo?>(null)
     /** PC'nin bildirdiği güncelleme durumu (PC sürümü + telefona sunulan APK). */
     val updateInfo: StateFlow<com.seroteknoloji.commandcenter.protocol.UpdateInfo?> = _updateInfo
@@ -201,8 +206,20 @@ class ConnectionManager(
             launch {
                 runCatching { _systemInfo.value = c.request<Empty, SystemInfo>(Ops.SYSTEM_INFO, Empty) }
                 runCatching { _alerts.value = c.request<Empty, AlertsActive>(Ops.ALERTS_ACTIVE, Empty).active }
+                runCatching { _alertRules.value = c.request<Empty, com.seroteknoloji.commandcenter.protocol.AlertRules>(Ops.ALERTS_LIST, Empty).rules }
                 if ("update" in session.caps) runCatching { _updateInfo.value = c.request<Empty, com.seroteknoloji.commandcenter.protocol.UpdateInfo>(Ops.UPDATE_INFO, Empty) }
                 applyTelemetryRate(c, demand.value.foreground)
+            }
+            // Bekçi: bağlıyken 8 sn'den uzun süre kare gelmezse aboneliği yenile (kendi kendini onarma).
+            launch {
+                while (isActive) {
+                    delay(4000)
+                    val expected = if (demand.value.foreground) 8_000 else 20_000
+                    if (System.currentTimeMillis() - lastFrameAt > expected) {
+                        subMutex.withLock { subId = null; subConn = null }
+                        applyTelemetryRate(c, demand.value.foreground)
+                    }
+                }
             }
             launch {
                 while (isActive) {
@@ -211,9 +228,8 @@ class ConnectionManager(
                 }
             }
         }
-        val reason = c.closed.await()
-        sessionJobs.cancel()
-        subId = null
+        // Yeni bağlantı: eski abonelik kimliği geçersiz.
+        val reason = try { c.closed.await() } finally { sessionJobs.cancel(); subId = null; subConn = null }
         if (reason.code == CloseCodes.AUTH_FAILED) {
             _state.value = ConnState.Rejected(profile, "PC bu cihazın erişimini kaldırdı. Yeniden eşleştirin.")
             return "reddedildi"
@@ -221,18 +237,29 @@ class ConnectionManager(
         return if (reason.code == 1000 || reason.code == 1001) null else BridgeConnection.closeMessage(reason)
     }
 
-    private suspend fun applyTelemetryRate(c: BridgeConnection, foreground: Boolean) {
+    /**
+     * Abonelik kimliği bağlantıya özgüdür: yeni bağlantıda (ya da PC "bulunamadı" derse) her zaman yeniden abone olunur.
+     * Önceden, iptal edilen bir oturumdan kalan kimlikle "güncelle" gönderilip hata sessizce yutuluyor ve hiç kare gelmiyordu.
+     */
+    private suspend fun applyTelemetryRate(c: BridgeConnection, foreground: Boolean) = subMutex.withLock {
         val interval = if (foreground) telemetryIntervalMs else 5000
-        runCatching {
-            val id = subId
-            subId = if (id == null) c.request<TelemetrySubscribe, TelemetrySubscribed>(Ops.TELEMETRY_SUBSCRIBE, TelemetrySubscribe(interval, listOf("cpu", "gpu", "ram", "disk", "net"))).subId
-                    else c.request<TelemetryUpdate, TelemetrySubscribed>(Ops.TELEMETRY_UPDATE, TelemetryUpdate(id, interval)).subId
+        val existing = subId?.takeIf { subConn === c }
+        val updated = existing?.let { id ->
+            runCatching { c.request<TelemetryUpdate, TelemetrySubscribed>(Ops.TELEMETRY_UPDATE, TelemetryUpdate(id, interval)).subId }.getOrNull()
         }
+        if (updated != null) { subId = updated; return@withLock }
+        runCatching { c.request<TelemetrySubscribe, TelemetrySubscribed>(Ops.TELEMETRY_SUBSCRIBE, TelemetrySubscribe(interval, listOf("cpu", "gpu", "ram", "disk", "net"))).subId }
+            .onSuccess { subId = it; subConn = c; lastFrameAt = System.currentTimeMillis() }
     }
+
+    private val subMutex = kotlinx.coroutines.sync.Mutex()
+    private var subConn: BridgeConnection? = null
+    @Volatile private var lastFrameAt = 0L
 
     private fun onEvent(e: Envelope) {
         when (e.op) {
             Ops.TELEMETRY_FRAME -> runCatching { e.body<TelemetryFrame>() }.onSuccess { f ->
+                lastFrameAt = System.currentTimeMillis()
                 _telemetry.value = f
                 _history.value = (_history.value + f).takeLast(60)
             }

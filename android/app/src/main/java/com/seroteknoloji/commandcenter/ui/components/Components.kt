@@ -136,11 +136,11 @@ fun Sparkline(values: List<Double?>, modifier: Modifier = Modifier, max: Double 
 
 /** Liste satırı: ikon, başlık/alt satır, sağda içerik; en az 56dp yükseklik. */
 @Composable
-fun ListRow(icon: BrandIconDef?, title: String, subtitle: String?, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
+fun ListRow(icon: BrandIconDef?, title: String, subtitle: String?, modifier: Modifier = Modifier, titleLines: Int = 1, trailing: (@Composable () -> Unit)? = null) {
     Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { BrandIcon(icon, size = 22.dp); Spacer(Modifier.width(14.dp)) }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = titleLines, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         trailing?.let { Spacer(Modifier.width(8.dp)); it() }
