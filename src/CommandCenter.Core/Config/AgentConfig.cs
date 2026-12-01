@@ -47,12 +47,14 @@ public sealed class AppEntry
 {
     public required string Id { get; set; }
     public required string Name { get; set; }
-    /// <summary>"exe" | "lnk" | "uwp" | "url"</summary>
+    /// <summary>"exe" | "lnk" | "uwp" | "shell" (Windows Tüm uygulamalar kimliği) | "url" (http, steam://, com.epicgames…)</summary>
     public string Kind { get; set; } = "exe";
     /// <summary>exe/lnk yolu, UWP için AUMID, url için adres.</summary>
     public required string Target { get; set; }
     public string? WorkingDir { get; set; }
     public string? DefaultArgs { get; set; }
+    /// <summary>İsteğe bağlı simge kaynağı (exe, ico, jpg/png); Steam/Epic oyunları için.</summary>
+    public string? IconSource { get; set; }
     /// <summary>Ad → argüman dizisi. İstemci yalnızca adı seçebilir.</summary>
     public Dictionary<string, string> ArgsProfiles { get; set; } = [];
     public bool Pinned { get; set; } = true;

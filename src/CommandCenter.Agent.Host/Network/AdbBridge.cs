@@ -31,11 +31,33 @@ public sealed class AdbBridge : IDisposable
         _ = Task.Run(LoopAsync);
     }
 
+    /// <summary>Uygulamayla gelen kurulum betiği: indirir, SHA-1 + imza doğrular, PATH'e ekler.</summary>
+    public static string? InstallScript() =>
+        Path.Combine(AppContext.BaseDirectory, "Scripts", "install-adb.ps1") is { } p && File.Exists(p) ? p : null;
+
+    /// <summary>Betiği yönetici onayıyla (UAC) görünür bir pencerede çalıştırır; bitince true.</summary>
+    public static async Task<bool> RunInstallerAsync()
+    {
+        if (InstallScript() is not { } script) return false;
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\"")
+            {
+                UseShellExecute = true, Verb = "runas",
+            });
+            if (p is null) return false;
+            await p.WaitForExitAsync();
+            return p.ExitCode == 0;
+        }
+        catch (System.ComponentModel.Win32Exception) { return false; } // UAC reddedildi
+    }
+
     public static string? Locate(string? configured)
     {
         var candidates = new List<string?>
         {
             configured,
+            Path.Combine(AppContext.BaseDirectory, "platform-tools", "adb.exe"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Android\Sdk\platform-tools\adb.exe"),
             Environment.GetEnvironmentVariable("ANDROID_HOME") is { } h ? Path.Combine(h, @"platform-tools\adb.exe") : null,
         };

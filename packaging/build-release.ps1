@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   CommandCenter sürüm paketlerini üretir: Windows MSI + Android APK + SHA-256 özetleri.
 

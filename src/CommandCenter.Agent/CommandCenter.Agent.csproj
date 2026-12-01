@@ -33,5 +33,6 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="Assets\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Scripts\*.ps1" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

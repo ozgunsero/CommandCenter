@@ -217,7 +217,20 @@ public sealed partial class OverviewPage : Page
         var adb = Rt.Adb;
         string usbSub;
         if (adb is null) { usbBadge.Set("neutral", "Kapalı"); usbSub = "USB modu ayarlardan kapatılmış"; }
-        else if (adb.Status == "missing") { usbBadge.Set("warn", "adb yok"); usbSub = "Android Platform Tools gerekli"; }
+        else if (adb.Status == "missing")
+        {
+            usbBadge.Set("warn", "adb yok");
+            usbSub = "USB bağlantısı için Android Platform Tools gerekli";
+            if (Host.Network.AdbBridge.InstallScript() is not null)
+            {
+                var install = new HyperlinkButton { Content = "ADB'yi indir ve kur" };
+                install.Click += async (_, _) => { if (await AdbInstall.ConfirmAndRunAsync(XamlRoot)) { await Rt.RestartAsync(); RenderConnections(); } };
+                var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                trailing.Children.Add(install); trailing.Children.Add(usbBadge);
+                rows.Add(Ui.Row("usb", "USB (adb reverse)", usbSub, trailing));
+                goto usbDone;
+            }
+        }
         else
         {
             var reversed = adb.Devices.Count(d => d.Reversed);
@@ -226,6 +239,7 @@ public sealed partial class OverviewPage : Page
                 string.Join(" · ", adb.Devices.Select(d => d.State == "unauthorized" ? $"{d.Serial}: telefonda izni onaylayın" : $"{d.Serial}: {(d.Reversed ? "yönlendirildi" : d.Error ?? d.State)}"));
         }
         rows.Add(Ui.Row("usb", "USB (adb reverse)", usbSub, usbBadge));
+        usbDone:
 
         var mdnsBadge = new StatusBadge();
         mdnsBadge.Set(Rt.Config.MdnsEnabled ? (Rt.MdnsError is null ? "ok" : "warn") : "neutral", Rt.Config.MdnsEnabled ? (Rt.MdnsError is null ? "Yayında" : "Hata") : "Kapalı");

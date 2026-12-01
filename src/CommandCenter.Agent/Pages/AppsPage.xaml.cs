@@ -66,9 +66,26 @@ public sealed partial class AppsPage : Page
             App.Runtime.ConfigStore.Update(c => c.Apps.RemoveAll(x => x.Id == a.Id));
             Render();
         }));
-        var kind = a.Kind switch { "url" => "Web adresi", "uwp" => "Mağaza uygulaması", "lnk" => "Kısayol", _ => "Uygulama" };
+        var kind = a.Kind switch
+        {
+            "url" when a.Target.StartsWith("steam://", StringComparison.OrdinalIgnoreCase) => "Steam oyunu",
+            "url" when a.Target.StartsWith("com.epicgames", StringComparison.OrdinalIgnoreCase) => "Epic Games oyunu",
+            "url" => "Web adresi",
+            "uwp" or "shell" when a.Target.Contains('!') => "Microsoft Store",
+            "uwp" or "shell" => "Uygulama (Başlat menüsü)",
+            "lnk" => "Kısayol",
+            _ => "Uygulama",
+        };
         var profiles = a.ArgsProfiles.Count > 0 ? $" · {a.ArgsProfiles.Count} argüman profili" : "";
-        return Ui.Row(a.Kind == "url" ? "globe" : "apps", a.Name, $"{kind} · {a.Target}{profiles}", actions);
+        var target = a.Kind is "shell" or "uwp" || a.Target.StartsWith("com.epicgames", StringComparison.OrdinalIgnoreCase) ? "" : $" · {a.Target}";
+        var row = Ui.Row(null, a.Name, $"{kind}{target}{profiles}", actions);
+        // Gerçek uygulama simgesi (yoksa marka ikonu)
+        var iconPath = App.Runtime.Catalog.IconFileFor(a);
+        FrameworkElement icon = iconPath is not null
+            ? new Image { Width = 24, Height = 24, Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(iconPath)), VerticalAlignment = VerticalAlignment.Center }
+            : new BrandIcon { Icon = a.Kind == "url" && !a.Target.StartsWith("http") ? "media" : a.Kind == "url" ? "globe" : "apps", Size = 20, VerticalAlignment = VerticalAlignment.Center };
+        row.Children.Add(icon);
+        return row;
     }
 
     private async void OnAddAppClick(object sender, RoutedEventArgs e)
@@ -89,13 +106,21 @@ public sealed partial class AppsPage : Page
         await EditAppAsync(entry, isNew: true);
     }
 
+    private async void OnPickAppsClick(object sender, RoutedEventArgs e)
+    {
+        var picked = await AppPicker.ShowAsync(XamlRoot, Cfg.Apps);
+        if (picked.Count == 0) return;
+        App.Runtime.ConfigStore.Update(c => c.Apps.AddRange(picked));
+        Render();
+    }
+
     private async void OnAddUrlClick(object sender, RoutedEventArgs e) =>
         await EditAppAsync(new AppEntry { Id = MakeId("web", Cfg.Apps.Select(x => x.Id)), Name = "", Kind = "url", Target = "https://" }, isNew: true);
 
     private async Task EditAppAsync(AppEntry a, bool isNew = false)
     {
         var name = new TextBox { Header = "Telefonda görünen ad", Text = a.Name };
-        var target = new TextBox { Header = a.Kind == "url" ? "Adres" : "Yol", Text = a.Target, IsReadOnly = a.Kind != "url" };
+        var target = new TextBox { Header = a.Kind == "url" ? "Adres" : "Yol", Text = a.Target, IsReadOnly = a.Kind != "url" || !a.Target.StartsWith("http", StringComparison.OrdinalIgnoreCase) };
         var args = new TextBox { Header = "Varsayılan argümanlar (isteğe bağlı)", Text = a.DefaultArgs ?? "", Visibility = a.Kind == "exe" ? Visibility.Visible : Visibility.Collapsed };
         var profiles = new TextBox
         {
@@ -119,7 +144,7 @@ public sealed partial class AppsPage : Page
         {
             error.Text = "";
             if (string.IsNullOrWhiteSpace(name.Text)) { error.Text = "Ad boş olamaz."; ev.Cancel = true; return; }
-            if (a.Kind == "url" && (!Uri.TryCreate(target.Text, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https")))
+            if (a.Kind == "url" && target.Text.StartsWith("http", StringComparison.OrdinalIgnoreCase) && (!Uri.TryCreate(target.Text, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https")))
             { error.Text = "Geçerli bir http(s) adresi girin."; ev.Cancel = true; }
         };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
@@ -131,7 +156,7 @@ public sealed partial class AppsPage : Page
             c.Apps.RemoveAll(x => x.Id == a.Id);
             c.Apps.Add(new AppEntry
             {
-                Id = a.Id, Name = name.Text.Trim(), Kind = a.Kind, Target = target.Text.Trim(), WorkingDir = a.WorkingDir,
+                Id = a.Id, Name = name.Text.Trim(), Kind = a.Kind, Target = target.Text.Trim(), WorkingDir = a.WorkingDir, IconSource = a.IconSource,
                 DefaultArgs = string.IsNullOrWhiteSpace(args.Text) ? null : args.Text.Trim(), ArgsProfiles = parsed, Pinned = true,
             });
         });

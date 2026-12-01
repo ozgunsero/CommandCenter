@@ -91,10 +91,28 @@ public sealed class AppCatalog(Func<AgentConfig> config, string iconCacheDir)
     // ── Simgeler ──────────────────────────────────────────────────────
     private string? IconHash(AppEntry a)
     {
-        if (a.Kind is "uwp" or "url") return null;
-        var source = a.Kind == "lnk" ? (ShortcutResolver.TargetOf(a.Target) ?? a.Target) : a.Target;
-        if (!File.Exists(source)) return null;
-        var hash = Hash(source)[..16];
+        string key;
+        Func<Bitmap?> render;
+        if (a.IconSource is { } src && File.Exists(src))
+        {
+            key = src;
+            render = () => LoadIconFile(src);
+        }
+        else if (a.Kind is "uwp" or "shell")
+        {
+            key = "shell:" + a.Target;
+            render = () => InstalledApps.ShellIcon(@"shell:AppsFolder\" + a.Target, 64);
+        }
+        else if (a.Kind is "exe" or "lnk")
+        {
+            var source = a.Kind == "lnk" ? (ShortcutResolver.TargetOf(a.Target) ?? a.Target) : a.Target;
+            if (!File.Exists(source)) return null;
+            key = source;
+            render = () => LoadIconFile(source);
+        }
+        else return null;
+
+        var hash = Hash(key)[..16];
         if (_iconFiles.ContainsKey(hash)) return hash;
         try
         {
@@ -102,9 +120,8 @@ public sealed class AppCatalog(Func<AgentConfig> config, string iconCacheDir)
             var png = Path.Combine(iconCacheDir, hash + ".png");
             if (!File.Exists(png))
             {
-                using var icon = Icon.ExtractAssociatedIcon(source);
-                if (icon is null) return null;
-                using var bmp = icon.ToBitmap();
+                using var bmp = render();
+                if (bmp is null) return null;
                 bmp.Save(png, ImageFormat.Png);
             }
             _iconFiles[hash] = png;
@@ -112,6 +129,26 @@ public sealed class AppCatalog(Func<AgentConfig> config, string iconCacheDir)
         }
         catch (Exception) { return null; }
     }
+
+    private static Bitmap? LoadIconFile(string path)
+    {
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        if (ext is ".jpg" or ".jpeg" or ".png" or ".bmp")
+        {
+            using var img = Image.FromFile(path);
+            var b = new Bitmap(64, 64);
+            using (var g = Graphics.FromImage(b)) { g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; g.DrawImage(img, 0, 0, 64, 64); }
+            return b;
+        }
+        // exe/dll/ico/lnk: kabuktan büyük simge, olmazsa ilişkili simge
+        var shell = InstalledApps.ShellIcon(path, 64);
+        if (shell is not null) return shell;
+        using var icon = Icon.ExtractAssociatedIcon(path);
+        return icon?.ToBitmap();
+    }
+
+    /// <summary>Arayüz için: verilen kayıt için PNG simge yolu (önbellekten).</summary>
+    public string? IconFileFor(AppEntry a) => IconHash(a) is { } h ? IconPath(h) : null;
 
     public string? IconPath(string hash) => _iconFiles.TryGetValue(hash, out var p) && File.Exists(p) ? p : null;
 

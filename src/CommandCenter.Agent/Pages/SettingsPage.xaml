@@ -46,6 +46,7 @@
                     </StackPanel>
                     <TextBlock x:Name="AdbStatus" Style="{StaticResource LabelStyle}" TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="InstallAdb" Content="ADB'yi indir ve kur" Style="{StaticResource AccentButtonStyle}" Click="OnInstallAdb" Visibility="Collapsed" />
                         <Button Content="Yönlendirmeyi yeniden dene" Click="OnAdbRetry" />
                         <HyperlinkButton Content="Android Platform Tools'u indir" NavigateUri="https://developer.android.com/tools/releases/platform-tools" />
                     </StackPanel>

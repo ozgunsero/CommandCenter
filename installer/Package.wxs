@@ -45,6 +45,7 @@
       <ComponentRef Id="AutoStart" />
       <ComponentRef Id="SensorService" />
       <ComponentRef Id="PawnIoSetup" />
+      <ComponentRef Id="PlatformToolsPath" />
     </Feature>
 
     <DirectoryRef Id="INSTALLFOLDER">
@@ -75,6 +76,16 @@
           <File Id="PawnIoNotice" Source="thirdparty\PawnIO-NOTICE.txt" Name="PawnIO-NOTICE.txt" />
         </Component>
       </Directory>
+    </DirectoryRef>
+
+    <!-- ADB: uygulama içinden kurulan platform-tools için PATH girdisi (MSI'ın sahipliğinde; kaldırmada silinir) -->
+    <SetProperty Id="PLATFORMTOOLSDIR" Value="[INSTALLFOLDER]platform-tools" After="CostFinalize" Sequence="execute" />
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="PlatformToolsPath" Guid="8A0E4C1B-6E77-4C3D-9F0A-2C5B7D1E9A31">
+        <Environment Id="PathPlatformTools" Name="PATH" Value="[INSTALLFOLDER]platform-tools" Permanent="no" Part="last" Action="set" System="yes" />
+        <util:RemoveFolderEx On="uninstall" Property="PLATFORMTOOLSDIR" />
+        <RegistryValue Root="HKLM" Key="Software\CommandCenter" Name="PlatformToolsPath" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
     </DirectoryRef>
 
     <!-- PawnIO yüklü değilse ve kullanıcı istemediğini belirtmediyse, sensör servisi başlamadan önce kur.

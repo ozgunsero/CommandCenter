@@ -16,7 +16,8 @@
                 <TextBlock Text="Sabitlenmiş uygulamalar" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                     <Button Content="Web adresi ekle" Click="OnAddUrlClick" />
-                    <Button Content="Uygulama ekle" Style="{StaticResource AccentButtonStyle}" Click="OnAddAppClick" AccessKey="U" />
+                    <Button Content="Dosyadan ekle…" Click="OnAddAppClick" ToolTipService.ToolTip="Listede olmayan bir .exe ya da kısayol seçin" />
+                    <Button Content="Uygulama ve oyun ekle" Style="{StaticResource AccentButtonStyle}" Click="OnPickAppsClick" AccessKey="U" />
                 </StackPanel>
             </Grid>
             <Border Style="{StaticResource CardStyle}">

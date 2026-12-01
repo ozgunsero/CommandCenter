@@ -21,7 +21,7 @@ public sealed class WindowsDesktop : IDesktopActions
 
         var psi = app.Kind switch
         {
-            "uwp" => new ProcessStartInfo("explorer.exe", $@"shell:AppsFolder\{app.Target}") { UseShellExecute = true },
+            "uwp" or "shell" => new ProcessStartInfo("explorer.exe", $@"shell:AppsFolder\{app.Target}") { UseShellExecute = true },
             "url" => new ProcessStartInfo(app.Target) { UseShellExecute = true },
             _ => new ProcessStartInfo(app.Target, args ?? "")
             {
@@ -32,7 +32,7 @@ public sealed class WindowsDesktop : IDesktopActions
         using var p = Process.Start(psi);
         int? pid = null;
         try { pid = p?.Id; } catch (InvalidOperationException) { }
-        return Task.FromResult(app.Kind is "uwp" or "url" ? null : pid);
+        return Task.FromResult(app.Kind is "uwp" or "shell" or "url" ? null : pid);
     }
 
     public async Task FocusAppAsync(AppEntry app, CancellationToken ct)

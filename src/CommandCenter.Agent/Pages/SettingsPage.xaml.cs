@@ -144,6 +144,9 @@ public sealed partial class SettingsPage : Page
                 _ => $"adb: {adb.AdbPath} · {adb.Devices.Count} cihaz",
             };
 
+        InstallAdb.Visibility = Host.Network.AdbBridge.Locate(App.Runtime.Config.AdbPath) is null && Host.Network.AdbBridge.InstallScript() is not null
+            ? Visibility.Visible : Visibility.Collapsed;
+
         var src = App.Runtime.Telemetry.Source;
         SensorStatus.Text = src switch
         {
@@ -244,6 +247,12 @@ public sealed partial class SettingsPage : Page
         if (await picker.PickSingleFileAsync() is not { } f) return;
         AdbPath.Text = f.Path;
         Save(c => c.AdbPath = f.Path);
+        await RestartAsync();
+    }
+
+    private async void OnInstallAdb(object sender, RoutedEventArgs e)
+    {
+        if (!await AdbInstall.ConfirmAndRunAsync(XamlRoot)) return;
         await RestartAsync();
     }
 

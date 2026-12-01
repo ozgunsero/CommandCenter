@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   artifacts/release/ içindeki paketleri GitHub Releases'a yayımlar (PC ve telefon güncellemeleri buradan gelir).
 
