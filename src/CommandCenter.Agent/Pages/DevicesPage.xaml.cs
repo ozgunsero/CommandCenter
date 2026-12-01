@@ -168,4 +168,6 @@ public sealed partial class DevicesPage : Page
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
             App.Runtime.Devices.SetScopes(d.DeviceId, checks.Where(c => c.IsChecked == true).Select(c => (string)c.Tag));
     }
+
+    private async void OnInstallAppClick(object sender, RoutedEventArgs e) => await InstallQrDialog.ShowAsync(XamlRoot);
 }

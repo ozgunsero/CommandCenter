@@ -51,6 +51,8 @@ public sealed class AgentRuntime : IAsyncDisposable
     public ClipboardService Clipboard { get; } = new();
     public ScreenCapture Screen { get; }
     public Updates.UpdateService Updates { get; }
+    /// <summary>Uygulaması olmayan telefona APK'yı QR ile indirtme bağlantıları.</summary>
+    public InstallLinkServer InstallLinks { get; }
     public AdbBridge? Adb { get; private set; }
     public AddressFilter AddressFilter { get; private set; }
 
@@ -92,6 +94,7 @@ public sealed class AgentRuntime : IAsyncDisposable
         Macros = new MacroRunner(Desktop, () => Config);
         Screen = new ScreenCapture(Desktop);
         Updates = new Updates.UpdateService(Paths.Root, () => Config.UpdateRepo);
+        InstallLinks = new InstallLinkServer(this);
         AddressFilter = new AddressFilter(Config.AllowRemote, Config.ExtraCidrs);
 
         Telemetry.Alert += OnAlert;
@@ -254,6 +257,7 @@ public sealed class AgentRuntime : IAsyncDisposable
         await StopServerAsync();
         Telemetry.Dispose();
         Clipboard.Dispose();
+        await InstallLinks.DisposeAsync();
         Updates.Dispose();
     }
 }

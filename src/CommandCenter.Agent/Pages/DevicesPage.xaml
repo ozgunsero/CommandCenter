@@ -15,12 +15,20 @@
                     <TextBlock Text="Cihazlar" Style="{StaticResource PageTitleStyle}" />
                     <TextBlock Text="Telefon ve tabletleri QR kodla eşleştirin, izinlerini yönetin." Style="{StaticResource LabelStyle}" />
                 </StackPanel>
-                <Button x:Name="PairButton" Grid.Column="1" Style="{StaticResource AccentButtonStyle}" Click="OnPairClick" AccessKey="E" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <FontIcon Glyph="&#xE710;" FontSize="12" />
-                        <TextBlock Text="Yeni cihaz eşleştir" />
-                    </StackPanel>
-                </Button>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button Click="OnInstallAppClick" AccessKey="K" ToolTipService.ToolTip="Uygulaması olmayan telefona APK'yı QR ile indirt">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE896;" FontSize="12" />
+                            <TextBlock Text="Uygulamayı telefona kur" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="PairButton" Style="{StaticResource AccentButtonStyle}" Click="OnPairClick" AccessKey="E">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE710;" FontSize="12" />
+                            <TextBlock Text="Yeni cihaz eşleştir" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
             </Grid>
 
             <!-- Eşleştirme paneli -->
@@ -40,6 +48,7 @@
                             <LineBreak /><Run Text="2. Bu QR kodu tarayın." />
                             <LineBreak /><Run Text="3. Burada açılan pencerede kodları karşılaştırıp onaylayın." />
                         </TextBlock>
+                        <HyperlinkButton Content="Telefonda uygulama yok mu? QR ile kurun" Click="OnInstallAppClick" Padding="0" />
                         <StackPanel Spacing="4">
                             <TextBlock x:Name="ExpiryText" Style="{StaticResource LabelStyle}" />
                             <ProgressBar x:Name="ExpiryBar" Maximum="120" MaxWidth="360" HorizontalAlignment="Left" Width="360" />

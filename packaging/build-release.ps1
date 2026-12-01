@@ -5,8 +5,9 @@
 .DESCRIPTION
   1. .NET testleri
   2. WinUI uygulaması + SensorHost yayımlama (self-contained, win-x64, tek klasör)
-  3. WiX ile MSI (installer/)
-  4. Android release APK (R8). android/keystore.properties yoksa debug anahtarıyla imzalanır (yalnızca deneme).
+  3. Android release APK (R8). android/keystore.properties yoksa debug anahtarıyla imzalanır (yalnızca deneme).
+     APK, "Uygulamayı telefona kur" QR'ı için publish klasörüne android/CommandCenter.apk olarak da kopyalanır.
+  4. WiX ile MSI (installer/)
   5. artifacts/release/ altına kopyalar ve SHA256SUMS.txt yazar.
 
 .EXAMPLE
@@ -49,10 +50,6 @@ if ((Get-FileHash $pawn -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pawnSha)
 $sig = Get-AuthenticodeSignature $pawn
 if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch "CN=namazso\.eu") { throw "PawnIO_setup.exe imzası geçersiz" }
 
-Step "MSI oluşturuluyor"
-dotnet build installer/CommandCenter.Installer.wixproj -c Release -p:ProductVersion=$Version --nologo -v q; Check $LASTEXITCODE "MSI"
-$msi = Get-ChildItem (Join-Path $root "artifacts\installer") -Recurse -Filter "CommandCenter-$Version-x64.msi" | Select-Object -First 1
-
 if (-not $SkipAndroid) {
     Step "Android release APK"
     if (-not $env:JAVA_HOME) { $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr" }
@@ -62,7 +59,15 @@ if (-not $SkipAndroid) {
         .\gradlew.bat :app:assembleRelease --console=plain -q; Check $LASTEXITCODE "Gradle"
     } finally { Pop-Location }
     $apk = Get-Item "android\app\build\outputs\apk\release\app-release.apk"
+    # "Uygulamayı telefona kur" QR'ı için APK kurulumla birlikte gelir (PC bunu yerel ağdan sunar).
+    $apkDir = Join-Path $publish "android"
+    New-Item -ItemType Directory -Force $apkDir | Out-Null
+    Copy-Item $apk.FullName (Join-Path $apkDir "CommandCenter.apk")
 }
+
+Step "MSI oluşturuluyor"
+dotnet build installer/CommandCenter.Installer.wixproj -c Release -p:ProductVersion=$Version --nologo -v q; Check $LASTEXITCODE "MSI"
+$msi = Get-ChildItem (Join-Path $root "artifacts\installer") -Recurse -Filter "CommandCenter-$Version-x64.msi" | Select-Object -First 1
 
 Step "Paketler toplanıyor"
 New-Item -ItemType Directory -Force $release | Out-Null

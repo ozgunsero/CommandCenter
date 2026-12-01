@@ -133,6 +133,41 @@ public class EndToEndTests : IAsyncLifetime
         _dir.Dispose();
     }
 
+    [Fact]
+    public async Task InstallLinkServesApkOverPlainHttpUntilRevoked()
+    {
+        var dir = Path.Combine(AppContext.BaseDirectory, "android");
+        Directory.CreateDirectory(dir);
+        var apkPath = Path.Combine(dir, "CommandCenter.apk");
+        var payload = RandomNumberGenerator.GetBytes(4096);
+        await File.WriteAllBytesAsync(apkPath, payload);
+        try
+        {
+            var link = await _rt.InstallLinks.CreateAsync(TimeSpan.FromMinutes(1));
+            Assert.NotNull(link); // bu PC'de yerel ağ adresi olmalı
+            var local = new Uri(link!.Url) is var u ? $"http://127.0.0.1:{u.Port}{u.AbsolutePath}" : "";
+            Assert.True(new Uri(link.Url).Port > _port);
+
+            using var http = new HttpClient();
+            var page = await http.GetStringAsync(local);
+            Assert.Contains("APK'yı indir", page);
+            var href = System.Text.RegularExpressions.Regex.Match(page, "href=\"([^\"]+\\.apk)\"").Groups[1].Value;
+            using var resp = await http.GetAsync($"http://127.0.0.1:{new Uri(link.Url).Port}{href}");
+            Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+            Assert.Equal("application/vnd.android.package-archive", resp.Content.Headers.ContentType?.MediaType);
+            Assert.Equal(payload, await resp.Content.ReadAsByteArrayAsync());
+
+            // Yanlış token: 410, dosya yok
+            using var wrong = await http.GetAsync($"http://127.0.0.1:{new Uri(link.Url).Port}/i/{new string('0', 32)}/x.apk");
+            Assert.Equal(HttpStatusCode.Gone, wrong.StatusCode);
+
+            // İptal edilince sunucu kapanır
+            await _rt.InstallLinks.RevokeAllAsync();
+            await Assert.ThrowsAnyAsync<HttpRequestException>(() => http.GetAsync(local));
+        }
+        finally { File.Delete(apkPath); }
+    }
+
     private static int FreePort()
     {
         var l = new TcpListener(IPAddress.Loopback, 0);
