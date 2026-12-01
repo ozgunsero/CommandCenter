@@ -2,122 +2,222 @@
 <Page
     x:Class="CommandCenter.Agent.Pages.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <ScrollViewer x:Name="Scroller">
-        <StackPanel Padding="{StaticResource PagePadding}" MaxWidth="900" HorizontalAlignment="Stretch">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommandCenter.Agent.Controls">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Başlık + sekmeler (kaydırmada sabit kalır) -->
+        <StackPanel Padding="24,16,24,0" MaxWidth="980" HorizontalAlignment="Stretch">
             <TextBlock Text="Ayarlar" Style="{StaticResource PageTitleStyle}" />
+            <SelectorBar x:Name="Tabs" SelectionChanged="OnTabChanged" Margin="-8,4,0,0">
+                <SelectorBarItem x:Name="TabGeneral" Text="Genel" Tag="general" />
+                <SelectorBarItem x:Name="TabNetwork" Text="Bağlantı" Tag="network" />
+                <SelectorBarItem x:Name="TabUsb" Text="USB" Tag="usb" />
+                <SelectorBarItem x:Name="TabSensors" Text="Sensörler" Tag="sensors" />
+                <SelectorBarItem x:Name="TabUpdates" Text="Güncellemeler" Tag="updates" />
+                <SelectorBarItem x:Name="TabSecurity" Text="Güvenlik" Tag="security" />
+            </SelectorBar>
+        </StackPanel>
 
-            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Görünüm" />
-            <Border Style="{StaticResource CardStyle}">
-                <StackPanel Spacing="8">
-                    <RadioButtons x:Name="ThemeChoice" Header="Tema" SelectionChanged="OnThemeChanged" MaxColumns="3">
-                        <x:String>Sistem</x:String>
-                        <x:String>Açık</x:String>
-                        <x:String>Koyu</x:String>
-                    </RadioButtons>
-                    <ToggleSwitch x:Name="StartMinimized" Header="Windows açılışında ve sonraki başlatmalarda tepside başla" Toggled="OnGeneralToggled" />
-                    <TextBox x:Name="PcName" Header="Telefonda görünen PC adı" MaxLength="32" LostFocus="OnPcNameLostFocus" MaxWidth="360" HorizontalAlignment="Left" />
+        <ScrollViewer x:Name="Scroller" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+            <!-- Dış kapsayıcı görünüm alanını doldurur; içerik en çok 980 px, ortada -->
+            <Grid>
+            <Grid Padding="24,4,24,24" MaxWidth="980" HorizontalAlignment="Stretch">
+
+                <!-- ===== Genel ===== -->
+                <StackPanel x:Name="PanelGeneral" Spacing="4">
+                    <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Görünüm" />
+                    <controls:SettingRow Icon="window" Header="Tema" Description="Uygulamanın açık ya da koyu görünümü">
+                        <ComboBox x:Name="ThemeChoice" SelectionChanged="OnThemeChanged" MinWidth="160" AutomationProperties.Name="Tema">
+                            <x:String>Sistem ayarı</x:String>
+                            <x:String>Açık</x:String>
+                            <x:String>Koyu</x:String>
+                        </ComboBox>
+                    </controls:SettingRow>
+
+                    <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Bu bilgisayar" />
+                    <controls:SettingRow Icon="devices" Header="PC adı" Description="Telefonda ve tabletlerde bu adla görünür">
+                        <TextBox x:Name="PcName" MaxLength="32" Width="260" LostFocus="OnPcNameLostFocus" AutomationProperties.Name="PC adı" />
+                    </controls:SettingRow>
+                    <controls:SettingRow Icon="power" Header="Tepside başla" Description="Windows açılışında ve sonraki başlatmalarda pencere açılmadan bildirim alanında çalışır">
+                        <ToggleSwitch x:Name="StartMinimized" Toggled="OnGeneralToggled" OnContent="Açık" OffContent="Kapalı" AutomationProperties.Name="Tepside başla" />
+                    </controls:SettingRow>
+
+                    <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Hakkında" />
+                    <controls:SettingRow x:Name="AboutRow" Icon="dashboard" Header="CommandCenter">
+                        <Button Content="Güncellemeleri denetle" Click="OnGoUpdates" />
+                    </controls:SettingRow>
                 </StackPanel>
-            </Border>
 
-            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Bağlantı" />
-            <Border Style="{StaticResource CardStyle}">
-                <StackPanel Spacing="12">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <NumberBox x:Name="Port" Header="Port (TCP)" Minimum="1024" Maximum="65535" Width="160" SpinButtonPlacementMode="Compact" />
-                        <Button Content="Uygula ve yeniden başlat" VerticalAlignment="Bottom" Click="OnApplyPort" />
-                    </StackPanel>
-                    <TextBlock x:Name="FirewallHint" Style="{StaticResource LabelStyle}" TextWrapping="Wrap" />
-                    <ToggleSwitch x:Name="Mdns" Header="Ağda bulunabilir ol (mDNS)" Toggled="OnGeneralToggled" />
-                    <ToggleSwitch x:Name="AllowRemote" Header="Uzak erişime izin ver (Tailscale / WireGuard / VPN)" Toggled="OnGeneralToggled" />
-                    <TextBox x:Name="ExtraCidrs" Header="Ek izinli ağlar (CIDR, virgülle)" PlaceholderText="örn. 10.8.0.0/24" LostFocus="OnCidrsLostFocus" MaxWidth="480" HorizontalAlignment="Left" />
-                    <InfoBar x:Name="RemoteWarning" IsOpen="False" IsClosable="False" Severity="Warning"
-                             Message="Agent'ı modem üzerinden port yönlendirmeyle internete açmayın. Uzak erişim için kendi VPN tünelinizi kullanın; bağlantılar yine sertifika ve cihaz anahtarıyla doğrulanır." />
-                </StackPanel>
-            </Border>
-
-            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="USB kablo" />
-            <Border Style="{StaticResource CardStyle}">
-                <StackPanel Spacing="12">
-                    <ToggleSwitch x:Name="UsbEnabled" Header="USB bağlantısını etkinleştir (adb reverse)" Toggled="OnGeneralToggled" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBox x:Name="AdbPath" Header="adb.exe yolu (boş: otomatik bul)" Width="420" LostFocus="OnAdbLostFocus" />
-                        <Button Content="Seç…" VerticalAlignment="Bottom" Click="OnBrowseAdb" />
-                    </StackPanel>
-                    <TextBlock x:Name="AdbStatus" Style="{StaticResource LabelStyle}" TextWrapping="Wrap" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="InstallAdb" Content="ADB'yi indir ve kur" Style="{StaticResource AccentButtonStyle}" Click="OnInstallAdb" Visibility="Collapsed" />
-                        <Button Content="Yönlendirmeyi yeniden dene" Click="OnAdbRetry" />
-                        <HyperlinkButton Content="Android Platform Tools'u indir" NavigateUri="https://developer.android.com/tools/releases/platform-tools" />
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-
-            <TextBlock x:Name="SensorsHeader" Style="{StaticResource SectionHeaderStyle}" Text="Sıcaklık sensörleri" />
-            <Border Style="{StaticResource CardStyle}">
-                <StackPanel Spacing="10">
-                    <TextBlock x:Name="SensorStatus" TextWrapping="Wrap" />
-                    <TextBlock Style="{StaticResource LabelStyle}" TextWrapping="Wrap"
-                               Text="CPU/GPU sıcaklıkları yönetici yetkisi gerektirir. CommandCenter bu yetkiyi kendisi almaz; yalnızca sensör okuyan ayrı bir Windows servisi (SensorHost) kullanılır. Servis komut kabul etmez." />
-                    <TextBlock x:Name="SensorCommands" Style="{StaticResource MonoStyle}" FontSize="12" TextWrapping="Wrap" />
-                    <StackPanel Spacing="6">
-                        <TextBlock x:Name="ServiceLine" />
-                        <TextBlock x:Name="PawnLine" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="StartSensors" Content="Servisi başlat" Click="OnStartSensors" Visibility="Collapsed" />
-                        <Button x:Name="InstallPawn" Content="PawnIO sürücüsünü kur" Style="{StaticResource AccentButtonStyle}" Click="OnInstallPawn" Visibility="Collapsed" />
-                        <Button x:Name="InstallSensors" Content="Servisi kur (yönetici onayı ister)" Click="OnInstallSensors" />
-                        <Button Content="Komutları kopyala" Click="OnCopySensorCommands" />
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-
-            <TextBlock x:Name="UpdatesHeader" Style="{StaticResource SectionHeaderStyle}" Text="Güncellemeler" />
-            <Border Style="{StaticResource CardStyle}">
-                <StackPanel Spacing="12">
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <TextBlock x:Name="UpdateStatus" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                    </StackPanel>
-                    <TextBlock x:Name="UpdateDetail" Style="{StaticResource LabelStyle}" TextWrapping="Wrap" />
-                    <ProgressBar x:Name="UpdateProgress" Maximum="1" Visibility="Collapsed" MaxWidth="420" HorizontalAlignment="Left" Width="420" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="CheckUpdates" Content="Şimdi denetle" Click="OnCheckUpdates" />
-                        <Button x:Name="InstallUpdate" Content="Güncellemeyi kur" Style="{StaticResource AccentButtonStyle}" Click="OnInstallUpdate" Visibility="Collapsed" />
-                    </StackPanel>
-                    <ToggleSwitch x:Name="AutoUpdate" Header="Güncellemeleri otomatik denetle ve indir (6 saatte bir)" Toggled="OnAutoUpdateToggled" />
-                    <TextBox x:Name="UpdateRepo" Header="GitHub deposu (sahip/ad)" MaxWidth="360" HorizontalAlignment="Left" LostFocus="OnRepoLostFocus" />
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="GitHub erişim anahtarı (token)" Style="{StaticResource LabelStyle}" />
+                <!-- ===== Bağlantı ===== -->
+                <StackPanel x:Name="PanelNetwork" Spacing="4" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Yerel ağ" />
+                    <controls:SettingRow x:Name="PortRow" Icon="network" Header="Port (TCP)">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <PasswordBox x:Name="TokenBox" Width="360" PlaceholderText="github_pat_…" AutomationProperties.Name="GitHub erişim anahtarı" />
+                            <NumberBox x:Name="Port" Minimum="1024" Maximum="65535" Width="130" SpinButtonPlacementMode="Compact" AutomationProperties.Name="Port" />
+                            <Button Content="Uygula" Click="OnApplyPort" />
+                        </StackPanel>
+                    </controls:SettingRow>
+                    <controls:SettingRow Icon="wifi-link" Header="Ağda bulunabilir ol" Description="Telefon bu PC'yi aynı Wi-Fi ağında kendiliğinden bulur (mDNS)">
+                        <ToggleSwitch x:Name="Mdns" Toggled="OnGeneralToggled" OnContent="Açık" OffContent="Kapalı" AutomationProperties.Name="Ağda bulunabilir ol" />
+                    </controls:SettingRow>
+
+                    <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Uzak erişim" />
+                    <controls:SettingRow Icon="globe" Header="VPN üzerinden bağlantıya izin ver" Description="Tailscale, WireGuard ya da başka bir VPN tünelinden gelen bağlantılar">
+                        <ToggleSwitch x:Name="AllowRemote" Toggled="OnGeneralToggled" OnContent="Açık" OffContent="Kapalı" AutomationProperties.Name="VPN üzerinden bağlantıya izin ver" />
+                    </controls:SettingRow>
+                    <InfoBar x:Name="RemoteWarning" IsOpen="False" IsClosable="False" Severity="Warning" Title="Port yönlendirme yapmayın"
+                             Message="Agent'ı modem üzerinden internete açmayın; kendi VPN tünelinizi kullanın. Bağlantılar yine sertifika ve cihaz anahtarıyla doğrulanır." />
+                    <controls:SettingRow Icon="shield" Header="Ek izinli ağlar" Description="CIDR biçiminde, virgülle ayırın">
+                        <TextBox x:Name="ExtraCidrs" PlaceholderText="örn. 10.8.0.0/24" Width="260" LostFocus="OnCidrsLostFocus" AutomationProperties.Name="Ek izinli ağlar" />
+                    </controls:SettingRow>
+                </StackPanel>
+
+                <!-- ===== USB ===== -->
+                <StackPanel x:Name="PanelUsb" Spacing="4" Visibility="Collapsed">
+                    <Border Style="{StaticResource HeroCardStyle}" Margin="0,16,0,0">
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <controls:BrandIcon Icon="usb" Size="40" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                <controls:StatusBadge x:Name="UsbBadge" />
+                                <TextBlock x:Name="AdbStatus" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                                    <Button x:Name="InstallAdb" Content="ADB'yi indir ve kur" Style="{StaticResource AccentButtonStyle}" Click="OnInstallAdb" Visibility="Collapsed" />
+                                    <Button Content="Yönlendirmeyi yeniden dene" Click="OnAdbRetry" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Kablo bağlantısı" />
+                    <controls:SettingRow Icon="usb" Header="USB bağlantısı" Description="Telefon USB ile takılıyken bağlantı kablo üzerinden kurulur (adb reverse)">
+                        <ToggleSwitch x:Name="UsbEnabled" Toggled="OnGeneralToggled" OnContent="Açık" OffContent="Kapalı" AutomationProperties.Name="USB bağlantısı" />
+                    </controls:SettingRow>
+                    <controls:SettingRow Icon="folder" Header="adb.exe konumu" Description="Boş bırakılırsa otomatik bulunur">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBox x:Name="AdbPath" Width="300" LostFocus="OnAdbLostFocus" PlaceholderText="Otomatik" AutomationProperties.Name="adb.exe konumu" />
+                            <Button Content="Seç…" Click="OnBrowseAdb" />
+                        </StackPanel>
+                    </controls:SettingRow>
+                    <HyperlinkButton Content="Android Platform Tools'u elle indir" NavigateUri="https://developer.android.com/tools/releases/platform-tools" Margin="0,4,0,0" />
+                </StackPanel>
+
+                <!-- ===== Sensörler ===== -->
+                <StackPanel x:Name="PanelSensors" Spacing="4" Visibility="Collapsed">
+                    <Border Style="{StaticResource HeroCardStyle}" Margin="0,16,0,0">
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <controls:BrandIcon Icon="temperature" Size="40" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                <controls:StatusBadge x:Name="SensorBadge" />
+                                <TextBlock x:Name="SensorStatus" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Bileşenler" />
+                    <controls:SettingRow x:Name="ServiceRow" Icon="activity" Header="Sensör servisi (SensorHost)">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="StartSensors" Content="Başlat" Click="OnStartSensors" Visibility="Collapsed" />
+                            <Button x:Name="InstallSensors" Content="Kur" Style="{StaticResource AccentButtonStyle}" Click="OnInstallSensors" />
+                        </StackPanel>
+                    </controls:SettingRow>
+                    <controls:SettingRow x:Name="PawnRow" Icon="cpu" Header="PawnIO sürücüsü">
+                        <Button x:Name="InstallPawn" Content="Kur" Style="{StaticResource AccentButtonStyle}" Click="OnInstallPawn" Visibility="Collapsed" />
+                    </controls:SettingRow>
+
+                    <Expander Header="Nasıl çalışır ve elle kurulum" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,16,0,0">
+                        <StackPanel Spacing="10">
+                            <TextBlock Style="{StaticResource LabelStyle}" TextWrapping="Wrap"
+                                       Text="CPU/GPU sıcaklıkları yönetici yetkisi gerektirir. CommandCenter bu yetkiyi kendisi almaz; yalnızca sensör okuyan ayrı bir Windows servisi (SensorHost) kullanılır. Servis ağa açılmaz ve komut kabul etmez." />
+                            <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="12,8">
+                                <TextBlock x:Name="SensorCommands" Style="{StaticResource MonoStyle}" FontSize="12" TextWrapping="Wrap" />
+                            </Border>
+                            <Button Content="Komutları kopyala" Click="OnCopySensorCommands" />
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+
+                <!-- ===== Güncellemeler ===== -->
+                <StackPanel x:Name="PanelUpdates" Spacing="4" Visibility="Collapsed">
+                    <Border Style="{StaticResource HeroCardStyle}" Margin="0,16,0,0">
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <controls:BrandIcon Icon="restart" Size="40" VerticalAlignment="Top" Margin="0,2,0,0" />
+                            <StackPanel Grid.Column="1" Spacing="4">
+                                <TextBlock x:Name="UpdateStatus" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="UpdateDetail" Style="{StaticResource LabelStyle}" TextWrapping="Wrap" />
+                                <ProgressBar x:Name="UpdateProgress" Maximum="1" Visibility="Collapsed" MaxWidth="420" HorizontalAlignment="Stretch" Margin="0,6,0,0" />
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,10,0,0">
+                                    <Button x:Name="InstallUpdate" Content="Güncellemeyi kur" Style="{StaticResource AccentButtonStyle}" Click="OnInstallUpdate" Visibility="Collapsed" />
+                                    <Button x:Name="CheckUpdates" Content="Şimdi denetle" Click="OnCheckUpdates" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Güncelleme kaynağı" />
+                    <controls:SettingRow Icon="history" Header="Otomatik denetle ve indir" Description="6 saatte bir GitHub'a bakılır; kurulum her zaman sizin onayınızla yapılır">
+                        <ToggleSwitch x:Name="AutoUpdate" Toggled="OnAutoUpdateToggled" OnContent="Açık" OffContent="Kapalı" AutomationProperties.Name="Otomatik denetle ve indir" />
+                    </controls:SettingRow>
+                    <controls:SettingRow Icon="folder" Header="GitHub deposu" Description="sahip/ad biçiminde">
+                        <TextBox x:Name="UpdateRepo" Width="260" LostFocus="OnRepoLostFocus" AutomationProperties.Name="GitHub deposu" />
+                    </controls:SettingRow>
+                    <controls:SettingRow x:Name="TokenRow" Icon="lock" Header="Erişim anahtarı (token)">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PasswordBox x:Name="TokenBox" Width="240" PlaceholderText="github_pat_…" AutomationProperties.Name="GitHub erişim anahtarı" />
                             <Button Content="Kaydet" Click="OnSaveToken" />
                             <Button x:Name="ClearToken" Content="Sil" Click="OnClearToken" />
                         </StackPanel>
-                        <TextBlock x:Name="TokenState" Style="{StaticResource LabelStyle}" />
-                    </StackPanel>
-                    <TextBlock Style="{StaticResource LabelStyle}" TextWrapping="Wrap"
-                               Text="Depo private olduğu için yalnızca bu depoya, yalnızca 'Contents: Read-only' izniyle sınırlı bir fine-grained token kullanın. Token bu PC'de Windows DPAPI ile şifrelenir; telefona gönderilmez. Telefonlar güncellemeyi bu PC'den alır." />
-                    <HyperlinkButton Content="Yeni fine-grained token oluştur (github.com)" NavigateUri="https://github.com/settings/personal-access-tokens/new" />
-                </StackPanel>
-            </Border>
+                    </controls:SettingRow>
 
-            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Güvenlik" />
-            <Border Style="{StaticResource CardStyle}">
-                <StackPanel Spacing="12">
-                    <ToggleSwitch x:Name="CommandSteps" Header="Makrolarda 'komut çalıştır' adımına izin ver (gelişmiş)" Toggled="OnCommandStepsToggled" />
-                    <StackPanel Spacing="2">
-                        <TextBlock Text="PC kimliği" Style="{StaticResource LabelStyle}" />
-                        <TextBlock x:Name="Identity" Style="{StaticResource MonoStyle}" FontSize="12" />
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="Denetim günlüğünü aç" Click="OnOpenLogs" />
-                        <Button Content="Kimliği sıfırla…" Click="OnResetIdentity" />
-                    </StackPanel>
+                    <Expander Header="Token nasıl oluşturulur?" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,16,0,0">
+                        <StackPanel Spacing="8">
+                            <TextBlock Style="{StaticResource LabelStyle}" TextWrapping="Wrap"
+                                       Text="Depo private olduğu için yalnızca bu depoya, yalnızca 'Contents: Read-only' izniyle sınırlı bir fine-grained token kullanın. Token bu PC'de Windows DPAPI ile şifrelenir ve telefona gönderilmez; telefonlar güncellemeyi bu PC'den alır." />
+                            <HyperlinkButton Content="Yeni fine-grained token oluştur (github.com)" NavigateUri="https://github.com/settings/personal-access-tokens/new" Padding="0" />
+                        </StackPanel>
+                    </Expander>
                 </StackPanel>
-            </Border>
 
-            <TextBlock x:Name="Version" Style="{StaticResource LabelStyle}" Margin="0,16,0,0" />
-        </StackPanel>
-    </ScrollViewer>
+                <!-- ===== Güvenlik ===== -->
+                <StackPanel x:Name="PanelSecurity" Spacing="4" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Makrolar" />
+                    <controls:SettingRow Icon="macro" Header="'Komut çalıştır' adımı" Description="Makrolarda komut satırı adımlarına izin verir (gelişmiş; yalnızca güvendiğiniz makrolar için)">
+                        <ToggleSwitch x:Name="CommandSteps" Toggled="OnCommandStepsToggled" OnContent="Açık" OffContent="Kapalı" AutomationProperties.Name="Komut çalıştır adımı" />
+                    </controls:SettingRow>
+
+                    <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Kimlik ve kayıtlar" />
+                    <controls:SettingRow Icon="shield" Header="PC kimliği" Description="Telefonlar bu PC'yi bu sertifika parmak iziyle doğrular">
+                        <controls:SettingRow.Footer>
+                            <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="12,8">
+                                <TextBlock x:Name="Identity" Style="{StaticResource MonoStyle}" FontSize="12" TextWrapping="Wrap" />
+                            </Border>
+                        </controls:SettingRow.Footer>
+                    </controls:SettingRow>
+                    <controls:SettingRow Icon="history" Header="Denetim günlüğü" Description="Bağlantılar, eşleşmeler ve çalıştırılan işlemlerin kaydı">
+                        <Button Content="Klasörü aç" Click="OnOpenLogs" />
+                    </controls:SettingRow>
+                    <controls:SettingRow Icon="alert" Header="Kimliği sıfırla" Description="Yeni sertifika oluşturur; eşleşmiş tüm cihazların yeniden eşleşmesi gerekir. Geri alınamaz.">
+                        <Button Content="Sıfırla…" Click="OnResetIdentity" />
+                    </controls:SettingRow>
+                </StackPanel>
+            </Grid>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
 </Page>

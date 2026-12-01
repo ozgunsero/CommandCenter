@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using CommandCenter.Agent.Controls;
 using CommandCenter.Agent.Host.Network;
 using CommandCenter.Agent.Services;
@@ -15,7 +15,44 @@ public sealed partial class SettingsPage : Page
 {
     private bool _loading;
 
-    public SettingsPage() => InitializeComponent();
+    private static string _lastTab = "general";
+
+    public SettingsPage()
+    {
+        InitializeComponent();
+        ApplyTabIcons();
+        // SelectorBar seçimi ancak yüklendikten sonra kalıcı olur; gidiş parametresindeki sekme burada uygulanır.
+        Loaded += (_, _) => SelectTab(_lastTab);
+        ActualThemeChanged += (_, _) => ApplyTabIcons();
+    }
+
+    private void ApplyTabIcons()
+    {
+        foreach (var (item, icon) in new[] { (TabGeneral, "settings"), (TabNetwork, "network"), (TabUsb, "usb"), (TabSensors, "temperature"), (TabUpdates, "restart"), (TabSecurity, "shield") })
+            item.Icon = BrandIcon.Element(icon, ActualTheme);
+    }
+
+    private void SelectTab(string tag)
+    {
+        var item = Tabs.Items.FirstOrDefault(i => (string)i.Tag == tag) ?? TabGeneral;
+        ShowPanel((string)item.Tag);
+        if (Tabs.SelectedItem != item) Tabs.SelectedItem = item;
+    }
+
+    private void OnTabChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (sender.SelectedItem?.Tag is string tag) ShowPanel(tag);
+    }
+
+    private void ShowPanel(string tag)
+    {
+        _lastTab = tag;
+        foreach (var (panel, key) in new (FrameworkElement, string)[] { (PanelGeneral, "general"), (PanelNetwork, "network"), (PanelUsb, "usb"), (PanelSensors, "sensors"), (PanelUpdates, "updates"), (PanelSecurity, "security") })
+            panel.Visibility = key == tag ? Visibility.Visible : Visibility.Collapsed;
+        Scroller.ChangeView(null, 0, null, disableAnimation: true);
+    }
+
+    private void OnGoUpdates(object sender, RoutedEventArgs e) => SelectTab("updates");
 
     private static string? SensorHostPath()
     {
@@ -48,16 +85,15 @@ public sealed partial class SettingsPage : Page
         AdbPath.Text = c.AdbPath ?? "";
         CommandSteps.IsOn = c.AllowCommandSteps;
         Identity.Text = $"pc_id {c.PcId}\nSPKI SHA-256 {App.Runtime.CertFingerprint}";
-        Version.Text = $"CommandCenter {typeof(App).Assembly.GetName().Version} · protokol v{Core.Protocol.ProtocolInfo.Version} · veri: {App.Runtime.Paths.Root}";
-        FirewallHint.Text = $"Windows Güvenlik Duvarı ilk çalıştırmada izin isteyebilir; yalnızca 'Özel ağlar' için izin verin. Şu an dinlenen: 0.0.0.0:{c.Port} ve [::]:{c.Port}.";
+        AboutRow.Description = $"Sürüm {typeof(App).Assembly.GetName().Version?.ToString(3)} · protokol v{Core.Protocol.ProtocolInfo.Version} · veri klasörü: {App.Runtime.Paths.Root}";
+        PortRow.Description = $"Şu an {c.Port} dinleniyor. Güvenlik duvarı sorarsa yalnızca 'Özel ağlar'a izin verin.";
         AutoUpdate.IsOn = c.AutoUpdateCheck;
         UpdateRepo.Text = c.UpdateRepo;
         _loading = false;
         RenderStatus();
         RenderUpdates();
         App.Runtime.Updates.Changed += OnUpdatesChanged;
-        if (e.Parameter as string == "sensors") SensorsHeader.StartBringIntoView();
-        if (e.Parameter as string == "updates") UpdatesHeader.StartBringIntoView();
+        SelectTab(e.Parameter as string is { Length: > 0 } tab ? tab : _lastTab);
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e) => App.Runtime.Updates.Changed -= OnUpdatesChanged;
@@ -89,7 +125,7 @@ public sealed partial class SettingsPage : Page
         UpdateProgress.Value = u.DownloadProgress;
         InstallUpdate.Visibility = u.State == Host.Updates.UpdateState.Ready && u.Prepared?.MsiPath is not null ? Visibility.Visible : Visibility.Collapsed;
         CheckUpdates.IsEnabled = u.HasToken && u.State is not (Host.Updates.UpdateState.Checking or Host.Updates.UpdateState.Downloading);
-        TokenState.Text = u.HasToken ? "Token kayıtlı (DPAPI ile şifreli)." : "Token kayıtlı değil.";
+        TokenRow.Description = u.HasToken ? "Kayıtlı · bu PC'de DPAPI ile şifreli" : "Kayıtlı değil · private depo için gerekli";
         ClearToken.IsEnabled = u.HasToken;
     }
 
@@ -144,26 +180,32 @@ public sealed partial class SettingsPage : Page
                 _ => $"adb: {adb.AdbPath} · {adb.Devices.Count} cihaz",
             };
 
+        var (usbRole, usbText) = adb is null ? ("neutral", "Kapalı")
+            : adb.Status switch { "missing" => ("warn", "adb bulunamadı"), "error" => ("warn", "Hata"), _ => adb.Devices.Count > 0 ? ("ok", "Telefon bağlı") : ("active", "Hazır") };
+        UsbBadge.Set(usbRole, usbText);
+
         InstallAdb.Visibility = Host.Network.AdbBridge.Locate(App.Runtime.Config.AdbPath) is null && Host.Network.AdbBridge.InstallScript() is not null
             ? Visibility.Visible : Visibility.Collapsed;
 
         var src = App.Runtime.Telemetry.Source;
-        SensorStatus.Text = src switch
+        var (sRole, sBadge, sText) = src switch
         {
-            "service" => "SensorHost servisi çalışıyor: tüm sıcaklıklar okunuyor.",
-            _ when App.Runtime.Telemetry.HasCpuTemp => "Sıcaklıklar uygulama içinden okunuyor.",
-            _ => "Servis kurulu değil: CPU sıcaklığı okunamıyor (yük, RAM, disk, ağ çalışıyor).",
+            "service" => ("ok", "Çalışıyor", "Sensör servisi çalışıyor; CPU, GPU ve disk sıcaklıkları okunuyor."),
+            _ when App.Runtime.Telemetry.HasCpuTemp => ("active", "Uygulama içinden", "Sıcaklıklar uygulama içinden okunuyor."),
+            _ => ("warn", "Sınırlı", "Sıcaklıklar okunamıyor. Yük, RAM, disk ve ağ değerleri çalışıyor; sıcaklıklar için aşağıdaki bileşenleri kurun."),
         };
+        SensorBadge.Set(sRole, sBadge);
+        SensorStatus.Text = sText;
         var exe = SensorHostPath();
         SensorCommands.Text = exe is null
             ? "SensorHost.exe bu klasörde bulunamadı (geliştirme derlemesi). Kurulum paketi Faz 4'te servisi birlikte getirecek."
             : SensorScript(exe);
         var svc = Host.Telemetry.SensorSetup.ServiceState();
         var pawn = Host.Telemetry.SensorSetup.PawnIoState();
-        ServiceLine.Text = "Sensör servisi: " + svc switch { "running" => "çalışıyor", "stopped" => "durmuş", _ => "kurulu değil" };
-        PawnLine.Text = "PawnIO sürücüsü: " + (pawn == "missing"
-            ? "yüklü değil — AMD/Intel CPU sıcaklıkları için gerekli (LibreHardwareMonitor). Resmi winget paketi: namazso.PawnIO"
-            : "yüklü");
+        ServiceRow.Description = svc switch { "running" => "Çalışıyor · yalnızca sensör okur, komut kabul etmez", "stopped" => "Durmuş", _ => "Kurulu değil · kurulum yönetici onayı ister" };
+        PawnRow.Description = pawn == "missing"
+            ? "Yüklü değil · AMD/Intel CPU sıcaklıkları için gerekli"
+            : "Yüklü";
         StartSensors.Visibility = svc == "stopped" ? Visibility.Visible : Visibility.Collapsed;
         InstallPawn.Visibility = pawn == "missing" ? Visibility.Visible : Visibility.Collapsed;
         InstallSensors.Visibility = svc == "missing" ? Visibility.Visible : Visibility.Collapsed;
