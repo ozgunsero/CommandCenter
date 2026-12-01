@@ -142,6 +142,12 @@ public sealed record MacroDone(string RunId, bool Ok, string? Error);
 public sealed record MediaKeyReq(string Key);
 public sealed record AudioState(int Volume, bool Muted, string? DeviceName);
 public sealed record AudioSetReq(int? Volume, bool? Muted);
+// Medya kartı: şu an çalan (status: playing | paused | stopped), oynatıcının kendi sesi, sistem sesi ve çıkış aygıtları
+public sealed record NowPlaying(string? Title, string? Artist, string? App, string Status);
+public sealed record PlayerVolume(int Volume, bool Muted, string? App);
+public sealed record AudioDevice(string Id, string Name, bool IsDefault);
+public sealed record MediaStatus(NowPlaying? Now, PlayerVolume? Player, AudioState System, IReadOnlyList<AudioDevice> Devices);
+public sealed record AudioDeviceSet(string Id);
 public sealed record PowerActionReq(string Action, bool Confirm, int? DelayS);
 
 // ── Dosya aktarımı (HTTPS) ────────────────────────────────────────────

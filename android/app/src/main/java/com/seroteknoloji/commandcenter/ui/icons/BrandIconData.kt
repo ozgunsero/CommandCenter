@@ -35,4 +35,12 @@ object BrandIconData {
     val keyboard = BrandIconDef("keyboard", "Klavye", listOf("M4 6h16a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 18H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 6z", "M6.5 9.5h.1M10 9.5h.1M14 9.5h.1M17.5 9.5h.1M6.5 12.5h.1M17.5 12.5h.1"), listOf("M8.5 15h7"), emptyList(), emptyList())
     val globe = BrandIconDef("globe", "Uzak erişim", listOf("M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z", "M3.5 12h17"), listOf("M12 3c2.6 2.5 3.8 5.5 3.8 9s-1.2 6.5-3.8 9c-2.6-2.5-3.8-5.5-3.8-9S9.4 5.5 12 3z"), emptyList(), emptyList())
     val history = BrandIconDef("history", "Geçmiş", listOf("M4 12a8 8 0 1 0 2.4-5.7", "M3.5 4v4h4"), listOf("M12 8v4.3l3 1.8"), emptyList(), emptyList())
+    val volumeDown = BrandIconDef("volume-down", "Sesi kıs", listOf("M3 9h4l5-4v14l-5-4H3z"), listOf("M15.5 12h6"), emptyList(), emptyList())
+    val volumeUp = BrandIconDef("volume-up", "Sesi aç", listOf("M3 9h4l5-4v14l-5-4H3z"), listOf("M15.5 12h6", "M18.5 9v6"), emptyList(), emptyList())
+    val volumeMute = BrandIconDef("volume-mute", "Sessiz", listOf("M3 9h4l5-4v14l-5-4H3z"), listOf("M16 9.5l5 5", "M21 9.5l-5 5"), emptyList(), emptyList())
+    val prev = BrandIconDef("prev", "Önceki", listOf("M19 5.5v13L9.5 12z"), listOf("M5.5 5.5v13"), emptyList(), emptyList())
+    val next = BrandIconDef("next", "Sonraki", listOf("M5 5.5v13l9.5-6.5z"), listOf("M18.5 5.5v13"), emptyList(), emptyList())
+    val play = BrandIconDef("play", "Oynat", listOf("M7 4.8v14.4a1 1 0 0 0 1.5.9l11.2-7.2a1 1 0 0 0 0-1.7L8.5 3.9A1 1 0 0 0 7 4.8z"), emptyList(), emptyList(), emptyList())
+    val pause = BrandIconDef("pause", "Duraklat", listOf("M8 5v14", "M16 5v14"), emptyList(), emptyList(), emptyList())
+    val speaker = BrandIconDef("speaker", "Ses aygıtı", listOf("M7 2.5h10a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z", "M12 11a3.8 3.8 0 1 1 0 7.6a3.8 3.8 0 1 1 0-7.6z"), emptyList(), listOf("M12 5.3a1.3 1.3 0 1 1 0 2.6a1.3 1.3 0 1 1 0-2.6z"), emptyList())
 }

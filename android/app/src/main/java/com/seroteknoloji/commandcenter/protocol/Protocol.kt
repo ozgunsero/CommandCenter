@@ -80,6 +80,9 @@ object Ops {
     const val MEDIA_KEY = "media.key"
     const val AUDIO_GET = "audio.get"
     const val AUDIO_SET = "audio.set"
+    const val MEDIA_GET = "media.get"
+    const val MEDIA_VOLUME = "media.volume"
+    const val AUDIO_DEVICE = "audio.device"
     const val POWER_ACTION = "power.action"
     const val TRANSFER_SAVED = "transfer.saved"
     const val CLIPBOARD_GET = "clipboard.get"
@@ -183,6 +186,11 @@ object CloseCodes {
 @Serializable data class MediaKey(val key: String)
 @Serializable data class AudioState(val volume: Int, val muted: Boolean, val deviceName: String? = null)
 @Serializable data class AudioSet(val volume: Int? = null, val muted: Boolean? = null)
+@Serializable data class NowPlaying(val title: String? = null, val artist: String? = null, val app: String? = null, val status: String = "stopped")
+@Serializable data class PlayerVolume(val volume: Int, val muted: Boolean, val app: String? = null)
+@Serializable data class AudioDevice(val id: String, val name: String, val isDefault: Boolean = false)
+@Serializable data class MediaStatus(val now: NowPlaying? = null, val player: PlayerVolume? = null, val system: AudioState, val devices: List<AudioDevice> = emptyList())
+@Serializable data class AudioDeviceSet(val id: String)
 @Serializable data class PowerAction(val action: String, val confirm: Boolean, val delayS: Int? = null)
 
 @Serializable data class TransferCreate(val clientRef: String, val name: String, val size: Long, val mime: String?, val sha256: String?, val category: String, val capturedAt: String?, val source: String?)

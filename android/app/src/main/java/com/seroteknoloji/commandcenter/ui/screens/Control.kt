@@ -72,6 +72,11 @@ import com.seroteknoloji.commandcenter.protocol.AppsLaunch
 import com.seroteknoloji.commandcenter.protocol.AppsList
 import com.seroteknoloji.commandcenter.protocol.AudioSet
 import com.seroteknoloji.commandcenter.protocol.AudioState
+import com.seroteknoloji.commandcenter.protocol.AudioDeviceSet
+import com.seroteknoloji.commandcenter.protocol.MediaStatus
+import com.seroteknoloji.commandcenter.ui.components.MediaCard
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import com.seroteknoloji.commandcenter.protocol.Empty
 import com.seroteknoloji.commandcenter.protocol.LaunchResult
 import com.seroteknoloji.commandcenter.protocol.MacroDone
@@ -139,7 +144,8 @@ fun ControlTab(graph: AppGraph, state: ConnState, snackbar: SnackbarHostState) {
     var apps by remember { mutableStateOf<List<AppInfo>?>(null) }
     var macros by remember { mutableStateOf<List<MacroInfo>?>(null) }
     var windows by remember { mutableStateOf<List<WindowInfo>?>(null) }
-    var audio by remember { mutableStateOf<AudioState?>(null) }
+    var media by remember { mutableStateOf<MediaStatus?>(null) }
+    var legacyMedia by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<PowerChoice?>(null) }
     var closeWindow by remember { mutableStateOf<WindowInfo?>(null) }
     val running = remember { mutableStateMapOf<String, Float>() }   // macroId → ilerleme
@@ -176,7 +182,24 @@ fun ControlTab(graph: AppGraph, state: ConnState, snackbar: SnackbarHostState) {
             runCatching { windows = graph.connections.call<Empty, WindowsList>(Ops.WINDOWS_LIST, Empty).windows }
         }
         if (Scopes.MACROS_RUN in scopes) runCatching { macros = graph.connections.call<Empty, MacrosList>(Ops.MACROS_LIST, Empty).macros }
-        if (Scopes.MEDIA_CONTROL in scopes) runCatching { audio = graph.connections.call<Empty, AudioState>(Ops.AUDIO_GET, Empty) }
+    }
+    // Medya kartı: Kontrol sekmesi görünürken ~2 sn'de bir yenilenir. Eski PC sürümlerinde (media.get yok) yalnızca sistem sesi.
+    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(c.conn) {
+        if (Scopes.MEDIA_CONTROL !in scopes) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                if (legacyMedia) {
+                    runCatching { graph.connections.call<Empty, AudioState>(Ops.AUDIO_GET, Empty) }
+                        .onSuccess { media = MediaStatus(system = it) }
+                } else {
+                    val r = runCatching { graph.connections.call<Empty, MediaStatus>(Ops.MEDIA_GET, Empty) }
+                    r.getOrNull()?.let { media = it }
+                    if (r.isFailure && media == null) { legacyMedia = true; continue }
+                }
+                delay(2_000)
+            }
+        }
     }
     LaunchedEffect(c.conn) {
         graph.connections.events.collect { e ->
@@ -198,35 +221,21 @@ fun ControlTab(graph: AppGraph, state: ConnState, snackbar: SnackbarHostState) {
         if (Scopes.MEDIA_CONTROL in scopes) {
             item(span = { full }) { SectionHeader("Medya ve ses") }
             item(span = { full }) {
-                FlatCard {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        FilledTonalIconButton(onClick = { act { graph.connections.call<MediaKey, Empty>(Ops.MEDIA_KEY, MediaKey("prev")) } }, Modifier.size(56.dp)) {
-                            Icon(Icons.Filled.SkipPrevious, "Önceki parça") }
-                        Button(onClick = { act { graph.connections.call<MediaKey, Empty>(Ops.MEDIA_KEY, MediaKey("play_pause")) } }, Modifier.size(width = 88.dp, height = 56.dp),
-                            contentPadding = PaddingValues(0.dp)) {
-                            BrandIcon(BrandIconData.media, size = 26.dp, tint = MaterialTheme.colorScheme.onPrimary)
-                            Box(Modifier.semantics { contentDescription = "Oynat veya duraklat" })
-                        }
-                        FilledTonalIconButton(onClick = { act { graph.connections.call<MediaKey, Empty>(Ops.MEDIA_KEY, MediaKey("next")) } }, Modifier.size(56.dp)) {
-                            Icon(Icons.Filled.SkipNext, "Sonraki parça") }
-                    }
-                    audio?.let { a ->
-                        var vol by remember(a.volume) { mutableFloatStateOf(a.volume.toFloat()) }
-                        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { act { audio = graph.connections.call<AudioSet, AudioState>(Ops.AUDIO_SET, AudioSet(muted = !a.muted)) } },
-                                modifier = Modifier.semantics { stateDescription = if (a.muted) "Sessiz" else "Açık" }) {
-                                Icon(if (a.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, if (a.muted) "Sesi aç" else "Sessize al")
-                            }
-                            Slider(value = vol, onValueChange = { vol = it }, valueRange = 0f..100f,
-                                colors = androidx.compose.material3.SliderDefaults.colors(inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant),
-                                modifier = Modifier.weight(1f)
-                                .semantics { contentDescription = "Ses düzeyi" },
-                                onValueChangeFinished = { act { audio = graph.connections.call<AudioSet, AudioState>(Ops.AUDIO_SET, AudioSet(volume = vol.roundToInt())) } })
-                            Text("${vol.roundToInt()}", style = MaterialTheme.typography.titleMedium.merge(NumberStyle), modifier = Modifier.width(40.dp).padding(start = 8.dp))
-                        }
-                        a.deviceName?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
-                    }
-                }
+                val m = media
+                if (m == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+                else MediaCard(
+                    status = m, legacy = legacyMedia,
+                    onKey = { key -> act {
+                        graph.connections.call<MediaKey, Empty>(Ops.MEDIA_KEY, MediaKey(key))
+                        if (!legacyMedia) { delay(400); media = graph.connections.call<Empty, MediaStatus>(Ops.MEDIA_GET, Empty) }
+                    } },
+                    onPlayerVolume = { v, mute -> media = graph.connections.call<AudioSet, MediaStatus>(Ops.MEDIA_VOLUME, AudioSet(v, mute)) },
+                    onSystemVolume = { v, mute ->
+                        val sys = graph.connections.call<AudioSet, AudioState>(Ops.AUDIO_SET, AudioSet(v, mute))
+                        media = media?.copy(system = sys)
+                    },
+                    onDevice = { id -> act("Ses çıkışı değiştirildi") { media = graph.connections.call<AudioDeviceSet, MediaStatus>(Ops.AUDIO_DEVICE, AudioDeviceSet(id)) } },
+                )
             }
         }
 

@@ -8,6 +8,7 @@ using CommandCenter.Core.Devices;
 using CommandCenter.Core.Pairing;
 using CommandCenter.Core.Protocol;
 using CommandCenter.Core.Security;
+using CommandCenter.Agent.Host.Desktop;
 
 namespace CommandCenter.Agent.Host.Server;
 
@@ -28,6 +29,7 @@ public sealed class WsSession
         [Ops.WindowsFocus] = Scopes.AppsLaunch, [Ops.WindowsAction] = Scopes.AppsLaunch,
         [Ops.MacrosList] = Scopes.MacrosRun, [Ops.MacrosRun] = Scopes.MacrosRun,
         [Ops.MediaKey] = Scopes.MediaControl, [Ops.AudioGet] = Scopes.MediaControl, [Ops.AudioSet] = Scopes.MediaControl,
+        [Ops.MediaGet] = Scopes.MediaControl, [Ops.MediaVolume] = Scopes.MediaControl, [Ops.AudioDevice] = Scopes.MediaControl,
         [Ops.PowerAction] = Scopes.PowerControl,
         [Ops.ClipboardGet] = Scopes.ClipboardRw, [Ops.ClipboardSet] = Scopes.ClipboardRw,
         [Ops.ClipboardWatch] = Scopes.ClipboardRw, [Ops.InputText] = Scopes.ClipboardRw,
@@ -225,6 +227,9 @@ public sealed class WsSession
                 Ops.MediaKey => await MediaAsync(env.Body<MediaKeyReq>(), ct),
                 Ops.AudioGet => _rt.Desktop.GetAudio(),
                 Ops.AudioSet => await AudioSetAsync(env.Body<AudioSetReq>(), ct),
+                Ops.MediaGet => await MediaSessions.StatusAsync(_rt.Desktop.GetAudio()),
+                Ops.MediaVolume => await MediaVolumeAsync(env.Body<AudioSetReq>()),
+                Ops.AudioDevice => await AudioDeviceAsync(env.Body<AudioDeviceSet>()),
                 Ops.PowerAction => Power(env.Body<PowerActionReq>()),
                 Ops.ClipboardGet => ClipboardGet(),
                 Ops.ClipboardSet => ClipboardSet(env.Body<ClipboardSet>()),
@@ -326,6 +331,19 @@ public sealed class WsSession
     {
         await _rt.Desktop.SetAudioAsync(r.Volume, r.Muted, ct);
         return _rt.Desktop.GetAudio();
+    }
+
+    private async Task<MediaStatus> MediaVolumeAsync(AudioSetReq r)
+    {
+        await MediaSessions.SetPlayerAsync(r.Volume, r.Muted);
+        return await MediaSessions.StatusAsync(_rt.Desktop.GetAudio());
+    }
+
+    private async Task<MediaStatus> AudioDeviceAsync(AudioDeviceSet r)
+    {
+        MediaSessions.SetDefaultDevice(r.Id);
+        _rt.Audit.Write("audio.device", Device!.DeviceId, MediaSessions.Devices().FirstOrDefault(d => d.Id == r.Id)?.Name);
+        return await MediaSessions.StatusAsync(_rt.Desktop.GetAudio());
     }
 
     private Empty Power(PowerActionReq r)

@@ -47,6 +47,9 @@ public static class Ops
     public const string MediaKey = "media.key";
     public const string AudioGet = "audio.get";
     public const string AudioSet = "audio.set";
+    public const string MediaGet = "media.get";
+    public const string MediaVolume = "media.volume";
+    public const string AudioDevice = "audio.device";
     public const string PowerAction = "power.action";
 
     public const string TransferSaved = "transfer.saved";

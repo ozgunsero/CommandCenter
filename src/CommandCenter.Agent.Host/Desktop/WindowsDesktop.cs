@@ -99,8 +99,9 @@ public sealed class WindowsDesktop : IDesktopActions
     }
 
     // ── Klavye / medya ────────────────────────────────────────────────
-    public Task MediaKeyAsync(string key, CancellationToken ct)
+    public async Task MediaKeyAsync(string key, CancellationToken ct)
     {
+        if (MacroRunner.MediaKeys.Contains(key) && await MediaSessions.TryKeyAsync(key)) return;
         ushort vk = key switch
         {
             "play_pause" => 0xB3,
@@ -110,7 +111,6 @@ public sealed class WindowsDesktop : IDesktopActions
             _ => throw new ProtocolException(ErrorCodes.BadRequest, "geçersiz medya tuşu"),
         };
         Native.Send(Native.Key(vk, false, true), Native.Key(vk, true, true));
-        return Task.CompletedTask;
     }
 
     public Task TypeTextAsync(string text, CancellationToken ct)
