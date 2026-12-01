@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="CommandCenter.Agent.Pages.DevicesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommandCenter.Agent.Controls">
+    <ScrollViewer>
+        <StackPanel Padding="{StaticResource PagePadding}" MaxWidth="1100" HorizontalAlignment="Stretch">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Cihazlar" Style="{StaticResource PageTitleStyle}" />
+                    <TextBlock Text="Telefon ve tabletleri QR kodla eşleştirin, izinlerini yönetin." Style="{StaticResource LabelStyle}" />
+                </StackPanel>
+                <Button x:Name="PairButton" Grid.Column="1" Style="{StaticResource AccentButtonStyle}" Click="OnPairClick" AccessKey="E" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE710;" FontSize="12" />
+                        <TextBlock Text="Yeni cihaz eşleştir" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <!-- Eşleştirme paneli -->
+            <Border x:Name="PairPanel" Style="{StaticResource CardStyle}" Margin="0,16,0,0" Visibility="Collapsed" Padding="20">
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Background="White" CornerRadius="6" Padding="8" VerticalAlignment="Top">
+                        <Image x:Name="QrImage" Width="232" Height="232" AutomationProperties.Name="Eşleştirme QR kodu" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="10">
+                        <TextBlock x:Name="PairTitle" Text="Telefonla tarayın" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock TextWrapping="Wrap">
+                            <Run Text="1. Android'de CommandCenter'ı açın ve " /><Run Text="PC ekle" FontWeight="SemiBold" /><Run Text=" deyin." />
+                            <LineBreak /><Run Text="2. Bu QR kodu tarayın." />
+                            <LineBreak /><Run Text="3. Burada açılan pencerede kodları karşılaştırıp onaylayın." />
+                        </TextBlock>
+                        <StackPanel Spacing="4">
+                            <TextBlock x:Name="ExpiryText" Style="{StaticResource LabelStyle}" />
+                            <ProgressBar x:Name="ExpiryBar" Maximum="120" MaxWidth="360" HorizontalAlignment="Left" Width="360" />
+                        </StackPanel>
+                        <TextBlock x:Name="HostsText" Style="{StaticResource MonoStyle}" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Yeni kod" Click="OnRefreshClick" />
+                            <Button x:Name="EndpointButton" Content="Yalnızca adres güncelleme QR'ı" Click="OnEndpointClick" />
+                            <Button Content="Kapat" Click="OnClosePairClick" />
+                        </StackPanel>
+                        <InfoBar IsOpen="True" IsClosable="False" Severity="Informational"
+                                 Message="Kod tek kullanımlıktır ve 2 dakika geçerlidir. Telefon, PC'nin IP'si değişse bile bu PC'yi kimliğinden tanır; yeniden eşleştirme gerekmez." />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Eşleşmiş cihazlar" />
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel x:Name="DeviceList" />
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

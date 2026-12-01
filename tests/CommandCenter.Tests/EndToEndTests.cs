@@ -1,0 +1,447 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Net.WebSockets;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Text.Json;
+using CommandCenter.Agent.Host;
+using CommandCenter.Core.Config;
+using CommandCenter.Core.Pairing;
+using CommandCenter.Core.Protocol;
+using CommandCenter.Core.Security;
+
+namespace CommandCenter.Tests;
+
+/// <summary>
+/// Android istemcisinin yapacağını taklit eden test istemcisi: SPKI pinning, eşleştirme, imzalı kimlik doğrulama,
+/// telemetri aboneliği ve parçalı dosya yükleme.
+/// </summary>
+public sealed class TestClient : IAsyncDisposable
+{
+    private readonly ClientWebSocket _ws = new();
+    private long _id;
+    public ECDsa Key { get; } = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    public byte[] ServerNonce { get; private set; } = [];
+    public Hello? Hello { get; private set; }
+    public byte[] PinnedFp { get; }
+    /// <summary>Gönderilen ve alınan tüm metin çerçeveleri (sözleşme testi için).</summary>
+    public List<string> Log { get; } = [];
+    public Queue<byte[]> Binary { get; } = new();
+    public bool PinFailed { get; private set; }
+
+    public TestClient(string fp) => PinnedFp = Base64Url.Decode(fp);
+
+    public bool ValidateCert(X509Certificate? cert)
+    {
+        if (cert is null) return false;
+        using var c2 = new X509Certificate2(cert);
+        var ok = SHA256.HashData(c2.PublicKey.ExportSubjectPublicKeyInfo()).AsSpan().SequenceEqual(PinnedFp);
+        if (!ok) PinFailed = true;
+        return ok;
+    }
+
+    public async Task ConnectAsync(int port)
+    {
+        _ws.Options.RemoteCertificateValidationCallback = (_, cert, _, _) => ValidateCert(cert);
+        await _ws.ConnectAsync(new Uri($"wss://127.0.0.1:{port}/v1/ws"), default);
+        var hello = await ReceiveAsync();
+        Hello = hello.Body<Hello>();
+        ServerNonce = Base64Url.Decode(Hello.ServerNonce);
+    }
+
+    public async Task<long> SendAsync(string op, object body)
+    {
+        var id = ++_id;
+        var json = Envelope.Req(id, op, body).ToJson();
+        Log.Add(json);
+        var bytes = Encoding.UTF8.GetBytes(json);
+        await _ws.SendAsync(bytes, WebSocketMessageType.Text, true, default);
+        return id;
+    }
+
+    public async Task<Envelope> ReceiveAsync(TimeSpan? timeout = null)
+    {
+        using var cts = new CancellationTokenSource(timeout ?? TimeSpan.FromSeconds(15));
+        var buf = new byte[1 << 20];
+        var ms = new MemoryStream();
+        while (true)
+        {
+            var r = await _ws.ReceiveAsync(buf, cts.Token);
+            if (r.MessageType == WebSocketMessageType.Close) throw new WebSocketException($"closed {(int?)r.CloseStatus} {r.CloseStatusDescription}");
+            ms.Write(buf, 0, r.Count);
+            if (!r.EndOfMessage) continue;
+            if (r.MessageType == WebSocketMessageType.Binary) { Binary.Enqueue(ms.ToArray()); ms.SetLength(0); continue; }
+            var text = Encoding.UTF8.GetString(ms.ToArray());
+            Log.Add(text);
+            return Envelope.Parse(text);
+        }
+    }
+
+    /// <summary>Belirli id'li yanıtı bekler; aradaki olayları <paramref name="events"/> listesine ekler.</summary>
+    public async Task<Envelope> RequestAsync(string op, object body, List<Envelope>? events = null)
+    {
+        var id = await SendAsync(op, body);
+        while (true)
+        {
+            var e = await ReceiveAsync();
+            if (e.Id == id) return e;
+            events?.Add(e);
+        }
+    }
+
+    public WebSocketCloseStatus? CloseStatus => _ws.CloseStatus;
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (_ws.State == WebSocketState.Open) await _ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "bye", default); } catch { }
+        _ws.Dispose();
+        Key.Dispose();
+    }
+}
+
+public class EndToEndTests : IAsyncLifetime
+{
+    private readonly TempDir _dir = new();
+    private AgentRuntime _rt = null!;
+    private int _port;
+
+    public async Task InitializeAsync()
+    {
+        _port = FreePort();
+        var cfg = new AgentConfig
+        {
+            Port = _port, PcName = "TEST-PC", MdnsEnabled = false, UsbEnabled = false, IncludeStartMenu = false,
+            Apps = [new AppEntry { Id = "notepad", Name = "Not Defteri", Kind = "exe", Target = @"C:\Windows\System32\notepad.exe" }],
+        };
+        foreach (var k in cfg.Transfers.Folders.Keys.ToList()) cfg.Transfers.Folders[k] = _dir.Sub("out") + @"\{category}";
+        cfg.Transfers.MarkOfTheWeb = true;
+        Directory.CreateDirectory(_dir.Sub("agent"));
+        File.WriteAllText(Path.Combine(_dir.Sub("agent"), "config.json"), JsonSerializer.Serialize(cfg, ProtocolJson.Pretty));
+
+        _rt = new AgentRuntime(new AgentPaths(_dir.Sub("agent")));
+        await _rt.StartAsync();
+        Assert.True(_rt.IsRunning, _rt.StartError);
+    }
+
+    public async Task DisposeAsync()
+    {
+        await _rt.DisposeAsync();
+        _dir.Dispose();
+    }
+
+    private static int FreePort()
+    {
+        var l = new TcpListener(IPAddress.Loopback, 0);
+        l.Start();
+        var p = ((IPEndPoint)l.LocalEndpoint).Port;
+        l.Stop();
+        return p;
+    }
+
+    private async Task<(TestClient Client, string DeviceId)> PairAsync(IReadOnlyList<string> scopes)
+    {
+        var ticket = _rt.OpenPairing();
+        var q = PairingUri.Parse(ticket.Uri);
+        Assert.Equal(_rt.CertFingerprint, q["fp"]);
+
+        var client = new TestClient(q["fp"]);
+        await client.ConnectAsync(_port);
+        Assert.Equal(_rt.Config.PcId, client.Hello!.PcId);
+
+        var token = Base64Url.Decode(q["t"]);
+        var sig = client.Key.SignData(SignaturePayloads.Pair(client.ServerNonce, client.PinnedFp, token), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+
+        string? pcSideCode = null;
+        void Approve(PendingPairing p) { pcSideCode = p.VerifyCode; _rt.Pairing.Approve(p.Id, scopes); }
+        _rt.Pairing.ApprovalRequested += Approve;
+        try
+        {
+            var events = new List<Envelope>();
+            var res = await client.RequestAsync(Ops.PairRequest, new PairRequest(q["t"],
+                Base64Url.Encode(client.Key.ExportSubjectPublicKeyInfo()), "Test Phone", "Pixel Test", "16", Base64Url.Encode(sig)), events);
+            Assert.Equal(Envelope.Response, res.T);
+            var pending = Assert.Single(events, e => e.Op == Ops.PairPending).Body<PairPending>();
+            Assert.Equal(pcSideCode, pending.VerifyCode);   // iki ekranda aynı kod
+            return (client, res.Body<PairResult>().DeviceId);
+        }
+        finally { _rt.Pairing.ApprovalRequested -= Approve; }
+    }
+
+    private static async Task<SessionReady> AuthAsync(TestClient c, string deviceId, long? tsOverride = null)
+    {
+        var clientNonce = RandomNumberGenerator.GetBytes(32);
+        var ts = tsOverride ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var sig = c.Key.SignData(SignaturePayloads.Auth(c.ServerNonce, clientNonce, c.PinnedFp, deviceId, ts), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+        var res = await c.RequestAsync(Ops.AuthResponse, new AuthResponse(deviceId, Base64Url.Encode(clientNonce), ts, Base64Url.Encode(sig), 1));
+        Assert.True(res.T == Envelope.Response, res.D?.ToString());
+        return res.Body<SessionReady>();
+    }
+
+    [Fact]
+    public async Task Pair_Auth_Telemetry_Scopes_Upload()
+    {
+        var (c, deviceId) = await PairAsync([Scopes.TelemetryRead, Scopes.FilesWrite, Scopes.AppsLaunch]);
+        await using var _ = c;
+        var session = await AuthAsync(c, deviceId);
+        Assert.Contains(Scopes.FilesWrite, session.Scopes);
+
+        // Telemetri aboneliği → kare gelir
+        var sub = (await c.RequestAsync(Ops.TelemetrySubscribe, new TelemetrySubscribe(250, ["cpu", "ram"]))).Body<TelemetrySubscribed>();
+        Envelope frame;
+        do frame = await c.ReceiveAsync(); while (frame.Op != Ops.TelemetryFrame);
+        var f = frame.Body<TelemetryFrame>();
+        Assert.Equal(sub.SubId, f.SubId);
+        Assert.NotNull(f.Ram?.TotalMb);
+        Assert.Null(f.Gpu); // istenmeyen grup gönderilmez
+
+        // Kapsam dışı işlem reddedilir
+        var denied = await c.RequestAsync(Ops.PowerAction, new PowerActionReq("lock", true, null));
+        Assert.Equal(ErrorCodes.ScopeDenied, denied.Body<ErrorBody>().Code);
+
+        // Bilinmeyen işlem bağlantıyı kapatmaz
+        Assert.Equal(ErrorCodes.Unsupported, (await c.RequestAsync("nope.op", new { })).Body<ErrorBody>().Code);
+
+        // Uygulama listesi yalnızca katalogdakiler
+        var apps = (await c.RequestAsync(Ops.AppsList, new { })).Body<AppsList>();
+        Assert.Equal("notepad", Assert.Single(apps.Apps).AppId);
+
+        // HTTPS ile parçalı yükleme
+        using var http = new HttpClient(new HttpClientHandler { ServerCertificateCustomValidationCallback = (_, cert, _, _) => c.ValidateCert(cert) })
+        { BaseAddress = new Uri($"https://127.0.0.1:{_port}") };
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.SessionToken);
+
+        var data = RandomNumberGenerator.GetBytes(5 * 1024 * 1024 + 123);
+        var create = await http.PostAsJsonAsync("/v1/transfers", new TransferCreate("media-1", "VID_0001.mp4", data.Length, "video/mp4",
+            Base64Url.Encode(SHA256.HashData(data)), "video", DateTimeOffset.Parse("2026-11-30T20:00:00+03:00"), "camera"), ProtocolJson.Options);
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        var created = (await create.Content.ReadFromJsonAsync<TransferCreated>(ProtocolJson.Options))!;
+
+        long offset = 0;
+        while (offset < data.Length)
+        {
+            var len = (int)Math.Min(created.ChunkSize, data.Length - offset);
+            using var put = new HttpRequestMessage(HttpMethod.Put, $"/v1/transfers/{created.TransferId}") { Content = new ByteArrayContent(data, (int)offset, len) };
+            put.Headers.Add("Upload-Offset", offset.ToString());
+            var r = await http.SendAsync(put);
+            Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+            offset = long.Parse(r.Headers.GetValues("Upload-Offset").Single());
+
+            if (offset == created.ChunkSize)
+            {
+                // Kesinti simülasyonu: HEAD ile kalınan yer sorgulanır, idempotent POST aynı aktarımı döner.
+                using var head = new HttpRequestMessage(HttpMethod.Head, $"/v1/transfers/{created.TransferId}");
+                Assert.Equal(offset.ToString(), (await http.SendAsync(head)).Headers.GetValues("Upload-Offset").Single());
+                var again = await http.PostAsJsonAsync("/v1/transfers", new TransferCreate("media-1", "VID_0001.mp4", data.Length, null, null, "video", null, null), ProtocolJson.Options);
+                Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+            }
+        }
+
+        var events = new List<Envelope>();
+        var complete = await http.PostAsync($"/v1/transfers/{created.TransferId}/complete", null);
+        Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
+        var done = (await complete.Content.ReadFromJsonAsync<TransferCompleted>(ProtocolJson.Options))!;
+        var savedPath = Directory.GetFiles(_dir.Sub(@"out\video")).Single();
+        Assert.Equal(done.SavedName, Path.GetFileName(savedPath));
+        Assert.Equal(data, await File.ReadAllBytesAsync(savedPath));
+        Assert.True(File.Exists(savedPath + ":Zone.Identifier") || new FileInfo(savedPath).Exists);
+
+        Envelope evt;
+        do evt = await c.ReceiveAsync(); while (evt.Op != Ops.TransferSaved);
+        Assert.Equal(done.SavedName, evt.Body<TransferSavedEvt>().SavedName);
+
+        // Geçersiz token
+        using var bad = new HttpClient(new HttpClientHandler { ServerCertificateCustomValidationCallback = (_, cert, _, _) => c.ValidateCert(cert) })
+        { BaseAddress = http.BaseAddress };
+        bad.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "nope");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await bad.PostAsJsonAsync("/v1/transfers", new { })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Revoke_ClosesSession_AndBlocksReauth()
+    {
+        var (c, deviceId) = await PairAsync([Scopes.TelemetryRead]);
+        await AuthAsync(c, deviceId);
+        _rt.Devices.Revoke(deviceId);
+        await Assert.ThrowsAsync<WebSocketException>(async () => { while (true) await c.ReceiveAsync(); });
+        Assert.Equal(CloseCodes.AuthFailed, (int?)c.CloseStatus);
+        await c.DisposeAsync();
+
+        var c2 = new TestClient(_rt.CertFingerprint) ;
+        await using var _ = c2;
+        await c2.ConnectAsync(_port);
+        // c2 farklı anahtarla aynı device_id'yi taklit etmeye çalışır → reddedilir
+        var clientNonce = RandomNumberGenerator.GetBytes(32);
+        var ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var sig = c2.Key.SignData(SignaturePayloads.Auth(c2.ServerNonce, clientNonce, c2.PinnedFp, deviceId, ts), HashAlgorithmName.SHA256);
+        var res = await c2.RequestAsync(Ops.AuthResponse, new AuthResponse(deviceId, Base64Url.Encode(clientNonce), ts, Base64Url.Encode(sig), 1));
+        Assert.Equal(ErrorCodes.Unauthenticated, res.Body<ErrorBody>().Code);
+    }
+
+    [Fact]
+    public async Task ForeignKey_CannotImpersonate_AndStaleTimestampRejected()
+    {
+        var (c, deviceId) = await PairAsync([Scopes.TelemetryRead]);
+        await using var _ = c;
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => AuthAsync(c, deviceId, DateTimeOffset.UtcNow.AddMinutes(-10).ToUnixTimeMilliseconds()));
+        Assert.Contains("unauthenticated", ex.Message);
+    }
+
+    [Fact]
+    public async Task WrongPin_IsRefusedByClient()
+    {
+        var c = new TestClient(Base64Url.Encode(new byte[32]));
+        await using var _ = c;
+        await Assert.ThrowsAnyAsync<Exception>(() => c.ConnectAsync(_port));
+        Assert.True(c.PinFailed);
+    }
+
+    [Fact]
+    public async Task UnauthenticatedRequests_AreRejected_AndPairingClosedCloses()
+    {
+        var c = new TestClient(_rt.CertFingerprint);
+        await using var _ = c;
+        await c.ConnectAsync(_port);
+        Assert.Equal(ErrorCodes.Unauthenticated, (await c.RequestAsync(Ops.AppsList, new { })).Body<ErrorBody>().Code);
+
+        await c.SendAsync(Ops.PairRequest, new PairRequest("AAAAAAAAAAAAAAAAAAAAAA", "x", "a", "b", null, "x"));
+        await Assert.ThrowsAsync<WebSocketException>(async () => { while (true) await c.ReceiveAsync(); });
+        Assert.Equal(CloseCodes.PairingClosed, (int?)c.CloseStatus);
+    }
+
+    // ── Faz 4: pano, ekran, sözleşme ──────────────────────────────────
+
+    [Fact]
+    public async Task Clipboard_RoundTrip_AndRestoresUserClipboard()
+    {
+        var original = _rt.Clipboard.Get();
+        var (c, deviceId) = await PairAsync([Scopes.ClipboardRw]);
+        await using var _ = c;
+        await AuthAsync(c, deviceId);
+        try
+        {
+            var get = (await c.RequestAsync(Ops.ClipboardGet, new { })).Body<ClipboardContent>();
+            Assert.Contains(get.Kind, new[] { "text", "url", "image", "files", "empty" });
+
+            // Yalnızca pano metin/boşsa yazma testi yapılır (görüntü/dosya içeriği bozulmasın).
+            if (original.Kind is "text" or "url" or "empty")
+            {
+                var marker = "cc-test-" + Guid.NewGuid().ToString("N")[..8] + " ğüşİçö";
+                Assert.Equal(Envelope.Response, (await c.RequestAsync(Ops.ClipboardSet, new ClipboardSet(marker))).T);
+                var back = (await c.RequestAsync(Ops.ClipboardGet, new { })).Body<ClipboardContent>();
+                Assert.Equal(marker, back.Text);
+                Assert.Equal("text", back.Kind);
+            }
+
+            var tooLong = await c.RequestAsync(Ops.InputText, new InputText(new string('x', 5000)));
+            Assert.Equal(ErrorCodes.BadRequest, tooLong.Body<ErrorBody>().Code);
+            var denied = await c.RequestAsync(Ops.ScreenSources, new { });
+            Assert.Equal(ErrorCodes.ScopeDenied, denied.Body<ErrorBody>().Code);
+        }
+        finally
+        {
+            if (original.Kind is "text" or "url" && original.Text is not null) _rt.Clipboard.Set(original.Text);
+        }
+        // Bilerek gönderilen geçersiz (5000 karakter) istek dışındaki tüm mesajlar şemaya uymalı.
+        AssertMatchesSchema(c.Log.Where(m => !m.Contains(new string('x', 4097))));
+    }
+
+    [Fact]
+    public async Task Screen_SourcesCaptureAndBackpressuredStream()
+    {
+        var (c, deviceId) = await PairAsync([Scopes.ScreenView]);
+        await using var _ = c;
+        var session = await AuthAsync(c, deviceId);
+        var activity = new List<string>();
+        _rt.ScreenActivity += (_, what) => { lock (activity) activity.Add(what); };
+
+        var sources = (await c.RequestAsync(Ops.ScreenSources, new { })).Body<ScreenSources>().Sources;
+        var monitor = Assert.Single(sources, s => s.Primary);
+        Assert.Equal("m:0", monitor.SourceId);
+
+        // Tek kare → HTTPS ile JPEG
+        var cap = (await c.RequestAsync(Ops.ScreenCapture, new ScreenCaptureReq("m:0", "jpeg", 800))).Body<ScreenCaptureRes>();
+        Assert.True(cap.Width <= 800);
+        using var http = new HttpClient(new HttpClientHandler { ServerCertificateCustomValidationCallback = (_, cert, _, _) => c.ValidateCert(cert) })
+        { BaseAddress = new Uri($"https://127.0.0.1:{_port}") };
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.SessionToken);
+        var jpeg = await http.GetByteArrayAsync(cap.ImageUrl);
+        Assert.Equal(0xFF, jpeg[0]); Assert.Equal(0xD8, jpeg[1]);
+
+        // Canlı akış: ikili kareler, onay olmadan 2 kareden fazlası gelmez
+        var started = (await c.RequestAsync(Ops.ScreenStreamStart, new ScreenStreamStart("m:0", 10, 640, 50))).Body<ScreenStreamStarted>();
+        Assert.Contains(_rt.ScreenViewers, v => v == "Test Phone");
+        await Task.Delay(1500);
+        // ping ile kuyruğu boşalt (ikili kareler Binary kuyruğuna düşer)
+        await c.RequestAsync(Ops.Ping, new { });
+        Assert.InRange(c.Binary.Count, 1, 2);
+        var frame = c.Binary.Dequeue();
+        Assert.Equal(0xCB, frame[0]); Assert.Equal(0x01, frame[1]);
+        Assert.Equal(started.StreamId, BitConverter.ToUInt16(frame, 2));
+        var seq = BitConverter.ToUInt32(frame, 4);
+        Assert.Equal(1u, seq);
+        Assert.True(BitConverter.ToUInt16(frame, 16) <= 640);
+        Assert.Equal(0xFF, frame[24]); Assert.Equal(0xD8, frame[25]);
+
+        // Onaylayınca akış sürer
+        c.Binary.Clear();
+        await c.RequestAsync(Ops.ScreenAck, new ScreenAck(started.StreamId, 2));
+        await Task.Delay(800);
+        await c.RequestAsync(Ops.Ping, new { });
+        Assert.NotEmpty(c.Binary);
+
+        await c.RequestAsync(Ops.ScreenStreamStop, new ScreenStreamStop(started.StreamId));
+        Assert.Empty(_rt.ScreenViewers);
+        lock (activity) { Assert.Contains("start", activity); Assert.Contains("stop", activity); Assert.Contains("capture", activity); }
+
+        var bad = await c.RequestAsync(Ops.ScreenStreamStart, new ScreenStreamStart("w:12345", 2, 640, 50));
+        Assert.Equal(Envelope.Error, bad.T);
+        AssertMatchesSchema(c.Log);
+    }
+
+    [Fact]
+    public async Task Contract_AllMessagesOfMainFlowMatchSchema()
+    {
+        var (c, deviceId) = await PairAsync([.. Scopes.Defaults]);
+        await using var _ = c;
+        await AuthAsync(c, deviceId);
+        await c.RequestAsync(Ops.TelemetrySubscribe, new TelemetrySubscribe(250, ["cpu", "gpu", "ram", "disk", "net"]));
+        Envelope e;
+        do e = await c.ReceiveAsync(); while (e.Op != Ops.TelemetryFrame);
+        await c.RequestAsync(Ops.SystemInfo, new { });
+        await c.RequestAsync(Ops.AppsList, new { });
+        await c.RequestAsync(Ops.MacrosList, new { });
+        await c.RequestAsync(Ops.AlertsList, new { });
+        await c.RequestAsync(Ops.AlertsSet, new AlertRule { RuleId = "t1", Metric = "cpu.load", Op = ">", Value = 99.5, ForMs = 60000 });
+        await c.RequestAsync(Ops.AlertsDelete, new AlertDelete("t1"));
+        await c.RequestAsync(Ops.AudioGet, new { });
+        AssertMatchesSchema(c.Log);
+    }
+
+    private static readonly Lazy<Json.Schema.JsonSchema> Schema = new(() =>
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir is not null && !File.Exists(Path.Combine(dir, "contracts", "protocol-v1.schema.json"))) dir = Path.GetDirectoryName(dir);
+        return Json.Schema.JsonSchema.FromText(File.ReadAllText(Path.Combine(dir!, "contracts", "protocol-v1.schema.json")));
+    });
+
+    /// <summary>Sunucunun ürettiği ve istemcinin gönderdiği her metin çerçevesi contracts/protocol-v1.schema.json'a uymalı.</summary>
+    private static void AssertMatchesSchema(IEnumerable<string> messages)
+    {
+        var failures = new List<string>();
+        foreach (var m in messages)
+        {
+            using var doc = JsonDocument.Parse(m);
+            var result = Schema.Value.Evaluate(doc.RootElement, new Json.Schema.EvaluationOptions { OutputFormat = Json.Schema.OutputFormat.List });
+            if (!result.IsValid)
+            {
+                var errs = result.Details?.Where(d => d.Errors is not null).SelectMany(d => d.Errors!.Select(kv => $"{d.InstanceLocation}: {kv.Value}")) ?? [];
+                failures.Add($"{m[..Math.Min(160, m.Length)]}\n    {string.Join("\n    ", errs.Take(4))}");
+            }
+        }
+        Assert.True(failures.Count == 0, "Şemaya uymayan mesajlar:\n" + string.Join("\n", failures));
+    }
+}

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Genel bakış">
+  <path d="M4.2 17.5a9 9 0 1 1 15.6 0" stroke="#1570DB"/>
+  <path d="M7 17.5h10" stroke="#1570DB"/>
+  <path d="M12 13.5l3.8-4.3" stroke="#D9650B"/>
+  <path d="M12 12a1.5 1.5 0 1 1 0 3a1.5 1.5 0 1 1 0-3z" fill="#D9650B" stroke="none"/>
+</svg>

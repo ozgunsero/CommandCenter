@@ -1,0 +1,89 @@
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Text.Json;
+using CommandCenter.Agent.Host;
+using CommandCenter.Core.Config;
+using CommandCenter.Core.Devices;
+using CommandCenter.Core.Protocol;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Graphics.Imaging;
+using Windows.Storage.Streams;
+
+namespace CommandCenter.Agent.Services;
+
+/// <summary>
+/// Geliştirici modu: <c>CommandCenter.exe --snapshot &lt;klasör&gt;</c>. Geçici veri klasörü ve örnek verilerle
+/// her sayfayı açık/koyu temada PNG olarak kaydeder ve çıkar. Gerçek yapılandırmaya dokunmaz.
+/// </summary>
+public static class SnapshotMode
+{
+    public static AgentRuntime CreateRuntime(string outDir)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "cc-snapshot-" + Environment.ProcessId);
+        Directory.CreateDirectory(root);
+        var cfg = new AgentConfig
+        {
+            PcName = "OZGUN-WS", Port = 47899, MdnsEnabled = false, IncludeStartMenu = false,
+            Apps =
+            [
+                new AppEntry { Id = "notepad", Name = "Not Defteri", Kind = "exe", Target = @"C:\Windows\System32\notepad.exe" },
+                new AppEntry { Id = "calc", Name = "Hesap Makinesi", Kind = "exe", Target = @"C:\Windows\System32\calc.exe" },
+                new AppEntry { Id = "web-docs", Name = "Proje dokümanları", Kind = "url", Target = "https://learn.microsoft.com" },
+            ],
+            Macros =
+            [
+                new MacroDef { Id = "meeting", Name = "Toplantı modu", ColorRole = "active", Steps =
+                    [new MacroStep { Type = "audio", Volume = 30 }, new MacroStep { Type = "launch", AppId = "notepad" }, new MacroStep { Type = "keys", Keys = "win+up" }] },
+                new MacroDef { Id = "focus", Name = "Odak", ColorRole = "warn", Steps = [new MacroStep { Type = "media", Key = "play_pause" }, new MacroStep { Type = "wait", Ms = 500 }] },
+            ],
+        };
+        File.WriteAllText(Path.Combine(root, "config.json"), JsonSerializer.Serialize(cfg, ProtocolJson.Pretty));
+        var rt = new AgentRuntime(new AgentPaths(root));
+        rt.Devices.Add(new DeviceRecord
+        {
+            DeviceId = "d_DEMO", Name = "Pixel 9 Pro", Model = "Google Pixel 9 Pro", OsVersion = "16", PublicKey = "",
+            Scopes = Scopes.Defaults, PairedAt = DateTimeOffset.UtcNow.AddDays(-3), LastSeenAt = DateTimeOffset.UtcNow.AddMinutes(-12), LastTransport = "lan",
+        });
+        rt.Devices.Add(new DeviceRecord
+        {
+            DeviceId = "d_DEMO2", Name = "Galaxy Tab S9", Model = "Samsung SM-X710", OsVersion = "15", PublicKey = "",
+            Scopes = [.. Scopes.Defaults, Scopes.PowerControl], PairedAt = DateTimeOffset.UtcNow.AddDays(-10), LastSeenAt = DateTimeOffset.UtcNow.AddDays(-1), LastTransport = "usb",
+        });
+        Directory.CreateDirectory(outDir);
+        return rt;
+    }
+
+    public static async Task CaptureAsync(MainWindow window, string outDir)
+    {
+        await Task.Delay(3500); // telemetri geçmişi birikirken
+        var root = (FrameworkElement)window.Content;
+        foreach (var theme in new[] { ElementTheme.Dark, ElementTheme.Light })
+        {
+            root.RequestedTheme = theme;
+            // RenderTargetBitmap Mica arka planını yakalamaz; snapshot için düz zemin.
+            if (root is Microsoft.UI.Xaml.Controls.Panel panel)
+                panel.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(theme == ElementTheme.Dark ? Windows.UI.Color.FromArgb(255, 0x20, 0x20, 0x20) : Windows.UI.Color.FromArgb(255, 0xF3, 0xF3, 0xF3));
+            foreach (var page in new[] { "overview", "devices", "apps", "transfers", "alerts", "settings" })
+            {
+                window.Navigate(page, startPairing: page == "devices");
+                await Task.Delay(page == "overview" ? 2500 : 1200);
+                await SaveAsync(root, Path.Combine(outDir, $"{page}-{(theme == ElementTheme.Dark ? "dark" : "light")}.png"));
+            }
+        }
+    }
+
+    private static async Task SaveAsync(UIElement element, string path)
+    {
+        var rtb = new RenderTargetBitmap();
+        await rtb.RenderAsync(element);
+        var pixels = await rtb.GetPixelsAsync();
+        using var stream = new InMemoryRandomAccessStream();
+        var enc = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
+        enc.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, (uint)rtb.PixelWidth, (uint)rtb.PixelHeight, 96, 96, pixels.ToArray());
+        await enc.FlushAsync();
+        stream.Seek(0);
+        var bytes = new byte[stream.Size];
+        await stream.ReadAsync(bytes.AsBuffer(), (uint)stream.Size, InputStreamOptions.None);
+        await File.WriteAllBytesAsync(path, bytes);
+    }
+}

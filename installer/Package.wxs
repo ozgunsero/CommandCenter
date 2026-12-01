@@ -1,0 +1,89 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <Package Name="CommandCenter"
+           Manufacturer="Sero Teknoloji"
+           Version="$(ProductVersion)"
+           UpgradeCode="5C7D0E61-3B8E-4F4A-9B0E-6B3C1A9C2F41"
+           Scope="perMachine"
+           Compressed="yes"
+           Language="1055"
+           Codepage="1254">
+
+    <SummaryInformation Description="CommandCenter — Android ile PC kontrol, telemetri ve dosya köprüsü" />
+    <MajorUpgrade DowngradeErrorMessage="Daha yeni bir CommandCenter sürümü zaten kurulu." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="AppIcon" SourceFile="$(PublishDir)\Assets\AppIcon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+
+    <!-- Kullanıcı seçenekleri (kurulum sihirbazındaki onay kutuları) -->
+    <Property Id="INSTALLSENSORS" Value="1" />
+    <Property Id="AUTOSTART" Value="1" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="CommandCenter" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="CommandCenter" Level="1" AllowAbsent="no">
+      <!-- Yayımlama klasöründeki tüm dosyalar (SensorHost.exe ayrı bileşende) -->
+      <Files Include="$(PublishDir)\**" Directory="INSTALLFOLDER">
+        <Exclude Files="$(PublishDir)\CommandCenter.SensorHost.exe" />
+        <Exclude Files="$(PublishDir)\CommandCenter.exe" />
+        <Exclude Files="$(PublishDir)\**\*.pdb" />
+      </Files>
+      <ComponentRef Id="MainExe" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="AutoStart" />
+      <ComponentRef Id="SensorService" />
+    </Feature>
+
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="MainExe" Guid="*">
+        <File Id="CommandCenterExe" Source="$(PublishDir)\CommandCenter.exe" KeyPath="yes">
+          <!-- Yalnızca Özel ağ profili; Genel ağlarda kapalı (02-baglanti-eslestirme.md §5) -->
+          <fw:FirewallException Id="CommandCenterFw" Name="CommandCenter (yerel ağ)" Profile="private" Scope="any" Protocol="tcp" />
+        </File>
+      </Component>
+
+      <!-- Yönetici yetkili, salt-okunur sensör servisi (01-mimari.md §3) -->
+      <Component Id="SensorService" Guid="*" Condition="INSTALLSENSORS = 1">
+        <File Id="SensorHostExe" Source="$(PublishDir)\CommandCenter.SensorHost.exe" KeyPath="yes" />
+        <ServiceInstall Id="SensorSvc" Name="CommandCenterSensors" DisplayName="CommandCenter Sensors"
+                        Description="CommandCenter için salt-okunur donanım sensörü servisi. Ağa açılmaz, komut kabul etmez."
+                        Type="ownProcess" Start="auto" ErrorControl="normal" Account="LocalSystem" Vital="no" />
+        <ServiceControl Id="SensorSvcCtl" Name="CommandCenterSensors" Start="install" Stop="both" Remove="uninstall" Wait="no" />
+      </Component>
+    </DirectoryRef>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="*">
+        <Shortcut Id="AppShortcut" Name="CommandCenter" Description="PC kontrol ve telemetri köprüsü"
+                  Target="[INSTALLFOLDER]CommandCenter.exe" WorkingDirectory="INSTALLFOLDER" Icon="AppIcon" />
+        <RegistryValue Root="HKCU" Key="Software\CommandCenter" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <!-- Windows açılışında tepside başlat -->
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="AutoStart" Guid="*" Condition="AUTOSTART = 1">
+        <RegistryValue Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="CommandCenter"
+                       Type="string" Value="&quot;[INSTALLFOLDER]CommandCenter.exe&quot; --background" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <!-- Kurulum sonrası uygulamayı aç -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="CommandCenter'ı şimdi başlat" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <CustomAction Id="LaunchApp" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]CommandCenter.exe&quot;" Return="asyncNoWait" Impersonate="yes" />
+
+    <ui:WixUI Id="WixUI_Minimal" />
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApp"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed" />
+    </UI>
+    <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
+  </Package>
+</Wix>

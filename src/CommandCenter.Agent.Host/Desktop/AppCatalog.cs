@@ -1,0 +1,119 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Security.Cryptography;
+using System.Text;
+using CommandCenter.Core.Config;
+using CommandCenter.Core.Protocol;
+
+namespace CommandCenter.Agent.Host.Desktop;
+
+/// <summary>
+/// İstemciye sunulan uygulama listesi: PC'de elle eklenenler (sabitlenmiş) + isteğe bağlı Başlat menüsü kısayolları.
+/// İstemci yalnızca bu listedeki kimlikleri çalıştırabilir.
+/// </summary>
+public sealed class AppCatalog(Func<AgentConfig> config, string iconCacheDir)
+{
+    private readonly ConcurrentDictionary<string, string> _iconFiles = new(); // hash → png yolu
+    private List<AppEntry> _startMenu = [];
+    private DateTimeOffset _scannedAt;
+
+    public IReadOnlyList<AppEntry> All()
+    {
+        var cfg = config();
+        var list = new List<AppEntry>(cfg.Apps);
+        if (cfg.IncludeStartMenu)
+        {
+            if (DateTimeOffset.UtcNow - _scannedAt > TimeSpan.FromMinutes(10)) Rescan();
+            var known = new HashSet<string>(list.Select(a => a.Name), StringComparer.OrdinalIgnoreCase);
+            list.AddRange(_startMenu.Where(a => !known.Contains(a.Name)));
+        }
+        return list;
+    }
+
+    public AppEntry Find(string appId) =>
+        All().FirstOrDefault(a => a.Id == appId) ?? throw new ProtocolException(ErrorCodes.NotFound, "uygulama bulunamadı");
+
+    public IReadOnlyList<AppInfo> Describe()
+    {
+        var running = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in Process.GetProcesses()) { try { running.Add(p.ProcessName); } catch (Exception) { } finally { p.Dispose(); } }
+
+        return All().Select(a =>
+        {
+            var exe = ExecutableOf(a);
+            var isRunning = exe is not null && running.Contains(Path.GetFileNameWithoutExtension(exe));
+            var icon = IconHash(a);
+            return new AppInfo(a.Id, a.Name, a.Kind, icon is null ? null : $"/v1/icons/{icon}.png", isRunning, a.Pinned, a.ArgsProfiles.Keys.ToList());
+        })
+        .OrderByDescending(a => a.Pinned).ThenByDescending(a => a.Running).ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
+        .ToList();
+    }
+
+    public void Rescan()
+    {
+        var dirs = new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu),
+            Environment.GetFolderPath(Environment.SpecialFolder.StartMenu),
+        };
+        var found = new Dictionary<string, AppEntry>(StringComparer.OrdinalIgnoreCase);
+        foreach (var dir in dirs.Where(Directory.Exists))
+        {
+            IEnumerable<string> files;
+            try { files = Directory.EnumerateFiles(dir, "*.lnk", SearchOption.AllDirectories).ToList(); }
+            catch (Exception) { continue; }
+            foreach (var lnk in files)
+            {
+                var name = Path.GetFileNameWithoutExtension(lnk);
+                if (Noise(name) || found.ContainsKey(name)) continue;
+                var target = ShortcutResolver.TargetOf(lnk);
+                if (target is null || !target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
+                found[name] = new AppEntry { Id = "sm_" + Hash(lnk)[..12], Name = name, Kind = "lnk", Target = lnk, Pinned = false };
+            }
+        }
+        _startMenu = found.Values.ToList();
+        _scannedAt = DateTimeOffset.UtcNow;
+    }
+
+    private static bool Noise(string n) =>
+        n.Contains("uninstall", StringComparison.OrdinalIgnoreCase) || n.Contains("kaldır", StringComparison.OrdinalIgnoreCase) ||
+        n.Contains("readme", StringComparison.OrdinalIgnoreCase) || n.Contains("help", StringComparison.OrdinalIgnoreCase);
+
+    public static string? ExecutableOf(AppEntry a) => a.Kind switch
+    {
+        "exe" => a.Target,
+        "lnk" => ShortcutResolver.TargetOf(a.Target),
+        _ => null,
+    };
+
+    // ── Simgeler ──────────────────────────────────────────────────────
+    private string? IconHash(AppEntry a)
+    {
+        if (a.Kind is "uwp" or "url") return null;
+        var source = a.Kind == "lnk" ? (ShortcutResolver.TargetOf(a.Target) ?? a.Target) : a.Target;
+        if (!File.Exists(source)) return null;
+        var hash = Hash(source)[..16];
+        if (_iconFiles.ContainsKey(hash)) return hash;
+        try
+        {
+            Directory.CreateDirectory(iconCacheDir);
+            var png = Path.Combine(iconCacheDir, hash + ".png");
+            if (!File.Exists(png))
+            {
+                using var icon = Icon.ExtractAssociatedIcon(source);
+                if (icon is null) return null;
+                using var bmp = icon.ToBitmap();
+                bmp.Save(png, ImageFormat.Png);
+            }
+            _iconFiles[hash] = png;
+            return hash;
+        }
+        catch (Exception) { return null; }
+    }
+
+    public string? IconPath(string hash) => _iconFiles.TryGetValue(hash, out var p) && File.Exists(p) ? p : null;
+
+    private static string Hash(string s) => Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(s.ToLowerInvariant())));
+}

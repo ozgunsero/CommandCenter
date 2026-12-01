@@ -1,0 +1,261 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography.X509Certificates;
+using CommandCenter.Agent.Host.Desktop;
+using CommandCenter.Agent.Host.Network;
+using CommandCenter.Agent.Host.Server;
+using CommandCenter.Agent.Host.Telemetry;
+using CommandCenter.Core.Alerts;
+using CommandCenter.Core.Config;
+using CommandCenter.Core.Devices;
+using CommandCenter.Core.Macros;
+using CommandCenter.Core.Net;
+using CommandCenter.Core.Pairing;
+using CommandCenter.Core.Protocol;
+using CommandCenter.Core.Security;
+using CommandCenter.Core.Transfers;
+
+namespace CommandCenter.Agent.Host;
+
+public sealed record ConnectedSession(string SessionId, string DeviceId, string DeviceName, string Transport, string Remote, DateTimeOffset Since);
+
+/// <summary>
+/// Agent'ın kompozisyon kökü. Arayüz (WinUI) yalnızca bu sınıfla konuşur; sunucu, telemetri, eşleştirme,
+/// aktarım ve masaüstü eylemleri burada bir araya gelir.
+/// </summary>
+public sealed class AgentRuntime : IAsyncDisposable
+{
+    private readonly ConcurrentDictionary<WsSession, byte> _sessions = new();
+    private AgentServer? _server;
+    private MdnsAdvertiser? _mdns;
+
+    public AgentPaths Paths { get; }
+    public TimeProvider Clock { get; }
+    public ConfigStore ConfigStore { get; }
+    public AgentConfig Config => ConfigStore.Current;
+    public DeviceRegistry Devices { get; }
+    public X509Certificate2 Certificate { get; private set; }
+    public string CertFingerprint { get; private set; }
+    public byte[] CertFpBytes { get; private set; }
+    public PairingManager Pairing { get; }
+    public SessionStore Sessions { get; }
+    public Authenticator Authenticator { get; }
+    public FailureLimiter AuthLimiter { get; }
+    public AlertEngine Alerts { get; }
+    public TelemetryHub Telemetry { get; }
+    public TransferManager Transfers { get; }
+    public WindowsDesktop Desktop { get; } = new();
+    public AppCatalog Catalog { get; }
+    public MacroRunner Macros { get; }
+    public AuditLog Audit { get; }
+    public ClipboardService Clipboard { get; } = new();
+    public ScreenCapture Screen { get; }
+    public AdbBridge? Adb { get; private set; }
+    public AddressFilter AddressFilter { get; private set; }
+
+    public bool IsRunning { get; private set; }
+    public string? StartError { get; private set; }
+    public string? MdnsError => _mdns?.LastError;
+
+    public event Action? SessionsChanged;
+    public event Action<AlertEvent>? AlertOccurred;
+    public event Action<DeviceRecord, string>? PowerRequested;
+    /// <summary>Ekran önizleme başladı/bitti ya da tek kare alındı (tepsi göstergesi ve bildirim için).</summary>
+    public event Action<DeviceRecord, string>? ScreenActivity;
+
+    /// <summary>Şu an ekranı izleyen cihazlar.</summary>
+    public IReadOnlyList<string> ScreenViewers => _sessions.Keys.Where(s => s.IsStreaming && s.Device is not null).Select(s => s.Device!.Name).ToList();
+
+    public AgentRuntime(AgentPaths? paths = null, TimeProvider? clock = null)
+    {
+        Paths = paths ?? AgentPaths.Default();
+        Clock = clock ?? TimeProvider.System;
+        Directory.CreateDirectory(Paths.Root);
+
+        ConfigStore = new ConfigStore(Paths.Config);
+        ConfigStore.Load();
+        Devices = new DeviceRegistry(Paths.Devices);
+        Certificate = IdentityStore.LoadOrCreate(Paths.Tls, Config.PcId);
+        CertFpBytes = TlsIdentityFactory.SpkiSha256(Certificate);
+        CertFingerprint = Base64Url.Encode(CertFpBytes);
+
+        Audit = new AuditLog(Paths.Logs);
+        Pairing = new PairingManager(Devices, Clock);
+        Sessions = new SessionStore(Clock);
+        Authenticator = new Authenticator(Devices, Clock);
+        AuthLimiter = new FailureLimiter(Clock, 10, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15));
+        Alerts = new AlertEngine(Config.AlertRules);
+        Telemetry = new TelemetryHub(Alerts);
+        Transfers = new TransferManager(Paths.Staging, () => Config.Transfers, Clock, MarkOfTheWeb.Apply);
+        Catalog = new AppCatalog(() => Config, Paths.IconCache);
+        Macros = new MacroRunner(Desktop, () => Config);
+        Screen = new ScreenCapture(Desktop);
+        AddressFilter = new AddressFilter(Config.AllowRemote, Config.ExtraCidrs);
+
+        Telemetry.Alert += OnAlert;
+        Devices.DeviceUpdated += OnDeviceUpdated;
+        ConfigStore.Changed += c =>
+        {
+            AddressFilter = new AddressFilter(c.AllowRemote, c.ExtraCidrs);
+            Alerts.SetRules(c.AlertRules);
+        };
+    }
+
+    public async Task StartAsync()
+    {
+        try
+        {
+            _server = new AgentServer(this);
+            await _server.StartAsync(Config.Port);
+            IsRunning = true;
+            StartError = null;
+        }
+        catch (Exception ex)
+        {
+            StartError = ex.InnerException?.Message ?? ex.Message;
+            IsRunning = false;
+            Audit.Write("server.start_failed", null, StartError, ok: false);
+            return;
+        }
+
+        if (Config.MdnsEnabled)
+        {
+            _mdns = new MdnsAdvertiser();
+            _mdns.Start(Config.PcName, Config.PcId, Base32Short(CertFpBytes), Config.Port);
+        }
+        if (Config.UsbEnabled) Adb = new AdbBridge(() => Config.AdbPath, Config.Port);
+        Audit.Write("server.started", null, $"port {Config.Port}");
+    }
+
+    private static string Base32Short(byte[] fp) => Base32.Encode(fp.AsSpan(0, 8));
+
+    // ── Eşleştirme yardımcıları ───────────────────────────────────────
+    public IReadOnlyList<EndpointInfo> Endpoints() =>
+        LocalAddresses.Candidates().Select(a => new EndpointInfo(a.Address.ToString(), a.Kind)).ToList();
+
+    public PairingTicket OpenPairing()
+    {
+        var hosts = LocalAddresses.Candidates().Select(a => a.Address.ToString()).Take(4).ToList();
+        return Pairing.Open(Config.PcId, Config.PcName, hosts, Config.Port, CertFingerprint);
+    }
+
+    public string EndpointUri() =>
+        PairingUri.BuildEndpoint(Config.PcId, Config.PcName,
+            LocalAddresses.Candidates().Select(a => a.Address.ToString()).Take(4).ToList(), Config.Port, CertFingerprint);
+
+    /// <summary>TLS kimliğini sıfırlar; tüm cihazlar yeniden eşleşmelidir.</summary>
+    public async Task ResetIdentityAsync()
+    {
+        foreach (var d in Devices.All) Devices.Revoke(d.DeviceId);
+        Certificate = IdentityStore.Reset(Paths.Tls, Config.PcId);
+        CertFpBytes = TlsIdentityFactory.SpkiSha256(Certificate);
+        CertFingerprint = Base64Url.Encode(CertFpBytes);
+        Audit.Write("identity.reset");
+        await RestartAsync();
+    }
+
+    public async Task RestartAsync()
+    {
+        await StopServerAsync();
+        await StartAsync();
+    }
+
+    // ── Oturumlar ─────────────────────────────────────────────────────
+    internal void Register(WsSession s) { _sessions[s] = 0; SessionsChanged?.Invoke(); }
+    internal void Unregister(WsSession s) { if (_sessions.TryRemove(s, out _)) { RecomputeSampleInterval(); SessionsChanged?.Invoke(); } }
+
+    public int SessionCount => _sessions.Count;
+
+    public IReadOnlyList<ConnectedSession> ConnectedSessions =>
+        _sessions.Keys.Where(s => s.IsAuthenticated)
+            .Select(s => new ConnectedSession(s.SessionId!, s.Device!.DeviceId, s.Device.Name, s.Transport, s.RemoteAddress.ToString(), s.ConnectedAt))
+            .OrderBy(s => s.Since).ToList();
+
+    internal void RecomputeSampleInterval()
+    {
+        var fastest = _sessions.Keys.Select(s => s.FastestInterval).Where(i => i is not null).DefaultIfEmpty(1000).Min() ?? 1000;
+        Telemetry.SetSampleInterval(fastest);
+    }
+
+    public async Task SendToDeviceAsync(string deviceId, Envelope env)
+    {
+        foreach (var s in _sessions.Keys.Where(s => s.Device?.DeviceId == deviceId)) await s.SendAsync(env);
+    }
+
+    private void OnAlert(AlertEvent e)
+    {
+        AlertOccurred?.Invoke(e);
+        if (e is AlertRaisedEvent r) Audit.Write("alert.raised", null, $"{r.Alert.RuleId} {r.Alert.Metric}={r.Alert.Value}");
+        foreach (var s in _sessions.Keys.Where(s => s.Device?.Has(Scopes.TelemetryRead) == true)) _ = s.PushAlertAsync(e);
+    }
+
+    private void OnDeviceUpdated(DeviceRecord d)
+    {
+        if (!d.Revoked) return;
+        Sessions.RevokeDevice(d.DeviceId);
+        foreach (var s in _sessions.Keys.Where(s => s.Device?.DeviceId == d.DeviceId)) _ = s.CloseAsync(CloseCodes.AuthFailed, "revoked");
+        Audit.Write("device.revoked", d.DeviceId, d.Name);
+    }
+
+    internal void NotifyPower(DeviceRecord d, string action) => PowerRequested?.Invoke(d, action);
+    internal void NotifyScreen(DeviceRecord d, string what) => ScreenActivity?.Invoke(d, what);
+
+    // ── Uyarı kuralları ───────────────────────────────────────────────
+    internal AlertRules SetAlertRule(AlertRule rule, string? deviceId)
+    {
+        AlertEngine.Validate(rule);
+        ConfigStore.Update(c =>
+        {
+            c.AlertRules.RemoveAll(r => r.RuleId == rule.RuleId);
+            c.AlertRules.Add(rule);
+        });
+        Audit.Write("alerts.set", deviceId, $"{rule.RuleId} {rule.Metric} {rule.Op} {rule.Value}");
+        return new AlertRules(Alerts.Rules);
+    }
+
+    internal AlertRules DeleteAlertRule(string ruleId, string? deviceId)
+    {
+        if (Config.AlertRules.All(r => r.RuleId != ruleId)) throw new ProtocolException(ErrorCodes.NotFound, "kural bulunamadı");
+        ConfigStore.Update(c => c.AlertRules.RemoveAll(r => r.RuleId == ruleId));
+        Audit.Write("alerts.delete", deviceId, ruleId);
+        return new AlertRules(Alerts.Rules);
+    }
+
+    // ── Bilgi ─────────────────────────────────────────────────────────
+    public IReadOnlyList<string> Caps()
+    {
+        var caps = new List<string>(Telemetry.Caps()) { "media", "power", "apps", "macros", "files", "clipboard", "screen.capture", "screen.stream" };
+        if (Adb?.Status == "ok") caps.Add("usb.adb");
+        return caps;
+    }
+
+    public SystemInfo SystemInfo()
+    {
+        var ram = Telemetry.Latest.Ram;
+        return new SystemInfo(Config.PcName, Environment.OSVersion.VersionString, Telemetry.CpuName, Environment.ProcessorCount,
+            ram?.TotalMb, Telemetry.GpuNames, Telemetry.Latest.Disk?.Select(d => d.Id).ToList() ?? [],
+            Environment.TickCount64 / 1000, Caps());
+    }
+
+    private async Task StopServerAsync()
+    {
+        foreach (var s in _sessions.Keys) await s.CloseAsync(1001, "server restart");
+        if (_server is not null) { await _server.DisposeAsync(); _server = null; }
+        _mdns?.Dispose(); _mdns = null;
+        Adb?.Dispose(); Adb = null;
+        IsRunning = false;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopServerAsync();
+        Telemetry.Dispose();
+        Clipboard.Dispose();
+    }
+}
+
+internal static class MarkOfTheWeb
+{
+    /// <summary>Gelen dosyaya Zone.Identifier (ZoneId=3) ekler; SmartScreen korumasını devreye sokar.</summary>
+    public static void Apply(string path) =>
+        File.WriteAllText(path + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=ccbridge://device\r\n");
+}

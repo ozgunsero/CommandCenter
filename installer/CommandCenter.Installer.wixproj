@@ -1,0 +1,23 @@
+<Project Sdk="WixToolset.Sdk/6.0.2">
+  <!--
+    CommandCenter Windows kurulum paketi (MSI, makine geneli, x64).
+    Önce packaging/build-release.ps1 yayımlama klasörünü (artifacts/publish/app) hazırlar.
+  -->
+  <PropertyGroup>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">0.4.0</ProductVersion>
+    <OutputName>CommandCenter-$(ProductVersion)-x64</OutputName>
+    <Platform>x64</Platform>
+    <PublishDir Condition="'$(PublishDir)' == ''">..\artifacts\publish\app</PublishDir>
+    <DefineConstants>ProductVersion=$(ProductVersion);PublishDir=$(PublishDir)</DefineConstants>
+    <Cultures>tr-TR</Cultures>
+    <OutputPath>..\artifacts\installer\</OutputPath>
+    <SuppressValidation>false</SuppressValidation>
+    <!-- ICE03: bazı üçüncü taraf DLL sürüm kaynaklarındaki geçersiz dil kodları (zararsız) -->
+    <SuppressIces>ICE03</SuppressIces>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Firewall.wixext" Version="6.0.2" />
+    <PackageReference Include="WixToolset.UI.wixext" Version="6.0.2" />
+    <PackageReference Include="WixToolset.Util.wixext" Version="6.0.2" />
+  </ItemGroup>
+</Project>

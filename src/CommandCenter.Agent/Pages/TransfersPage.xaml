@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="CommandCenter.Agent.Pages.TransfersPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer>
+        <StackPanel Padding="{StaticResource PagePadding}" MaxWidth="1100" HorizontalAlignment="Stretch">
+            <TextBlock Text="Dosya alımı" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock Text="Telefondan gelen fotoğraf, video ve dosyaların nereye ve hangi adla kaydedileceği." Style="{StaticResource LabelStyle}" />
+
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Devam eden aktarımlar" />
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel x:Name="ActiveList" />
+            </Border>
+
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Son alınanlar" />
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel x:Name="RecentList" />
+            </Border>
+
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Hedef klasörler" />
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel x:Name="FolderList" />
+            </Border>
+            <TextBlock Style="{StaticResource LabelStyle}" Margin="0,6,0,0" TextWrapping="Wrap"
+                       Text="Kullanılabilir yer tutucular: {yyyy} {MM} {dd} {device} {category} ve %USERPROFILE% gibi ortam değişkenleri." />
+
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Dosya adı" />
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="8">
+                    <TextBox x:Name="NameTemplate" Header="Ad şablonu" TextChanged="OnTemplateChanged" />
+                    <TextBlock Style="{StaticResource LabelStyle}" TextWrapping="Wrap"
+                               Text="{}{date:biçim} çekim tarihi (yoksa alım zamanı) · {device} cihaz adı · {stem} özgün ad · {ext} uzantı · {category} tür" />
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="Örnek:" Style="{StaticResource LabelStyle}" />
+                        <TextBlock x:Name="NamePreview" Style="{StaticResource MonoStyle}" FontSize="12" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="SaveTemplate" Content="Kaydet" Style="{StaticResource AccentButtonStyle}" Click="OnSaveTemplate" />
+                        <Button Content="Varsayılana dön" Click="OnResetTemplate" />
+                    </StackPanel>
+                    <ToggleSwitch x:Name="MotwToggle" Header="Gelen dosyaları 'internetten indirildi' olarak işaretle (önerilir)"
+                                  OnContent="Açık · Windows SmartScreen çalıştırılabilir dosyaları denetler" OffContent="Kapalı" Toggled="OnMotwToggled" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

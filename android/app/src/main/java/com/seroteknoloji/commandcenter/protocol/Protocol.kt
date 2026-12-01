@@ -1,0 +1,225 @@
+package com.seroteknoloji.commandcenter.protocol
+
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNamingStrategy
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+
+/** Protokol v1 — docs/faz1/04-protokol.md ve contracts/protocol-v1.schema.json ile birebir. */
+object ProtocolInfo {
+    const val VERSION = 1
+    const val DEFAULT_PORT = 47820
+    const val SERVICE_TYPE = "_ccbridge._tcp."
+    const val PAIR_LABEL = "ccbridge-pair-v1"
+    const val AUTH_LABEL = "ccbridge-auth-v1"
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+val ProtocolJson = Json {
+    namingStrategy = JsonNamingStrategy.SnakeCase
+    ignoreUnknownKeys = true      // aynı sürümde alan ekleme serbest
+    explicitNulls = false
+    encodeDefaults = true
+}
+
+@Serializable
+data class Envelope(
+    val t: String,
+    val id: Long? = null,
+    val op: String,
+    val ts: Long? = null,
+    val d: JsonElement? = null,
+) {
+    inline fun <reified T> body(): T = ProtocolJson.decodeFromJsonElement(d ?: JsonObject(emptyMap()))
+    fun <T> body(serializer: KSerializer<T>): T = ProtocolJson.decodeFromJsonElement(serializer, d ?: JsonObject(emptyMap()))
+
+    companion object {
+        const val REQ = "req"; const val RES = "res"; const val EVT = "evt"; const val ERR = "err"
+
+        inline fun <reified T> req(id: Long, op: String, body: T) =
+            Envelope(REQ, id, op, System.currentTimeMillis(), ProtocolJson.encodeToJsonElement(body))
+
+        fun parse(text: String): Envelope = ProtocolJson.decodeFromString(serializer(), text)
+    }
+
+    fun toJson(): String = ProtocolJson.encodeToString(serializer(), this)
+}
+
+object Ops {
+    const val HELLO = "hello"
+    const val PAIR_REQUEST = "pair.request"
+    const val PAIR_PENDING = "pair.pending"
+    const val AUTH_RESPONSE = "auth.response"
+    const val AUTH_REFRESH = "auth.refresh"
+    const val PING = "ping"
+    const val SYSTEM_INFO = "system.info"
+    const val TELEMETRY_SUBSCRIBE = "telemetry.subscribe"
+    const val TELEMETRY_UPDATE = "telemetry.update"
+    const val TELEMETRY_UNSUBSCRIBE = "telemetry.unsubscribe"
+    const val TELEMETRY_FRAME = "telemetry.frame"
+    const val ALERTS_LIST = "alerts.list"
+    const val ALERTS_SET = "alerts.set"
+    const val ALERTS_DELETE = "alerts.delete"
+    const val ALERTS_ACTIVE = "alerts.active"
+    const val ALERT_RAISED = "alert.raised"
+    const val ALERT_CLEARED = "alert.cleared"
+    const val APPS_LIST = "apps.list"
+    const val APPS_LAUNCH = "apps.launch"
+    const val WINDOWS_LIST = "windows.list"
+    const val WINDOWS_FOCUS = "windows.focus"
+    const val WINDOWS_ACTION = "windows.action"
+    const val MACROS_LIST = "macros.list"
+    const val MACROS_RUN = "macros.run"
+    const val MACRO_PROGRESS = "macro.progress"
+    const val MACRO_DONE = "macro.done"
+    const val MEDIA_KEY = "media.key"
+    const val AUDIO_GET = "audio.get"
+    const val AUDIO_SET = "audio.set"
+    const val POWER_ACTION = "power.action"
+    const val TRANSFER_SAVED = "transfer.saved"
+    const val CLIPBOARD_GET = "clipboard.get"
+    const val CLIPBOARD_SET = "clipboard.set"
+    const val CLIPBOARD_WATCH = "clipboard.watch"
+    const val CLIPBOARD_CHANGED = "clipboard.changed"
+    const val INPUT_TEXT = "input.text"
+    const val SCREEN_SOURCES = "screen.sources"
+    const val SCREEN_CAPTURE = "screen.capture"
+    const val SCREEN_STREAM_START = "screen.stream.start"
+    const val SCREEN_STREAM_STOP = "screen.stream.stop"
+    const val SCREEN_ACK = "screen.ack"
+    const val SCREEN_STREAM_ENDED = "screen.stream.ended"
+}
+
+object Scopes {
+    const val TELEMETRY_READ = "telemetry.read"
+    const val APPS_LAUNCH = "apps.launch"
+    const val MACROS_RUN = "macros.run"
+    const val MEDIA_CONTROL = "media.control"
+    const val POWER_CONTROL = "power.control"
+    const val FILES_WRITE = "files.write"
+    const val CLIPBOARD_RW = "clipboard.rw"
+    const val SCREEN_VIEW = "screen.view"
+    const val CONFIG_ALERTS = "config.alerts"
+}
+
+object ErrorCodes {
+    const val BAD_REQUEST = "bad_request"
+    const val UNAUTHENTICATED = "unauthenticated"
+    const val SCOPE_DENIED = "scope_denied"
+    const val NOT_FOUND = "not_found"
+    const val CONFLICT = "conflict"
+    const val UNSUPPORTED = "unsupported"
+    const val RATE_LIMITED = "rate_limited"
+}
+
+object CloseCodes {
+    const val PROTOCOL_ERROR = 4400
+    const val AUTH_FAILED = 4401
+    const val PAIRING_CLOSED = 4403
+    const val HANDSHAKE_TIMEOUT = 4408
+    const val UNSUPPORTED_VERSION = 4426
+    const val RATE_LIMITED = 4429
+}
+
+// ── Gövdeler ─────────────────────────────────────────────────────────
+@Serializable object Empty
+@Serializable data class ErrorBody(val code: String, val message: String? = null, val retry: Boolean = false, val retryAfterMs: Long? = null)
+@Serializable data class ProtoRange(val min: Int, val max: Int)
+@Serializable data class Hello(val pcId: String, val pcName: String, val proto: ProtoRange, val serverNonce: String, val caps: List<String>)
+@Serializable data class PairRequest(val pairingToken: String, val devicePubkey: String, val deviceName: String, val deviceModel: String, val osVersion: String?, val sig: String)
+@Serializable data class PairPending(val verifyCode: String)
+@Serializable data class EndpointInfo(val addr: String, val kind: String)
+@Serializable data class PairResult(val deviceId: String, val scopes: List<String>, val pcName: String, val endpoints: List<EndpointInfo> = emptyList())
+@Serializable data class AuthResponse(val deviceId: String, val clientNonce: String, val ts: Long, val sig: String, val proto: Int)
+@Serializable data class SessionReady(val sessionId: String, val sessionToken: String, val expiresIn: Int, val scopes: List<String>, val caps: List<String>)
+@Serializable data class AuthRefreshed(val sessionToken: String, val expiresIn: Int)
+
+@Serializable data class TelemetrySubscribe(val intervalMs: Int, val metrics: List<String>)
+@Serializable data class TelemetrySubscribed(val subId: String, val intervalMs: Int)
+@Serializable data class TelemetryUpdate(val subId: String, val intervalMs: Int)
+@Serializable data class TelemetryUnsubscribe(val subId: String)
+
+@Serializable data class CpuMetrics(val load: Double? = null, val temp: Double? = null, val clockMhz: Double? = null, val powerW: Double? = null, val cores: List<Double?>? = null)
+@Serializable data class GpuMetrics(val id: String, val name: String? = null, val load: Double? = null, val temp: Double? = null, val vramUsedMb: Double? = null, val vramTotalMb: Double? = null, val powerW: Double? = null, val fanPct: Double? = null)
+@Serializable data class RamMetrics(val usedMb: Double? = null, val totalMb: Double? = null) {
+    val usedPct: Double? get() = if (usedMb != null && totalMb != null && totalMb > 0) usedMb / totalMb * 100 else null
+}
+@Serializable data class DiskMetrics(val id: String, val usedPct: Double? = null, val readBps: Double? = null, val writeBps: Double? = null, val temp: Double? = null)
+@Serializable data class NetMetrics(val id: String, val rxBps: Double? = null, val txBps: Double? = null)
+@Serializable data class TelemetryFrame(
+    val subId: String? = null, val seq: Long = 0,
+    val cpu: CpuMetrics? = null, val gpu: List<GpuMetrics>? = null, val ram: RamMetrics? = null,
+    val disk: List<DiskMetrics>? = null, val net: List<NetMetrics>? = null,
+)
+@Serializable data class SystemInfo(val pcName: String, val osVersion: String, val cpuName: String? = null, val logicalCores: Int = 0, val ramTotalMb: Double? = null, val gpus: List<String> = emptyList(), val disks: List<String> = emptyList(), val uptimeS: Long = 0, val caps: List<String> = emptyList())
+
+@Serializable data class AlertRule(val ruleId: String, val metric: String, val op: String, val value: Double, val forMs: Int = 5000, val clearBelow: Double? = null, val severity: String = "warn", val enabled: Boolean = true)
+@Serializable data class AlertRules(val rules: List<AlertRule>)
+@Serializable data class AlertDelete(val ruleId: String)
+@Serializable data class AlertRaised(val ruleId: String, val metric: String, val value: Double, val threshold: Double, val severity: String, val since: Long)
+@Serializable data class AlertCleared(val ruleId: String, val value: Double? = null, val durationMs: Long)
+@Serializable data class AlertsActive(val active: List<AlertRaised>)
+
+@Serializable data class AppInfo(val appId: String, val name: String, val kind: String, val iconUrl: String? = null, val running: Boolean = false, val pinned: Boolean = false, val argsProfiles: List<String> = emptyList())
+@Serializable data class AppsList(val apps: List<AppInfo>)
+@Serializable data class AppsLaunch(val appId: String, val argsProfile: String? = null)
+@Serializable data class LaunchResult(val pid: Int? = null)
+@Serializable data class WindowInfo(val hwnd: Long, val title: String, val appId: String? = null, val pid: Int, val minimized: Boolean)
+@Serializable data class WindowsList(val windows: List<WindowInfo>)
+@Serializable data class WindowFocus(val hwnd: Long)
+@Serializable data class WindowAction(val hwnd: Long, val action: String)
+@Serializable data class MacroInfo(val macroId: String, val name: String, val icon: String? = null, val colorRole: String = "neutral", val stepCount: Int = 0, val hasCommandSteps: Boolean = false)
+@Serializable data class MacrosList(val macros: List<MacroInfo>)
+@Serializable data class MacrosRun(val macroId: String)
+@Serializable data class MacroRunStarted(val runId: String)
+@Serializable data class MacroProgress(val runId: String, val step: Int, val total: Int)
+@Serializable data class MacroDone(val runId: String, val ok: Boolean, val error: String? = null)
+@Serializable data class MediaKey(val key: String)
+@Serializable data class AudioState(val volume: Int, val muted: Boolean, val deviceName: String? = null)
+@Serializable data class AudioSet(val volume: Int? = null, val muted: Boolean? = null)
+@Serializable data class PowerAction(val action: String, val confirm: Boolean, val delayS: Int? = null)
+
+@Serializable data class TransferCreate(val clientRef: String, val name: String, val size: Long, val mime: String?, val sha256: String?, val category: String, val capturedAt: String?, val source: String?)
+@Serializable data class TransferCreated(val transferId: String, val offset: Long, val chunkSize: Int, val expiresAt: String)
+@Serializable data class TransferCompleted(val finalPathDisplay: String, val savedName: String, val size: Long)
+@Serializable data class TransferSaved(val transferId: String, val savedName: String, val folderLabel: String)
+
+@Serializable data class ClipboardContent(val kind: String, val text: String? = null, val length: Int? = null)
+@Serializable data class ClipboardSet(val text: String)
+@Serializable data class ClipboardWatch(val enabled: Boolean)
+@Serializable data class ClipboardChanged(val kind: String, val preview: String? = null, val length: Int = 0)
+@Serializable data class InputText(val text: String, val enter: Boolean = false)
+@Serializable data class ScreenSource(val sourceId: String, val kind: String, val title: String, val width: Int, val height: Int, val primary: Boolean = false)
+@Serializable data class ScreenSources(val sources: List<ScreenSource>)
+@Serializable data class ScreenCaptureReq(val sourceId: String, val format: String? = "jpeg", val maxW: Int? = null)
+@Serializable data class ScreenCaptureRes(val imageUrl: String, val width: Int, val height: Int, val format: String)
+@Serializable data class ScreenStreamStart(val sourceId: String, val fps: Int = 2, val maxW: Int = 1280, val quality: Int = 60)
+@Serializable data class ScreenStreamStarted(val streamId: Int, val fps: Int, val maxW: Int)
+@Serializable data class ScreenStreamStop(val streamId: Int)
+@Serializable data class ScreenAck(val streamId: Int, val seq: Long)
+@Serializable data class ScreenStreamEnded(val streamId: Int, val reason: String)
+
+/** İkili ekran karesi (04-protokol.md §8, little-endian). */
+class ScreenFrameData(val streamId: Int, val seq: Long, val tsMs: Long, val width: Int, val height: Int, val jpeg: ByteArray) {
+    companion object {
+        fun parse(b: ByteArray): ScreenFrameData? {
+            if (b.size < 24 || b[0] != 0xCB.toByte() || b[1] != 0x01.toByte() || b[20] != 1.toByte()) return null
+            val bb = java.nio.ByteBuffer.wrap(b).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            return ScreenFrameData(
+                streamId = bb.getShort(2).toInt() and 0xFFFF,
+                seq = bb.getInt(4).toLong() and 0xFFFFFFFFL,
+                tsMs = bb.getLong(8),
+                width = bb.getShort(16).toInt() and 0xFFFF,
+                height = bb.getShort(18).toInt() and 0xFFFF,
+                jpeg = b.copyOfRange(24, b.size),
+            )
+        }
+    }
+}
+
+class ProtocolException(val code: String, message: String) : Exception(message)

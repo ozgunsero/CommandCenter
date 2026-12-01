@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="CommandCenter.Agent.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer x:Name="Scroller">
+        <StackPanel Padding="{StaticResource PagePadding}" MaxWidth="900" HorizontalAlignment="Stretch">
+            <TextBlock Text="Ayarlar" Style="{StaticResource PageTitleStyle}" />
+
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Görünüm" />
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="8">
+                    <RadioButtons x:Name="ThemeChoice" Header="Tema" SelectionChanged="OnThemeChanged" MaxColumns="3">
+                        <x:String>Sistem</x:String>
+                        <x:String>Açık</x:String>
+                        <x:String>Koyu</x:String>
+                    </RadioButtons>
+                    <ToggleSwitch x:Name="StartMinimized" Header="Windows açılışında ve sonraki başlatmalarda tepside başla" Toggled="OnGeneralToggled" />
+                    <TextBox x:Name="PcName" Header="Telefonda görünen PC adı" MaxLength="32" LostFocus="OnPcNameLostFocus" MaxWidth="360" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Bağlantı" />
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="12">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <NumberBox x:Name="Port" Header="Port (TCP)" Minimum="1024" Maximum="65535" Width="160" SpinButtonPlacementMode="Compact" />
+                        <Button Content="Uygula ve yeniden başlat" VerticalAlignment="Bottom" Click="OnApplyPort" />
+                    </StackPanel>
+                    <TextBlock x:Name="FirewallHint" Style="{StaticResource LabelStyle}" TextWrapping="Wrap" />
+                    <ToggleSwitch x:Name="Mdns" Header="Ağda bulunabilir ol (mDNS)" Toggled="OnGeneralToggled" />
+                    <ToggleSwitch x:Name="AllowRemote" Header="Uzak erişime izin ver (Tailscale / WireGuard / VPN)" Toggled="OnGeneralToggled" />
+                    <TextBox x:Name="ExtraCidrs" Header="Ek izinli ağlar (CIDR, virgülle)" PlaceholderText="örn. 10.8.0.0/24" LostFocus="OnCidrsLostFocus" MaxWidth="480" HorizontalAlignment="Left" />
+                    <InfoBar x:Name="RemoteWarning" IsOpen="False" IsClosable="False" Severity="Warning"
+                             Message="Agent'ı modem üzerinden port yönlendirmeyle internete açmayın. Uzak erişim için kendi VPN tünelinizi kullanın; bağlantılar yine sertifika ve cihaz anahtarıyla doğrulanır." />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="USB kablo" />
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="12">
+                    <ToggleSwitch x:Name="UsbEnabled" Header="USB bağlantısını etkinleştir (adb reverse)" Toggled="OnGeneralToggled" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBox x:Name="AdbPath" Header="adb.exe yolu (boş: otomatik bul)" Width="420" LostFocus="OnAdbLostFocus" />
+                        <Button Content="Seç…" VerticalAlignment="Bottom" Click="OnBrowseAdb" />
+                    </StackPanel>
+                    <TextBlock x:Name="AdbStatus" Style="{StaticResource LabelStyle}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Yönlendirmeyi yeniden dene" Click="OnAdbRetry" />
+                        <HyperlinkButton Content="Android Platform Tools'u indir" NavigateUri="https://developer.android.com/tools/releases/platform-tools" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock x:Name="SensorsHeader" Style="{StaticResource SectionHeaderStyle}" Text="Sıcaklık sensörleri" />
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock x:Name="SensorStatus" TextWrapping="Wrap" />
+                    <TextBlock Style="{StaticResource LabelStyle}" TextWrapping="Wrap"
+                               Text="CPU/GPU sıcaklıkları yönetici yetkisi gerektirir. CommandCenter bu yetkiyi kendisi almaz; yalnızca sensör okuyan ayrı bir Windows servisi (SensorHost) kullanılır. Servis komut kabul etmez." />
+                    <TextBlock x:Name="SensorCommands" Style="{StaticResource MonoStyle}" FontSize="12" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="InstallSensors" Content="Servisi kur (yönetici onayı ister)" Click="OnInstallSensors" />
+                        <Button Content="Komutları kopyala" Click="OnCopySensorCommands" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Güvenlik" />
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="12">
+                    <ToggleSwitch x:Name="CommandSteps" Header="Makrolarda 'komut çalıştır' adımına izin ver (gelişmiş)" Toggled="OnCommandStepsToggled" />
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="PC kimliği" Style="{StaticResource LabelStyle}" />
+                        <TextBlock x:Name="Identity" Style="{StaticResource MonoStyle}" FontSize="12" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Denetim günlüğünü aç" Click="OnOpenLogs" />
+                        <Button Content="Kimliği sıfırla…" Click="OnResetIdentity" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock x:Name="Version" Style="{StaticResource LabelStyle}" Margin="0,16,0,0" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

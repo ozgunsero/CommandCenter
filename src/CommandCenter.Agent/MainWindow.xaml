@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="CommandCenter.Agent.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommandCenter.Agent.Controls"
+    Title="CommandCenter">
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid x:Name="Root">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Özel başlık çubuğu: logo + kelime işareti + sunucu durumu -->
+        <Grid x:Name="AppTitleBar" Grid.Row="0" Padding="16,0,140,0" ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Image Source="Assets/Logo-64.png" Width="22" Height="22" VerticalAlignment="Center"
+                   AutomationProperties.AccessibilityView="Raw" />
+            <TextBlock Grid.Column="1" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="14">
+                <Run Text="Command" Foreground="{ThemeResource WordmarkCommandBrush}" /><Run Text="Center" Foreground="{ThemeResource WordmarkCenterBrush}" />
+            </TextBlock>
+            <StackPanel x:Name="ServerStatus" Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Ellipse x:Name="ServerDot" Width="8" Height="8" />
+                <TextBlock x:Name="ServerText" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <NavigationView
+            x:Name="Nav"
+            Grid.Row="1"
+            IsBackButtonVisible="Auto"
+            IsSettingsVisible="False"
+            PaneDisplayMode="Left"
+            OpenPaneLength="232"
+            CompactModeThresholdWidth="720"
+            ExpandedModeThresholdWidth="1080"
+            IsTitleBarAutoPaddingEnabled="False"
+            SelectionChanged="OnSelectionChanged"
+            BackRequested="OnBackRequested">
+            <Frame x:Name="ContentFrame" Navigated="OnNavigated" />
+        </NavigationView>
+    </Grid>
+</Window>

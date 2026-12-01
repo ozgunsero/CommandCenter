@@ -1,0 +1,1523 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ccbridge.local/contracts/protocol-v1.schema.json",
+  "title": "CommandCenter Bridge Protocol v1 — WebSocket text frames",
+  "description": "Envelope plus per-op body schemas. Unknown fields are allowed (forward compatibility); unknown ops must be answered with err/unsupported. Binary frames (screen preview) are described in docs/faz1/04-protokol.md §8 and are not covered by this schema.",
+  "type": "object",
+  "required": [
+    "t",
+    "op"
+  ],
+  "properties": {
+    "t": {
+      "enum": [
+        "req",
+        "res",
+        "evt",
+        "err"
+      ]
+    },
+    "id": {
+      "type": "integer"
+    },
+    "op": {
+      "type": "string",
+      "pattern": "^[a-z]+(\\.[a-z_]+)*$"
+    },
+    "ts": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "d": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "t": {
+            "enum": [
+              "req",
+              "res",
+              "err"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "t": {
+            "const": "err"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/error"
+          }
+        },
+        "required": [
+          "d"
+        ]
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/hello"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/hello"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/pairReq"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/pairRequest"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/pairRes"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/pairResult"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/pairPending"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/pairPending"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/authReq"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/authResponse"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/authRes"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/sessionReady"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/telSubReq"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/telemetrySubscribe"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/telFrame"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/telemetryFrame"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/alertsSet"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/alertRule"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/alertRaised"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/alertRaised"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/appsLaunch"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/appsLaunch"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/macrosRun"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/macrosRun"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/mediaKey"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/mediaKey"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/powerAction"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/powerAction"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/clipboardSet"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/clipboardSet"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/screenStreamStart"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/screenStreamStart"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/clipboardContent"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/clipboardContent"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/clipboardWatch"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/clipboardWatch"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/clipboardChanged"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/clipboardChanged"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/inputText"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/inputText"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/screenSources"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/screenSources"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/screenCaptureReq"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/screenCaptureReq"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/screenCaptureRes"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/screenCaptureRes"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/screenStreamStarted"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/screenStreamStarted"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/screenStreamStop"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/screenStreamStop"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/screenAck"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/screenAck"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/screenStreamEnded"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/screenStreamEnded"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sel": {
+      "hello": {
+        "properties": {
+          "t": {
+            "const": "evt"
+          },
+          "op": {
+            "const": "hello"
+          }
+        }
+      },
+      "pairReq": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "pair.request"
+          }
+        }
+      },
+      "pairRes": {
+        "properties": {
+          "t": {
+            "const": "res"
+          },
+          "op": {
+            "const": "pair.request"
+          }
+        }
+      },
+      "pairPending": {
+        "properties": {
+          "t": {
+            "const": "evt"
+          },
+          "op": {
+            "const": "pair.pending"
+          }
+        }
+      },
+      "authReq": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "auth.response"
+          }
+        }
+      },
+      "authRes": {
+        "properties": {
+          "t": {
+            "const": "res"
+          },
+          "op": {
+            "const": "auth.response"
+          }
+        }
+      },
+      "telSubReq": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "telemetry.subscribe"
+          }
+        }
+      },
+      "telFrame": {
+        "properties": {
+          "t": {
+            "const": "evt"
+          },
+          "op": {
+            "const": "telemetry.frame"
+          }
+        }
+      },
+      "alertsSet": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "alerts.set"
+          }
+        }
+      },
+      "alertRaised": {
+        "properties": {
+          "t": {
+            "const": "evt"
+          },
+          "op": {
+            "const": "alert.raised"
+          }
+        }
+      },
+      "appsLaunch": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "apps.launch"
+          }
+        }
+      },
+      "macrosRun": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "macros.run"
+          }
+        }
+      },
+      "mediaKey": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "media.key"
+          }
+        }
+      },
+      "powerAction": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "power.action"
+          }
+        }
+      },
+      "clipboardSet": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "clipboard.set"
+          }
+        }
+      },
+      "screenStreamStart": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "screen.stream.start"
+          }
+        }
+      },
+      "clipboardContent": {
+        "properties": {
+          "t": {
+            "const": "res"
+          },
+          "op": {
+            "const": "clipboard.get"
+          }
+        }
+      },
+      "clipboardWatch": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "clipboard.watch"
+          }
+        }
+      },
+      "clipboardChanged": {
+        "properties": {
+          "t": {
+            "const": "evt"
+          },
+          "op": {
+            "const": "clipboard.changed"
+          }
+        }
+      },
+      "inputText": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "input.text"
+          }
+        }
+      },
+      "screenSources": {
+        "properties": {
+          "t": {
+            "const": "res"
+          },
+          "op": {
+            "const": "screen.sources"
+          }
+        }
+      },
+      "screenCaptureReq": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "screen.capture"
+          }
+        }
+      },
+      "screenCaptureRes": {
+        "properties": {
+          "t": {
+            "const": "res"
+          },
+          "op": {
+            "const": "screen.capture"
+          }
+        }
+      },
+      "screenStreamStarted": {
+        "properties": {
+          "t": {
+            "const": "res"
+          },
+          "op": {
+            "const": "screen.stream.start"
+          }
+        }
+      },
+      "screenStreamStop": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "screen.stream.stop"
+          }
+        }
+      },
+      "screenAck": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "screen.ack"
+          }
+        }
+      },
+      "screenStreamEnded": {
+        "properties": {
+          "t": {
+            "const": "evt"
+          },
+          "op": {
+            "const": "screen.stream.ended"
+          }
+        }
+      }
+    },
+    "b64url": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "nonce32": {
+      "$ref": "#/$defs/b64url",
+      "minLength": 43,
+      "maxLength": 43
+    },
+    "scope": {
+      "enum": [
+        "telemetry.read",
+        "apps.launch",
+        "macros.run",
+        "media.control",
+        "power.control",
+        "files.write",
+        "clipboard.rw",
+        "screen.view",
+        "config.alerts"
+      ]
+    },
+    "metricValue": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "error": {
+      "type": "object",
+      "required": [
+        "code"
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            "bad_request",
+            "unauthenticated",
+            "scope_denied",
+            "not_found",
+            "conflict",
+            "unsupported",
+            "rate_limited",
+            "insufficient_storage",
+            "internal"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "retry": {
+          "type": "boolean"
+        },
+        "retry_after_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "hello": {
+      "type": "object",
+      "required": [
+        "pc_id",
+        "pc_name",
+        "proto",
+        "server_nonce",
+        "caps"
+      ],
+      "properties": {
+        "pc_id": {
+          "type": "string",
+          "pattern": "^[A-Z2-7]{16}$"
+        },
+        "pc_name": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "proto": {
+          "type": "object",
+          "required": [
+            "min",
+            "max"
+          ],
+          "properties": {
+            "min": {
+              "type": "integer"
+            },
+            "max": {
+              "type": "integer"
+            }
+          }
+        },
+        "server_nonce": {
+          "$ref": "#/$defs/nonce32"
+        },
+        "caps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "pairRequest": {
+      "type": "object",
+      "required": [
+        "pairing_token",
+        "device_pubkey",
+        "device_name",
+        "device_model",
+        "sig"
+      ],
+      "properties": {
+        "pairing_token": {
+          "$ref": "#/$defs/b64url",
+          "minLength": 22,
+          "maxLength": 22
+        },
+        "device_pubkey": {
+          "$ref": "#/$defs/b64url",
+          "description": "EC P-256 SubjectPublicKeyInfo (DER)"
+        },
+        "device_name": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "device_model": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "os_version": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "sig": {
+          "$ref": "#/$defs/b64url",
+          "description": "ECDSA-P256-SHA256 over 'ccbridge-pair-v1'||server_nonce||cert_fp||pairing_token"
+        }
+      }
+    },
+    "pairPending": {
+      "type": "object",
+      "required": [
+        "verify_code"
+      ],
+      "properties": {
+        "verify_code": {
+          "type": "string",
+          "pattern": "^[0-9]{6}$"
+        }
+      }
+    },
+    "pairResult": {
+      "type": "object",
+      "required": [
+        "device_id",
+        "scopes",
+        "pc_name"
+      ],
+      "properties": {
+        "device_id": {
+          "type": "string",
+          "pattern": "^d_[0-9A-HJKMNP-TV-Z]{26}$"
+        },
+        "scopes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scope"
+          },
+          "uniqueItems": true
+        },
+        "pc_name": {
+          "type": "string"
+        },
+        "endpoints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "addr",
+              "kind"
+            ],
+            "properties": {
+              "addr": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "lan",
+                  "vpn",
+                  "usb",
+                  "tether"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "authResponse": {
+      "type": "object",
+      "required": [
+        "device_id",
+        "client_nonce",
+        "ts",
+        "sig",
+        "proto"
+      ],
+      "properties": {
+        "device_id": {
+          "type": "string"
+        },
+        "client_nonce": {
+          "$ref": "#/$defs/nonce32"
+        },
+        "ts": {
+          "type": "integer"
+        },
+        "sig": {
+          "$ref": "#/$defs/b64url"
+        },
+        "proto": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "sessionReady": {
+      "type": "object",
+      "required": [
+        "session_id",
+        "session_token",
+        "expires_in",
+        "scopes",
+        "caps"
+      ],
+      "properties": {
+        "session_id": {
+          "type": "string"
+        },
+        "session_token": {
+          "$ref": "#/$defs/b64url"
+        },
+        "expires_in": {
+          "type": "integer",
+          "minimum": 60
+        },
+        "scopes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scope"
+          }
+        },
+        "caps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "telemetrySubscribe": {
+      "type": "object",
+      "required": [
+        "interval_ms",
+        "metrics"
+      ],
+      "properties": {
+        "interval_ms": {
+          "type": "integer",
+          "minimum": 250,
+          "maximum": 60000
+        },
+        "metrics": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "cpu",
+              "gpu",
+              "ram",
+              "disk",
+              "net"
+            ]
+          }
+        }
+      }
+    },
+    "telemetryFrame": {
+      "type": "object",
+      "required": [
+        "sub_id",
+        "seq"
+      ],
+      "properties": {
+        "sub_id": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "cpu": {
+          "type": "object",
+          "properties": {
+            "load": {
+              "$ref": "#/$defs/metricValue"
+            },
+            "temp": {
+              "$ref": "#/$defs/metricValue"
+            },
+            "clock_mhz": {
+              "$ref": "#/$defs/metricValue"
+            },
+            "power_w": {
+              "$ref": "#/$defs/metricValue"
+            },
+            "cores": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/metricValue"
+              }
+            }
+          }
+        },
+        "gpu": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "load": {
+                "$ref": "#/$defs/metricValue"
+              },
+              "temp": {
+                "$ref": "#/$defs/metricValue"
+              },
+              "vram_used_mb": {
+                "$ref": "#/$defs/metricValue"
+              },
+              "vram_total_mb": {
+                "$ref": "#/$defs/metricValue"
+              },
+              "power_w": {
+                "$ref": "#/$defs/metricValue"
+              },
+              "fan_pct": {
+                "$ref": "#/$defs/metricValue"
+              }
+            }
+          }
+        },
+        "ram": {
+          "type": "object",
+          "properties": {
+            "used_mb": {
+              "$ref": "#/$defs/metricValue"
+            },
+            "total_mb": {
+              "$ref": "#/$defs/metricValue"
+            }
+          }
+        },
+        "disk": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "used_pct": {
+                "$ref": "#/$defs/metricValue"
+              },
+              "read_bps": {
+                "$ref": "#/$defs/metricValue"
+              },
+              "write_bps": {
+                "$ref": "#/$defs/metricValue"
+              },
+              "temp": {
+                "$ref": "#/$defs/metricValue"
+              }
+            }
+          }
+        },
+        "net": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "rx_bps": {
+                "$ref": "#/$defs/metricValue"
+              },
+              "tx_bps": {
+                "$ref": "#/$defs/metricValue"
+              }
+            }
+          }
+        }
+      }
+    },
+    "alertRule": {
+      "type": "object",
+      "required": [
+        "rule_id",
+        "metric",
+        "op",
+        "value",
+        "severity"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "metric": {
+          "type": "string",
+          "pattern": "^(cpu|gpu|ram|disk|net)(\\[[^\\]]+\\])?\\.[a-z_]+$",
+          "examples": [
+            "cpu.temp",
+            "gpu[gpu0].temp",
+            "disk[C:].used_pct"
+          ]
+        },
+        "op": {
+          "enum": [
+            ">",
+            ">=",
+            "<",
+            "<="
+          ]
+        },
+        "value": {
+          "type": "number"
+        },
+        "for_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 5000
+        },
+        "clear_below": {
+          "type": "number"
+        },
+        "severity": {
+          "enum": [
+            "warn",
+            "critical"
+          ]
+        },
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "alertRaised": {
+      "type": "object",
+      "required": [
+        "rule_id",
+        "metric",
+        "value",
+        "threshold",
+        "severity",
+        "since"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string"
+        },
+        "metric": {
+          "type": "string"
+        },
+        "value": {
+          "type": "number"
+        },
+        "threshold": {
+          "type": "number"
+        },
+        "severity": {
+          "enum": [
+            "warn",
+            "critical"
+          ]
+        },
+        "since": {
+          "type": "integer"
+        }
+      }
+    },
+    "appsLaunch": {
+      "type": "object",
+      "required": [
+        "app_id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "app_id": {
+          "type": "string"
+        },
+        "args_profile": {
+          "type": "string"
+        }
+      }
+    },
+    "macrosRun": {
+      "type": "object",
+      "required": [
+        "macro_id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "macro_id": {
+          "type": "string"
+        }
+      }
+    },
+    "mediaKey": {
+      "type": "object",
+      "required": [
+        "key"
+      ],
+      "properties": {
+        "key": {
+          "enum": [
+            "play_pause",
+            "next",
+            "prev",
+            "stop"
+          ]
+        }
+      }
+    },
+    "powerAction": {
+      "type": "object",
+      "required": [
+        "action",
+        "confirm"
+      ],
+      "properties": {
+        "action": {
+          "enum": [
+            "lock",
+            "sleep",
+            "restart",
+            "shutdown",
+            "signout"
+          ]
+        },
+        "confirm": {
+          "const": true
+        },
+        "delay_s": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3600
+        }
+      }
+    },
+    "clipboardSet": {
+      "type": "object",
+      "required": [
+        "text"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "maxLength": 262144
+        }
+      }
+    },
+    "screenStreamStart": {
+      "type": "object",
+      "required": [
+        "source_id"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string"
+        },
+        "fps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 2
+        },
+        "max_w": {
+          "type": "integer",
+          "minimum": 320,
+          "maximum": 1920,
+          "default": 1280
+        },
+        "quality": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 90,
+          "default": 60
+        }
+      }
+    },
+    "clipboardContent": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "text",
+            "url",
+            "image",
+            "files",
+            "empty"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "length": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "clipboardWatch": {
+      "type": "object",
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "clipboardChanged": {
+      "type": "object",
+      "required": [
+        "kind",
+        "length"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "text",
+            "url",
+            "image",
+            "files",
+            "empty"
+          ]
+        },
+        "preview": {
+          "type": "string",
+          "maxLength": 121
+        },
+        "length": {
+          "type": "integer"
+        }
+      }
+    },
+    "inputText": {
+      "type": "object",
+      "required": [
+        "text"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "maxLength": 4096
+        },
+        "enter": {
+          "type": "boolean"
+        }
+      }
+    },
+    "screenSources": {
+      "type": "object",
+      "required": [
+        "sources"
+      ],
+      "properties": {
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "source_id",
+              "kind",
+              "title",
+              "width",
+              "height"
+            ],
+            "properties": {
+              "source_id": {
+                "type": "string",
+                "pattern": "^(m:[0-9]+|w:-?[0-9]+)$"
+              },
+              "kind": {
+                "enum": [
+                  "monitor",
+                  "window"
+                ]
+              },
+              "title": {
+                "type": "string"
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "primary": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "screenCaptureReq": {
+      "type": "object",
+      "required": [
+        "source_id"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string"
+        },
+        "format": {
+          "enum": [
+            "jpeg",
+            "webp"
+          ]
+        },
+        "max_w": {
+          "type": "integer",
+          "minimum": 320,
+          "maximum": 3840
+        }
+      }
+    },
+    "screenCaptureRes": {
+      "type": "object",
+      "required": [
+        "image_url",
+        "width",
+        "height",
+        "format"
+      ],
+      "properties": {
+        "image_url": {
+          "type": "string",
+          "pattern": "^/v1/screen/[A-Za-z0-9_-]+\\.jpg$"
+        },
+        "width": {
+          "type": "integer"
+        },
+        "height": {
+          "type": "integer"
+        },
+        "format": {
+          "const": "jpeg"
+        }
+      }
+    },
+    "screenStreamStarted": {
+      "type": "object",
+      "required": [
+        "stream_id",
+        "fps",
+        "max_w"
+      ],
+      "properties": {
+        "stream_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "fps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "max_w": {
+          "type": "integer"
+        }
+      }
+    },
+    "screenStreamStop": {
+      "type": "object",
+      "required": [
+        "stream_id"
+      ],
+      "properties": {
+        "stream_id": {
+          "type": "integer"
+        }
+      }
+    },
+    "screenAck": {
+      "type": "object",
+      "required": [
+        "stream_id",
+        "seq"
+      ],
+      "properties": {
+        "stream_id": {
+          "type": "integer"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "screenStreamEnded": {
+      "type": "object",
+      "required": [
+        "stream_id",
+        "reason"
+      ],
+      "properties": {
+        "stream_id": {
+          "type": "integer"
+        },
+        "reason": {
+          "enum": [
+            "replaced",
+            "source_gone",
+            "capture_failed",
+            "no_ack"
+          ]
+        }
+      }
+    }
+  }
+}

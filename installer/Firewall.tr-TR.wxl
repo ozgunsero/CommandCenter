@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WixToolset.Firewall.wixext Türkçe yerelleştirme içermediği için eksik metinler. -->
+<WixLocalization Culture="tr-TR" Codepage="1254" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="msierrFirewallCannotConnect" Value="Windows Güvenlik Duvarı yapılandırılamadı. Güvenlik Duvarı hizmetinin çalıştığından emin olun." />
+  <String Id="WixSchedFirewallExceptionsInstall" Value="Güvenlik Duvarı kuralları hazırlanıyor" />
+  <String Id="WixSchedFirewallExceptionsUninstall" Value="Güvenlik Duvarı kuralları kaldırılmak üzere hazırlanıyor" />
+  <String Id="WixRollbackFirewallExceptionsInstall" Value="Güvenlik Duvarı kuralları geri alınıyor" />
+  <String Id="WixExecFirewallExceptionsInstall" Value="Güvenlik Duvarı kuralları ekleniyor" />
+  <String Id="WixRollbackFirewallExceptionsUninstall" Value="Güvenlik Duvarı kuralları geri yükleniyor" />
+  <String Id="WixExecFirewallExceptionsUninstall" Value="Güvenlik Duvarı kuralları kaldırılıyor" />
+</WixLocalization>

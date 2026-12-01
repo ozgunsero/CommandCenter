@@ -1,0 +1,6 @@
+-keepattributes *Annotation*, InnerClasses
+-keepclassmembers class com.seroteknoloji.commandcenter.** { *** Companion; }
+-keepclasseswithmembers class com.seroteknoloji.commandcenter.** { kotlinx.serialization.KSerializer serializer(...); }
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**

@@ -1,0 +1,49 @@
+# CommandCenter Bridge
+
+Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlanıp uygulama başlatma, telemetri izleme ve dosya aktarımı yapan iki parçalı sistem.
+
+## Faz durumu
+
+| Faz | Kapsam | Durum |
+|---|---|---|
+| **1** | Mimari, protokol, Wi-Fi + QR eşleştirme, USB modeli, güvenlik, sözleşmeler | ✅ Tamamlandı |
+| **2** | Windows uygulaması çekirdeği, telemetri, uygulama/makro motoru, dosya alımı | ✅ Tamamlandı — [özet](docs/faz2/README.md) |
+| **3** | Android uygulaması (telefon + tablet), QR tarayıcı, ekranlar, aktarım kuyruğu | ✅ Tamamlandı — [özet](docs/faz3/README.md) |
+| **4** | Pano/metin köprüsü, ekran önizleme, eşik uyarıları cilası, testler, paketleme | ✅ Tamamlandı — [özet](docs/faz4/README.md) |
+
+> Kural: Kullanıcı açıkça **"devam"** demeden bir sonraki faza geçilmez.
+
+> Arayüz kuralı: PC (WinUI 3) ve Android (Jetpack Compose) arayüzleri **`ui-ux-pro-max` skill'i** ile tasarlanır ve yazılır. Tasarım sistemi: [design-system/commandcenter/MASTER.md](design-system/commandcenter/MASTER.md).
+
+Marka ve ikonlar: [assets/icons/preview.html](assets/icons/preview.html) (kaynak: `assets/icons/icons.json`, referans: `design-system/commandcenter/brand/icon-pack-reference.jpg`).
+
+## Faz 1 belgeleri
+
+1. [Mimari](docs/faz1/01-mimari.md) — bileşenler, teknoloji seçimleri, süreç modeli, tasarım kuralları
+2. [Bağlantı ve eşleştirme](docs/faz1/02-baglanti-eslestirme.md) — Wi-Fi/mDNS, QR akışı, IP değişimi, USB (ADB reverse), VPN
+3. [Güvenlik](docs/faz1/03-guvenlik.md) — tehdit modeli, anahtarlar, oturum açma, kapsamlar, dosya güvenliği
+4. [Protokol](docs/faz1/04-protokol.md) — zarf, mesaj kataloğu, telemetri, dosya HTTP API, ikili kareler
+5. [JSON şeması](contracts/protocol-v1.schema.json) — WS mesajları için doğrulanabilir sözleşme
+
+## Faz 1 kontrol listesi
+
+- [x] Teknoloji yığını: .NET 10 + WinUI 3 + Kestrel (PC), Kotlin + Compose Adaptive (Android)
+- [x] PC süreç ayrımı: kullanıcı oturumunda Agent + yönetici yetkili salt-okunur SensorHost servisi
+- [x] Tek port (47820), tek TLS uç noktası: WSS kontrol kanalı + HTTPS dosya kanalı
+- [x] mDNS keşfi (`_ccbridge._tcp`) ve bağlantı önceliği: USB → LAN → mDNS → manuel/VPN
+- [x] QR URI biçimi (`ccbridge://pair`), 120 sn tek kullanımlık token, PC'de fiziksel onay + 6 haneli doğrulama kodu
+- [x] IP değişiminde yeniden eşleştirmesiz güncelleme (kimlik = `pc_id` + sertifika parmak izi)
+- [x] USB: `adb reverse` otomasyonu, yedek olarak USB tethering; USB'de de aynı TLS + kimlik doğrulama
+- [x] Kimlik: Android Keystore cihaz anahtarı + challenge/response, kanal bağlama, 15 dk oturum token'ı
+- [x] Yetki kapsamları (9 adet), riskli olanlar (güç, ekran, pano) varsayılan kapalı
+- [x] Keyfi komut yok: yalnızca PC'de tanımlı uygulama/makro kimlikleri
+- [x] Telemetri abonelik + kare biçimi, PC tarafında histerezisli eşik kuralları
+- [x] Devam ettirilebilir dosya yükleme API'si, hedef klasör ve adlandırma kuralları, Mark-of-the-Web
+- [x] Faz 4 sözleşmeleri (pano, ekran önizleme ikili çerçeve) şimdiden sabitlendi
+- [x] Açık/koyu tema renk rolleri (yeşil/mavi/turuncu/gri) ve "AI slop" yasakları
+
+## Faz 2 öncesi açık noktalar
+
+- **adb dağıtımı:** Platform Tools paketle gelmiyor; kullanıcının kurulu adb'si aranacak. Paketlenmesi istenirse lisans ayrıca incelenmeli.
+- **Sensör sürücüsü:** LibreHardwareMonitor'ün PawnIO sürücüsü servis kurulumunda yönetici onayı ister; kurulmazsa sınırlı mod (CPU sıcaklığı yok).
+- **Kod imzalama:** Servis + sürücü içeren bir kurulum için Authenticode sertifikası SmartScreen uyarılarını azaltır (Faz 4 paketlemede).

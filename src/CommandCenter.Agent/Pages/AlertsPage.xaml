@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="CommandCenter.Agent.Pages.AlertsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer>
+        <StackPanel Padding="{StaticResource PagePadding}" MaxWidth="1100" HorizontalAlignment="Stretch">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Eşik uyarıları" Style="{StaticResource PageTitleStyle}" />
+                    <TextBlock Style="{StaticResource LabelStyle}" TextWrapping="Wrap"
+                               Text="Kurallar bu PC'de değerlendirilir; değer belirtilen süre boyunca sınırın ötesinde kalınca bağlı telefonlara bildirim gider." />
+                </StackPanel>
+                <Button Grid.Column="1" Content="Kural ekle" Style="{StaticResource AccentButtonStyle}" Click="OnAddClick" VerticalAlignment="Center" AccessKey="K" />
+            </Grid>
+
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Şu an aktif" />
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel x:Name="ActiveList" />
+            </Border>
+
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Kurallar" />
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel x:Name="RuleList" />
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

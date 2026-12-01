@@ -1,0 +1,93 @@
+package com.seroteknoloji.commandcenter
+
+import android.app.Application
+import android.content.Context
+import android.os.Build
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.seroteknoloji.commandcenter.data.ProfileRepository
+import com.seroteknoloji.commandcenter.net.ConnState
+import com.seroteknoloji.commandcenter.net.ConnectionManager
+import com.seroteknoloji.commandcenter.net.PairingFlow
+import com.seroteknoloji.commandcenter.notify.MonitorService
+import com.seroteknoloji.commandcenter.notify.Notifier
+import com.seroteknoloji.commandcenter.protocol.AlertRaised
+import com.seroteknoloji.commandcenter.protocol.Ops
+import com.seroteknoloji.commandcenter.security.KeystoreSigner
+import com.seroteknoloji.commandcenter.transfer.TransferRepository
+import com.seroteknoloji.commandcenter.transfer.TransferWorker
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+class CommandCenterApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        Notifier.createChannels(this)
+        val graph = AppGraph.get(this)
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) = graph.connections.setForeground(true)
+            override fun onStop(owner: LifecycleOwner) = graph.connections.setForeground(false)
+        })
+        graph.start()
+    }
+}
+
+private val Context.settingsStore by preferencesDataStore("settings")
+
+/** Kullanıcı tercihleri. */
+class SettingsRepository(private val context: Context) {
+    private val themeKey = stringPreferencesKey("theme")
+    private val monitorKey = booleanPreferencesKey("monitor")
+    val theme: Flow<String> = context.settingsStore.data.map { it[themeKey] ?: "system" }
+    val monitor: Flow<Boolean> = context.settingsStore.data.map { it[monitorKey] ?: false }
+    suspend fun setTheme(v: String) = context.settingsStore.edit { it[themeKey] = v }
+    suspend fun setMonitor(v: Boolean) = context.settingsStore.edit { it[monitorKey] = v }
+}
+
+/** Basit bağımlılık kabı (uygulama ömrü boyunca tek örnek). */
+class AppGraph private constructor(val context: Context) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val signer by lazy { KeystoreSigner() }
+    val profiles = ProfileRepository(context)
+    val settings = SettingsRepository(context)
+    val transfers = TransferRepository(context)
+    val connections by lazy { ConnectionManager(context, profiles, signer) }
+    val pairing by lazy { PairingFlow(signer) }
+
+    val deviceName: String get() = android.provider.Settings.Global.getString(context.contentResolver, "device_name") ?: "${Build.MANUFACTURER} ${Build.MODEL}"
+    val deviceModel: String get() = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+
+    fun start() {
+        scope.launch {
+            if (settings.monitor.first()) MonitorService.start(context)
+            if (transfers.all().any { it.status.name in setOf("QUEUED", "SENDING") }) TransferWorker.kick(context)
+        }
+        // Eşik uyarıları: uygulama ön planda değilken sistem bildirimi.
+        scope.launch {
+            connections.events.collect { e ->
+                val s = connections.state.value as? ConnState.Connected ?: return@collect
+                when (e.op) {
+                    Ops.ALERT_RAISED -> runCatching { e.body<AlertRaised>() }.onSuccess { Notifier.alert(context, s.profile.pcName, it) }
+                    Ops.ALERT_CLEARED -> runCatching { e.body<com.seroteknoloji.commandcenter.protocol.AlertCleared>() }.onSuccess { Notifier.clearAlert(context, it.ruleId) }
+                }
+            }
+        }
+    }
+
+    companion object {
+        @Volatile private var instance: AppGraph? = null
+        fun get(context: Context): AppGraph = instance ?: synchronized(this) {
+            instance ?: AppGraph(context.applicationContext).also { instance = it }
+        }
+    }
+}

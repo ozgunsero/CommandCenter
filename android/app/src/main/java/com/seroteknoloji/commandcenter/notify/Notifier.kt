@@ -1,0 +1,108 @@
+package com.seroteknoloji.commandcenter.notify
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ServiceCompat
+import com.seroteknoloji.commandcenter.AppGraph
+import com.seroteknoloji.commandcenter.MainActivity
+import com.seroteknoloji.commandcenter.R
+import com.seroteknoloji.commandcenter.protocol.AlertRaised
+import com.seroteknoloji.commandcenter.ui.Fmt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+object Notifier {
+    const val CHANNEL_WARN = "alerts.warn"
+    const val CHANNEL_CRITICAL = "alerts.critical"
+    const val CHANNEL_TRANSFER = "transfers"
+    const val CHANNEL_MONITOR = "monitor"
+    const val ID_TRANSFER = 10
+    const val ID_MONITOR = 11
+
+    fun createChannels(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannels(listOf(
+            NotificationChannel(CHANNEL_WARN, "Eşik uyarıları", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "PC'de sıcaklık/yük sınırı aşıldığında" },
+            NotificationChannel(CHANNEL_CRITICAL, "Kritik uyarılar", NotificationManager.IMPORTANCE_HIGH).apply { description = "Kritik eşikler" },
+            NotificationChannel(CHANNEL_TRANSFER, "Dosya gönderimi", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel(CHANNEL_MONITOR, "Arka plan bağlantısı", NotificationManager.IMPORTANCE_MIN),
+        ))
+    }
+
+    private fun openApp(context: Context) = PendingIntent.getActivity(context, 0,
+        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
+
+    fun alert(context: Context, pcName: String, a: AlertRaised) {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+        val critical = a.severity == "critical"
+        val n = NotificationCompat.Builder(context, if (critical) CHANNEL_CRITICAL else CHANNEL_WARN)
+            .setSmallIcon(R.drawable.ic_stat_alert)
+            .setContentTitle("${Fmt.metricName(a.metric)}: ${Fmt.metric(a.metric, a.value)}")
+            .setContentText("$pcName · sınır ${Fmt.metric(a.metric, a.threshold)}")
+            .setColor(0xFFD9650B.toInt())
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setAutoCancel(true)
+            .setContentIntent(openApp(context))
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(a.ruleId.hashCode(), n) }
+    }
+
+    fun clearAlert(context: Context, ruleId: String) = NotificationManagerCompat.from(context).cancel(ruleId.hashCode())
+
+    fun monitor(context: Context, text: String) = NotificationCompat.Builder(context, CHANNEL_MONITOR)
+        .setSmallIcon(R.drawable.ic_stat_alert)
+        .setContentTitle("Uyarılar için bağlı")
+        .setContentText(text)
+        .setOngoing(true).setSilent(true)
+        .setContentIntent(openApp(context))
+        .build()
+}
+
+/** Kullanıcı açarsa: uygulama arka plandayken de bağlantıyı açık tutup eşik uyarılarını alır. */
+class MonitorService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val n = Notifier.monitor(this, "PC'den gelen uyarılar telefonunuza iletilir")
+        ServiceCompat.startForeground(this, Notifier.ID_MONITOR, n,
+            if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
+        val graph = AppGraph.get(this)
+        graph.connections.setMonitor(true)
+        scope.launch {
+            graph.connections.state.collect { s ->
+                val text = when (s) {
+                    is com.seroteknoloji.commandcenter.net.ConnState.Connected -> "${s.profile.pcName} · ${Fmt.transport(s.transport)}"
+                    is com.seroteknoloji.commandcenter.net.ConnState.Offline -> "${s.profile.pcName} · bağlantı bekleniyor"
+                    else -> "Bağlantı bekleniyor"
+                }
+                runCatching { NotificationManagerCompat.from(this@MonitorService).notify(Notifier.ID_MONITOR, Notifier.monitor(this@MonitorService, text)) }
+            }
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        AppGraph.get(this).connections.setMonitor(false)
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        fun start(context: Context) = androidx.core.content.ContextCompat.startForegroundService(context, Intent(context, MonitorService::class.java))
+        fun stop(context: Context) = context.stopService(Intent(context, MonitorService::class.java))
+    }
+}
