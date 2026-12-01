@@ -48,6 +48,7 @@ public static class ActivityFeed
         "input.text" => "Uzaktan metin yazıldı",
         "screen.capture" => "Ekran görüntüsü alındı",
         "screen.stream" => "Ekran önizleme başladı",
+        "update.apk" => "Telefon güncellemeyi indirdi",
         var a when a.StartsWith("power.") => "Güç komutu: " + Format.PowerAction(a[6..]),
         _ => e.Action,
     };

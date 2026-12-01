@@ -68,11 +68,11 @@ public sealed partial class MainWindow : Window
         if (item is not null && !ReferenceEquals(Nav.SelectedItem, item)) Nav.SelectedItem = item;
     }
 
-    public void Navigate(string tag, bool startPairing = false)
+    public void Navigate(string tag, bool startPairing = false, string? param = null)
     {
         var s = Sections.First(x => x.Tag == tag);
-        if (ContentFrame.CurrentSourcePageType != s.Page || startPairing)
-            ContentFrame.Navigate(s.Page, startPairing ? "pair" : null, new EntranceNavigationTransitionInfo());
+        if (ContentFrame.CurrentSourcePageType != s.Page || startPairing || param is not null)
+            ContentFrame.Navigate(s.Page, startPairing ? "pair" : param, new EntranceNavigationTransitionInfo());
         Select(tag);
     }
 

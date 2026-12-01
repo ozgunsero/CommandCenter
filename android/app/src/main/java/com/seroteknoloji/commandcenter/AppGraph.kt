@@ -63,6 +63,7 @@ class AppGraph private constructor(val context: Context) {
     val transfers = TransferRepository(context)
     val connections by lazy { ConnectionManager(context, profiles, signer) }
     val pairing by lazy { PairingFlow(signer) }
+    val updater by lazy { com.seroteknoloji.commandcenter.update.AppUpdater(context).also { com.seroteknoloji.commandcenter.update.AppUpdater.instance = it } }
 
     val deviceName: String get() = android.provider.Settings.Global.getString(context.contentResolver, "device_name") ?: "${Build.MANUFACTURER} ${Build.MODEL}"
     val deviceModel: String get() = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
@@ -72,6 +73,8 @@ class AppGraph private constructor(val context: Context) {
             if (settings.monitor.first()) MonitorService.start(context)
             if (transfers.all().any { it.status.name in setOf("QUEUED", "SENDING") }) TransferWorker.kick(context)
         }
+        // PC yeni bir APK sunuyorsa güncelleme önerisi.
+        scope.launch { connections.updateInfo.collect { updater.offer(it?.android) } }
         // Eşik uyarıları: uygulama ön planda değilken sistem bildirimi.
         scope.launch {
             connections.events.collect { e ->

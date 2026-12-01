@@ -50,9 +50,87 @@ public sealed partial class SettingsPage : Page
         Identity.Text = $"pc_id {c.PcId}\nSPKI SHA-256 {App.Runtime.CertFingerprint}";
         Version.Text = $"CommandCenter {typeof(App).Assembly.GetName().Version} · protokol v{Core.Protocol.ProtocolInfo.Version} · veri: {App.Runtime.Paths.Root}";
         FirewallHint.Text = $"Windows Güvenlik Duvarı ilk çalıştırmada izin isteyebilir; yalnızca 'Özel ağlar' için izin verin. Şu an dinlenen: 0.0.0.0:{c.Port} ve [::]:{c.Port}.";
+        AutoUpdate.IsOn = c.AutoUpdateCheck;
+        UpdateRepo.Text = c.UpdateRepo;
         _loading = false;
         RenderStatus();
+        RenderUpdates();
+        App.Runtime.Updates.Changed += OnUpdatesChanged;
         if (e.Parameter as string == "sensors") SensorsHeader.StartBringIntoView();
+        if (e.Parameter as string == "updates") UpdatesHeader.StartBringIntoView();
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e) => App.Runtime.Updates.Changed -= OnUpdatesChanged;
+
+    private void OnUpdatesChanged() => DispatcherQueue.TryEnqueue(RenderUpdates);
+
+    private void RenderUpdates()
+    {
+        var u = App.Runtime.Updates;
+        var latest = u.Latest?.Version.ToString();
+        UpdateStatus.Text = u.State switch
+        {
+            Host.Updates.UpdateState.NoToken => "Güncelleme denetimi için GitHub token'ı gerekli",
+            Host.Updates.UpdateState.Checking => "Denetleniyor…",
+            Host.Updates.UpdateState.Downloading => $"{latest} indiriliyor…",
+            Host.Updates.UpdateState.Ready => $"{latest} kurulmaya hazır",
+            Host.Updates.UpdateState.Available => $"{latest} yayımlandı",
+            Host.Updates.UpdateState.UpToDate => "Güncel",
+            Host.Updates.UpdateState.Error => "Denetlenemedi",
+            _ => "Henüz denetlenmedi",
+        };
+        var lines = new List<string> { $"Kurulu sürüm: {u.Current}" };
+        if (latest is not null) lines.Add($"GitHub'daki son sürüm: {latest}");
+        if (u.CheckedAt is { } at) lines.Add($"Son denetim: {at.ToLocalTime():d MMM HH:mm}");
+        if (u.AndroidUpdate() is { } a) lines.Add($"Telefonlara sunulan APK: {a.Version}");
+        if (u.Error is { } err) lines.Add($"Hata: {err}");
+        UpdateDetail.Text = string.Join(" · ", lines);
+        UpdateProgress.Visibility = u.State == Host.Updates.UpdateState.Downloading ? Visibility.Visible : Visibility.Collapsed;
+        UpdateProgress.Value = u.DownloadProgress;
+        InstallUpdate.Visibility = u.State == Host.Updates.UpdateState.Ready && u.Prepared?.MsiPath is not null ? Visibility.Visible : Visibility.Collapsed;
+        CheckUpdates.IsEnabled = u.HasToken && u.State is not (Host.Updates.UpdateState.Checking or Host.Updates.UpdateState.Downloading);
+        TokenState.Text = u.HasToken ? "Token kayıtlı (DPAPI ile şifreli)." : "Token kayıtlı değil.";
+        ClearToken.IsEnabled = u.HasToken;
+    }
+
+    private async void OnCheckUpdates(object sender, RoutedEventArgs e) => await App.Runtime.Updates.CheckAsync(download: true);
+
+    private async void OnInstallUpdate(object sender, RoutedEventArgs e)
+    {
+        var v = App.Runtime.Updates.Prepared?.Version.ToString();
+        if (!await Ui.ConfirmAsync(XamlRoot, $"CommandCenter {v} kurulsun mu?",
+                "Windows yönetici onayı isteyecek. Kurulum sırasında CommandCenter kapanır, bağlı telefonların bağlantısı kısa süre kesilir ve kurulum bitince uygulama yeniden açılır.", "Kur", destructive: false))
+            return;
+        if (App.Runtime.Updates.LaunchPcInstaller()) await App.Current!.ExitAsync();
+        else await Ui.InfoAsync(XamlRoot, "Kurulum başlatılamadı", "İndirilen kurulum dosyası bulunamadı. 'Şimdi denetle' ile yeniden indirin.");
+    }
+
+    private void OnAutoUpdateToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        Save(c => c.AutoUpdateCheck = AutoUpdate.IsOn);
+    }
+
+    private void OnRepoLostFocus(object sender, RoutedEventArgs e)
+    {
+        var repo = UpdateRepo.Text.Trim();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(repo, @"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")) { UpdateRepo.Text = App.Runtime.Config.UpdateRepo; return; }
+        Save(c => c.UpdateRepo = repo);
+    }
+
+    private async void OnSaveToken(object sender, RoutedEventArgs e)
+    {
+        var token = TokenBox.Password.Trim();
+        if (token.Length < 20) { await Ui.InfoAsync(XamlRoot, "Geçersiz token", "GitHub token'ı genellikle 'github_pat_' ile başlar ve 40 karakterden uzundur."); return; }
+        App.Runtime.Updates.SetToken(token);
+        TokenBox.Password = "";
+        await App.Runtime.Updates.CheckAsync(download: true);
+    }
+
+    private void OnClearToken(object sender, RoutedEventArgs e)
+    {
+        App.Runtime.Updates.SetToken(null);
+        RenderUpdates();
     }
 
     private void RenderStatus()
@@ -77,7 +155,18 @@ public sealed partial class SettingsPage : Page
         SensorCommands.Text = exe is null
             ? "SensorHost.exe bu klasörde bulunamadı (geliştirme derlemesi). Kurulum paketi Faz 4'te servisi birlikte getirecek."
             : SensorScript(exe);
+        var svc = Host.Telemetry.SensorSetup.ServiceState();
+        var pawn = Host.Telemetry.SensorSetup.PawnIoState();
+        ServiceLine.Text = "Sensör servisi: " + svc switch { "running" => "çalışıyor", "stopped" => "durmuş", _ => "kurulu değil" };
+        PawnLine.Text = "PawnIO sürücüsü: " + (pawn == "missing"
+            ? "yüklü değil — AMD/Intel CPU sıcaklıkları için gerekli (LibreHardwareMonitor). Resmi winget paketi: namazso.PawnIO"
+            : "yüklü");
+        StartSensors.Visibility = svc == "stopped" ? Visibility.Visible : Visibility.Collapsed;
+        InstallPawn.Visibility = pawn == "missing" ? Visibility.Visible : Visibility.Collapsed;
+        InstallSensors.Visibility = svc == "missing" ? Visibility.Visible : Visibility.Collapsed;
         InstallSensors.IsEnabled = exe is not null && src != "service";
+        if (svc != "missing")
+            SensorCommands.Text = pawn == "missing" ? "winget install --id namazso.PawnIO -e\r\nsc.exe stop CommandCenterSensors\r\nsc.exe start CommandCenterSensors" : "sc.exe start CommandCenterSensors";
     }
 
     private void Save(Action<Core.Config.AgentConfig> f)
@@ -179,6 +268,31 @@ public sealed partial class SettingsPage : Page
         }
         catch (System.ComponentModel.Win32Exception) { /* kullanıcı UAC'yi reddetti */ }
         await Task.Delay(3000);
+        RenderStatus();
+    }
+
+    private async void OnStartSensors(object sender, RoutedEventArgs e)
+    {
+        StartSensors.IsEnabled = false;
+        var ok = await Host.Telemetry.SensorSetup.StartServiceAsync();
+        StartSensors.IsEnabled = true;
+        if (!ok) await Ui.InfoAsync(XamlRoot, "Servis başlatılamadı", "Yönetici onayı verilmedi ya da servis başlarken hata oluştu. Olay Görüntüleyicisi → Uygulama günlüğünde 'CommandCenter.SensorHost' kayıtlarına bakın.");
+        await Task.Delay(1500);
+        RenderStatus();
+    }
+
+    private async void OnInstallPawn(object sender, RoutedEventArgs e)
+    {
+        if (!await Ui.ConfirmAsync(XamlRoot, "PawnIO sürücüsü kurulsun mu?",
+                (Host.Telemetry.SensorSetup.BundledSetup() is not null
+                    ? "CPU sıcaklıklarını okumak için LibreHardwareMonitor'ün kullandığı imzalı PawnIO sürücüsü (2.2.0, namazso) kurulumla gelen resmi dosyadan kurulacak. Windows yönetici onayı isteyecek. "
+                    : "CPU sıcaklıklarını okumak için PawnIO sürücüsü resmi winget paketinden (namazso.PawnIO) kurulacak. Windows yönetici onayı isteyecek; winget ilk kullanımda kaynak koşullarını kabul etmenizi isteyebilir. ") +
+                "Kaldırmak için: winget uninstall namazso.PawnIO", "Kur", destructive: false))
+            return;
+        InstallPawn.IsEnabled = false;
+        await Host.Telemetry.SensorSetup.InstallPawnIoAsync();
+        InstallPawn.IsEnabled = true;
+        await Task.Delay(2000);
         RenderStatus();
     }
 

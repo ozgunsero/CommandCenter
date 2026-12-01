@@ -147,13 +147,33 @@ public sealed partial class OverviewPage : Page
                 Message = $"{Format.MetricName(a.Metric)} {Format.Metric(a.Metric, a.Value)} (sınır {Format.Metric(a.Metric, a.Threshold)}) · {DateTimeOffset.FromUnixTimeMilliseconds(a.Since).ToLocalTime():HH:mm}'den beri",
             });
 
+        if (Rt.Updates.State == Host.Updates.UpdateState.Ready && Rt.Updates.Prepared?.MsiPath is not null)
+        {
+            var bar = new InfoBar
+            {
+                IsOpen = true, IsClosable = true, Severity = InfoBarSeverity.Success,
+                Title = $"CommandCenter {Rt.Updates.Prepared.Version} hazır",
+                Message = "Yeni sürüm indirildi ve doğrulandı.",
+            };
+            var btn = new HyperlinkButton { Content = "Güncellemeye git" };
+            btn.Click += (_, _) => Frame.Navigate(typeof(SettingsPage), "updates");
+            bar.ActionButton = btn;
+            Banners.Children.Add(bar);
+        }
+
         if (Rt.Telemetry.LatestAt != default && !Rt.Telemetry.HasCpuTemp)
         {
             var bar = new InfoBar
             {
                 IsOpen = true, IsClosable = true, Severity = InfoBarSeverity.Informational,
                 Title = "CPU sıcaklığı okunamıyor",
-                Message = "Sıcaklık sensörleri yönetici yetkisi ister. SensorHost servisini kurarak tüm sıcaklıkları etkinleştirin.",
+                Message = (Host.Telemetry.SensorSetup.ServiceState(), Host.Telemetry.SensorSetup.PawnIoState()) switch
+                {
+                    ("missing", _) => "Sıcaklık sensörleri yönetici yetkisi ister. SensorHost servisini kurun.",
+                    ("stopped", _) => "Sensör servisi durmuş. Ayarlar → Sıcaklık sensörleri'nden başlatın.",
+                    (_, "missing") => "CPU sıcaklığı için PawnIO sürücüsü gerekli. Ayarlar → Sıcaklık sensörleri'nden kurabilirsiniz.",
+                    _ => "Sensör servisi çalışıyor ama bu işlemcinin sıcaklık sensörü okunamadı.",
+                },
             };
             var btn = new HyperlinkButton { Content = "Nasıl kurulur" };
             btn.Click += (_, _) => (App.Current as App)?.ShowMainWindow();

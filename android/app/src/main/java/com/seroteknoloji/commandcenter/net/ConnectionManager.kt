@@ -66,6 +66,9 @@ class ConnectionManager(
     private val _alerts = MutableStateFlow<List<AlertRaised>>(emptyList())
     private val _events = MutableSharedFlow<Envelope>(extraBufferCapacity = 32)
     private val _systemInfo = MutableStateFlow<SystemInfo?>(null)
+    private val _updateInfo = MutableStateFlow<com.seroteknoloji.commandcenter.protocol.UpdateInfo?>(null)
+    /** PC'nin bildirdiği güncelleme durumu (PC sürümü + telefona sunulan APK). */
+    val updateInfo: StateFlow<com.seroteknoloji.commandcenter.protocol.UpdateInfo?> = _updateInfo
     private val wake = MutableStateFlow(0)
     private val demand = MutableStateFlow(Demand(foreground = false, holds = 0))
     private var loop: Job? = null
@@ -198,6 +201,7 @@ class ConnectionManager(
             launch {
                 runCatching { _systemInfo.value = c.request<Empty, SystemInfo>(Ops.SYSTEM_INFO, Empty) }
                 runCatching { _alerts.value = c.request<Empty, AlertsActive>(Ops.ALERTS_ACTIVE, Empty).active }
+                if ("update" in session.caps) runCatching { _updateInfo.value = c.request<Empty, com.seroteknoloji.commandcenter.protocol.UpdateInfo>(Ops.UPDATE_INFO, Empty) }
                 applyTelemetryRate(c, demand.value.foreground)
             }
             launch {

@@ -63,6 +63,8 @@ public static class Ops
     public const string ScreenStreamStop = "screen.stream.stop";
     public const string ScreenAck = "screen.ack";
     public const string ScreenStreamEnded = "screen.stream.ended";
+
+    public const string UpdateInfo = "update.info";
 }
 
 public static class Scopes

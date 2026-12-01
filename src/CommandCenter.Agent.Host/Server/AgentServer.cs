@@ -67,6 +67,16 @@ public sealed class AgentServer(AgentRuntime rt) : IAsyncDisposable
             return path is null ? Results.NotFound() : Results.File(path, "image/png");
         });
 
+        // Telefon güncellemesi: PC'nin GitHub'dan indirip SHA-256 ile doğruladığı APK (oturum açmış her cihaz).
+        app.MapGet("/v1/update/android.apk", (HttpContext ctx) =>
+        {
+            if (Authorize(ctx, null) is not { } dev) return Unauthorized(ctx);
+            var path = rt.Updates.ApkPath;
+            if (path is null) return Results.NotFound();
+            rt.Audit.Write("update.apk", dev.DeviceId, Path.GetFileName(path));
+            return Results.File(path, "application/vnd.android.package-archive", Path.GetFileName(path), enableRangeProcessing: true);
+        });
+
         app.MapGet("/v1/screen/{id}.jpg", (HttpContext ctx, string id) =>
         {
             if (Authorize(ctx, Scopes.ScreenView) is not { } dev) return Unauthorized(ctx);

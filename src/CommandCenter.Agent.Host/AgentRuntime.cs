@@ -26,6 +26,7 @@ public sealed class AgentRuntime : IAsyncDisposable
 {
     private readonly ConcurrentDictionary<WsSession, byte> _sessions = new();
     private AgentServer? _server;
+    private bool _updatesStarted;
     private MdnsAdvertiser? _mdns;
 
     public AgentPaths Paths { get; }
@@ -49,6 +50,7 @@ public sealed class AgentRuntime : IAsyncDisposable
     public AuditLog Audit { get; }
     public ClipboardService Clipboard { get; } = new();
     public ScreenCapture Screen { get; }
+    public Updates.UpdateService Updates { get; }
     public AdbBridge? Adb { get; private set; }
     public AddressFilter AddressFilter { get; private set; }
 
@@ -89,6 +91,7 @@ public sealed class AgentRuntime : IAsyncDisposable
         Catalog = new AppCatalog(() => Config, Paths.IconCache);
         Macros = new MacroRunner(Desktop, () => Config);
         Screen = new ScreenCapture(Desktop);
+        Updates = new Updates.UpdateService(Paths.Root, () => Config.UpdateRepo);
         AddressFilter = new AddressFilter(Config.AllowRemote, Config.ExtraCidrs);
 
         Telemetry.Alert += OnAlert;
@@ -123,6 +126,7 @@ public sealed class AgentRuntime : IAsyncDisposable
             _mdns.Start(Config.PcName, Config.PcId, Base32Short(CertFpBytes), Config.Port);
         }
         if (Config.UsbEnabled) Adb = new AdbBridge(() => Config.AdbPath, Config.Port);
+        if (!_updatesStarted) { _updatesStarted = true; Updates.StartBackgroundChecks(() => Config.AutoUpdateCheck); }
         Audit.Write("server.started", null, $"port {Config.Port}");
     }
 
@@ -223,7 +227,7 @@ public sealed class AgentRuntime : IAsyncDisposable
     // ── Bilgi ─────────────────────────────────────────────────────────
     public IReadOnlyList<string> Caps()
     {
-        var caps = new List<string>(Telemetry.Caps()) { "media", "power", "apps", "macros", "files", "clipboard", "screen.capture", "screen.stream" };
+        var caps = new List<string>(Telemetry.Caps()) { "media", "power", "apps", "macros", "files", "clipboard", "screen.capture", "screen.stream", "update" };
         if (Adb?.Status == "ok") caps.Add("usb.adb");
         return caps;
     }
@@ -250,6 +254,7 @@ public sealed class AgentRuntime : IAsyncDisposable
         await StopServerAsync();
         Telemetry.Dispose();
         Clipboard.Dispose();
+        Updates.Dispose();
     }
 }
 

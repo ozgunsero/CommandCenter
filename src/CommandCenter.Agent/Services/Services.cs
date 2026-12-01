@@ -40,6 +40,7 @@ public sealed class TrayService : IDisposable
         var menu = new MenuFlyout();
         menu.Items.Add(Item("CommandCenter'ı aç", show));
         menu.Items.Add(Item("Yeni cihaz eşleştir", pair));
+        menu.Items.Add(Item("Güncellemeler…", () => { show(); App.Current?.Window?.Navigate("settings", param: "updates"); }));
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(Item("Çıkış", () => _ = exit()));
 
@@ -108,6 +109,7 @@ public static class Notifications
     public static void PairingRequested(string device, string code) => Show("Eşleştirme isteği", $"{device} bağlanmak istiyor. Kod: {Format.Code(code)}");
     public static void Alert(AlertRaised a) => Show(a.Severity == "critical" ? "Kritik eşik aşıldı" : "Eşik aşıldı", $"{Format.MetricName(a.Metric)}: {Format.Metric(a.Metric, a.Value)} (sınır {Format.Metric(a.Metric, a.Threshold)})");
     public static void TransferSaved(SavedFile s) => Show("Dosya alındı", $"{s.SavedName} · {s.DeviceName} → {s.FolderLabel}");
+    public static void UpdateReady(string version) => Show("Güncelleme hazır", $"CommandCenter {version} indirildi ve doğrulandı. Ayarlar → Güncellemeler'den kurabilirsiniz; bağlı telefonlar da yeni sürümü buradan alabilir.");
     public static void Screen(string device, string what) => Show(
         what == "start" ? "Ekran önizleme başladı" : "Ekran görüntüsü alındı",
         what == "start" ? $"{device} ekranınızı izliyor. Tepsi ikonundaki turuncu nokta izleme sürdükçe görünür." : $"{device} tek bir ekran görüntüsü aldı.");

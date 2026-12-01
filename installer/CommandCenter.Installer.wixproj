@@ -4,11 +4,12 @@
     Önce packaging/build-release.ps1 yayımlama klasörünü (artifacts/publish/app) hazırlar.
   -->
   <PropertyGroup>
-    <ProductVersion Condition="'$(ProductVersion)' == ''">0.4.0</ProductVersion>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\VERSION').Trim())</ProductVersion>
     <OutputName>CommandCenter-$(ProductVersion)-x64</OutputName>
     <Platform>x64</Platform>
     <PublishDir Condition="'$(PublishDir)' == ''">..\artifacts\publish\app</PublishDir>
-    <DefineConstants>ProductVersion=$(ProductVersion);PublishDir=$(PublishDir)</DefineConstants>
+    <PawnIoSetup Condition="'$(PawnIoSetup)' == ''">thirdparty\PawnIO_setup.exe</PawnIoSetup>
+    <DefineConstants>ProductVersion=$(ProductVersion);PublishDir=$(PublishDir);PawnIoSetup=$(PawnIoSetup)</DefineConstants>
     <Cultures>tr-TR</Cultures>
     <OutputPath>..\artifacts\installer\</OutputPath>
     <SuppressValidation>false</SuppressValidation>

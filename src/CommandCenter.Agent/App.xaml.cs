@@ -59,6 +59,17 @@ public partial class App : Application
         };
         Runtime.SessionsChanged += () => Ui.TryEnqueue(() => _tray?.SetLive(Runtime.ScreenViewers));
 
+        string? notifiedVersion = null;
+        Runtime.Updates.Changed += () =>
+        {
+            var u = Runtime.Updates;
+            if (u.State == Host.Updates.UpdateState.Ready && u.Prepared?.Version.ToString() is { } v && v != notifiedVersion)
+            {
+                notifiedVersion = v;
+                Notifications.UpdateReady(v);
+            }
+        };
+
         await Runtime.StartAsync();
 
         if (_snapshotDir is not null)

@@ -93,6 +93,7 @@ object Ops {
     const val SCREEN_STREAM_STOP = "screen.stream.stop"
     const val SCREEN_ACK = "screen.ack"
     const val SCREEN_STREAM_ENDED = "screen.stream.ended"
+    const val UPDATE_INFO = "update.info"
 }
 
 object Scopes {
@@ -203,6 +204,10 @@ object CloseCodes {
 @Serializable data class ScreenStreamStop(val streamId: Int)
 @Serializable data class ScreenAck(val streamId: Int, val seq: Long)
 @Serializable data class ScreenStreamEnded(val streamId: Int, val reason: String)
+
+@Serializable data class PcUpdateInfo(val current: String, val latest: String? = null, val updateAvailable: Boolean = false, val checkedAt: Long? = null)
+@Serializable data class AndroidUpdateInfo(val version: String, val size: Long, val sha256: String, val url: String, val notes: String? = null)
+@Serializable data class UpdateInfo(val pc: PcUpdateInfo, val android: AndroidUpdateInfo? = null)
 
 /** İkili ekran karesi (04-protokol.md §8, little-endian). */
 class ScreenFrameData(val streamId: Int, val seq: Long, val tsMs: Long, val width: Int, val height: Int, val jpeg: ByteArray) {

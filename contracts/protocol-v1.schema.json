@@ -393,6 +393,18 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/updateInfo"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/updateInfo"
+          }
+        }
+      }
     }
   ],
   "$defs": {
@@ -664,6 +676,16 @@
           },
           "op": {
             "const": "screen.stream.ended"
+          }
+        }
+      },
+      "updateInfo": {
+        "properties": {
+          "t": {
+            "const": "res"
+          },
+          "op": {
+            "const": "update.info"
           }
         }
       }
@@ -1516,6 +1538,63 @@
             "capture_failed",
             "no_ack"
           ]
+        }
+      }
+    },
+    "updateInfo": {
+      "type": "object",
+      "required": [
+        "pc"
+      ],
+      "properties": {
+        "pc": {
+          "type": "object",
+          "required": [
+            "current",
+            "update_available"
+          ],
+          "properties": {
+            "current": {
+              "type": "string"
+            },
+            "latest": {
+              "type": "string"
+            },
+            "update_available": {
+              "type": "boolean"
+            },
+            "checked_at": {
+              "type": "integer"
+            }
+          }
+        },
+        "android": {
+          "type": "object",
+          "required": [
+            "version",
+            "size",
+            "sha256",
+            "url"
+          ],
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "url": {
+              "const": "/v1/update/android.apk"
+            },
+            "notes": {
+              "type": "string"
+            }
+          }
         }
       }
     }

@@ -11,16 +11,17 @@
 
 .EXAMPLE
   ./packaging/build-release.ps1
-  ./packaging/build-release.ps1 -Version 0.4.1 -SkipTests
+  ./packaging/build-release.ps1 -SkipTests   # sürüm VERSION dosyasından
 #>
 param(
-    [string]$Version = "0.4.0",
+    [string]$Version = "",
     [switch]$SkipTests,
     [switch]$SkipAndroid
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
+if (-not $Version) { $Version = (Get-Content (Join-Path $root "VERSION") -Raw).Trim() }
 $publish = Join-Path $root "artifacts\publish\app"
 $release = Join-Path $root "artifacts\release"
 
@@ -37,6 +38,16 @@ Remove-Item $publish -Recurse -Force -ErrorAction SilentlyContinue
 dotnet publish src/CommandCenter.Agent -c Release -p:Platform=x64 -r win-x64 --self-contained -p:Version=$Version -o $publish --nologo -v q; Check $LASTEXITCODE "Agent publish"
 dotnet publish src/CommandCenter.SensorHost -c Release -r win-x64 --self-contained -p:Version=$Version -o $publish --nologo -v q; Check $LASTEXITCODE "SensorHost publish"
 Get-ChildItem $publish -Filter *.pdb | Remove-Item
+
+Step "PawnIO kurulum dosyası (resmi sürüm, SHA-256 ve imza doğrulamalı)"
+$pawn = Join-Path $root "installer\thirdparty\PawnIO_setup.exe"
+$pawnSha = "1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032"
+if (-not (Test-Path $pawn) -or (Get-FileHash $pawn -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pawnSha) {
+    Invoke-WebRequest "https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe" -OutFile $pawn -UseBasicParsing
+}
+if ((Get-FileHash $pawn -Algorithm SHA256).Hash.ToLowerInvariant() -ne $pawnSha) { Remove-Item $pawn; throw "PawnIO_setup.exe özeti beklenenle uyuşmuyor" }
+$sig = Get-AuthenticodeSignature $pawn
+if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch "CN=namazso\.eu") { throw "PawnIO_setup.exe imzası geçersiz" }
 
 Step "MSI oluşturuluyor"
 dotnet build installer/CommandCenter.Installer.wixproj -c Release -p:ProductVersion=$Version --nologo -v q; Check $LASTEXITCODE "MSI"

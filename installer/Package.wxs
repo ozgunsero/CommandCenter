@@ -1,6 +1,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall"
-     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
 
   <Package Name="CommandCenter"
            Manufacturer="Sero Teknoloji"
@@ -21,6 +22,11 @@
     <!-- Kullanıcı seçenekleri (kurulum sihirbazındaki onay kutuları) -->
     <Property Id="INSTALLSENSORS" Value="1" />
     <Property Id="AUTOSTART" Value="1" />
+    <!-- CPU sıcaklıkları için PawnIO sürücüsü (resmi, imzalı kurulum dosyası; INSTALLPAWNIO=0 ile atlanır) -->
+    <Property Id="INSTALLPAWNIO" Value="1" />
+    <Property Id="PAWNIO_PRESENT">
+      <RegistrySearch Id="PawnIoService" Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\PawnIO" Name="ImagePath" Type="raw" Bitness="always64" />
+    </Property>
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="CommandCenter" />
@@ -38,6 +44,7 @@
       <ComponentRef Id="StartMenuShortcut" />
       <ComponentRef Id="AutoStart" />
       <ComponentRef Id="SensorService" />
+      <ComponentRef Id="PawnIoSetup" />
     </Feature>
 
     <DirectoryRef Id="INSTALLFOLDER">
@@ -53,10 +60,29 @@
         <File Id="SensorHostExe" Source="$(PublishDir)\CommandCenter.SensorHost.exe" KeyPath="yes" />
         <ServiceInstall Id="SensorSvc" Name="CommandCenterSensors" DisplayName="CommandCenter Sensors"
                         Description="CommandCenter için salt-okunur donanım sensörü servisi. Ağa açılmaz, komut kabul etmez."
-                        Type="ownProcess" Start="auto" ErrorControl="normal" Account="LocalSystem" Vital="no" />
+                        Type="ownProcess" Start="auto" ErrorControl="normal" Account="LocalSystem" Vital="no">
+          <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart" ThirdFailureActionType="restart"
+                              RestartServiceDelayInSeconds="10" ResetPeriodInDays="1" />
+        </ServiceInstall>
         <ServiceControl Id="SensorSvcCtl" Name="CommandCenterSensors" Start="install" Stop="both" Remove="uninstall" Wait="no" />
       </Component>
     </DirectoryRef>
+
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Directory Id="ThirdPartyFolder" Name="thirdparty">
+        <Component Id="PawnIoSetup" Guid="*">
+          <File Id="PawnIoSetupExe" Source="$(PawnIoSetup)" Name="PawnIO_setup.exe" KeyPath="yes" />
+          <File Id="PawnIoNotice" Source="thirdparty\PawnIO-NOTICE.txt" Name="PawnIO-NOTICE.txt" />
+        </Component>
+      </Directory>
+    </DirectoryRef>
+
+    <!-- PawnIO yüklü değilse ve kullanıcı istemediğini belirtmediyse, sensör servisi başlamadan önce kur.
+         Hata kurulumu durdurmaz (Return="ignore"); kaldırmada sürücü bırakılır (başka programlar kullanabilir). -->
+    <CustomAction Id="InstallPawnIo" FileRef="PawnIoSetupExe" ExeCommand="-install" Execute="deferred" Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="InstallPawnIo" Before="StartServices" Condition="INSTALLPAWNIO = 1 AND NOT PAWNIO_PRESENT AND NOT REMOVE" />
+    </InstallExecuteSequence>
 
     <StandardDirectory Id="ProgramMenuFolder">
       <Component Id="StartMenuShortcut" Guid="*">

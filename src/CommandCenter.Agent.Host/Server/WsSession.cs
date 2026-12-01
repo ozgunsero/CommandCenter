@@ -235,6 +235,7 @@ public sealed class WsSession
                 Ops.ScreenStreamStart => StartStream(env.Body<ScreenStreamStart>()),
                 Ops.ScreenStreamStop => StopStream(env.Body<ScreenStreamStop>().StreamId, "stopped"),
                 Ops.ScreenAck => Ack(env.Body<ScreenAck>()),
+                Ops.UpdateInfo => _rt.Updates.Info(),
                 _ => throw new ProtocolException(ErrorCodes.Unsupported, $"bilinmeyen işlem: {env.Op}"),
             };
             await SendAsync(Envelope.Res(id, env.Op, result));

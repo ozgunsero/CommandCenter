@@ -30,6 +30,10 @@ public sealed class AgentConfig
     public List<AlertRule> AlertRules { get; set; } = DefaultAlertRules();
     public TransferSettings Transfers { get; set; } = new();
 
+    /// <summary>Güncellemelerin denetlendiği GitHub deposu (owner/name).</summary>
+    public string UpdateRepo { get; set; } = "ozgunsero/CommandCenter";
+    public bool AutoUpdateCheck { get; set; } = true;
+
     public static List<AlertRule> DefaultAlertRules() =>
     [
         new() { RuleId = "cpu-temp", Metric = "cpu.temp", Op = ">", Value = 85, ForMs = 10000, ClearBelow = 80, Severity = "warn" },

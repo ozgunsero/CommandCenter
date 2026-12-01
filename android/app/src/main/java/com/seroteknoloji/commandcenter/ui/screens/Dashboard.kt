@@ -55,6 +55,8 @@ fun DashboardTab(graph: AppGraph, state: ConnState, onOpenPcs: () -> Unit) {
             return@LazyVerticalGrid
         }
 
+        item(span = { full }) { UpdateBanner(graph) }
+
         alerts.forEach { a ->
             item(span = { full }, key = "alert-${a.ruleId}") {
                 InfoBanner(if (a.severity == "critical") "critical" else "warn",

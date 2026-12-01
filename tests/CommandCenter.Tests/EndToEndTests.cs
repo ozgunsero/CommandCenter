@@ -421,6 +421,38 @@ public class EndToEndTests : IAsyncLifetime
         AssertMatchesSchema(c.Log);
     }
 
+
+    [Fact]
+    public async Task Update_InfoAndApkDownload_ForAuthenticatedPhone()
+    {
+        // PC'nin GitHub'dan indirip doğruladığı bir APK varmış gibi hazırla
+        var dir = Path.Combine(_dir.Sub("agent"), "updates", "0.9.0");
+        Directory.CreateDirectory(dir);
+        var apk = RandomNumberGenerator.GetBytes(200_000);
+        var apkPath = Path.Combine(dir, "CommandCenter-0.9.0.apk");
+        await File.WriteAllBytesAsync(apkPath, apk);
+        var sha = Convert.ToHexStringLower(SHA256.HashData(apk));
+        await File.WriteAllTextAsync(Path.Combine(_dir.Sub("agent"), "updates", "prepared.json"),
+            JsonSerializer.Serialize(new { Version = "0.9.0", MsiPath = (string?)null, ApkPath = apkPath, ApkSha256 = sha, ApkSize = apk.Length, Notes = "test" }));
+        _rt.Updates.ReloadPrepared();
+
+        var (c, deviceId) = await PairAsync([Scopes.TelemetryRead]);
+        await using var _ = c;
+        var session = await AuthAsync(c, deviceId);
+        Assert.Contains("update", session.Caps);
+        var info = (await c.RequestAsync(Ops.UpdateInfo, new { })).Body<UpdateInfo>();
+        Assert.Equal("0.9.0", info.Android!.Version);
+        Assert.Equal(sha, info.Android.Sha256);
+
+        using var http = new HttpClient(new HttpClientHandler { ServerCertificateCustomValidationCallback = (_, cert, _, _) => c.ValidateCert(cert) })
+        { BaseAddress = new Uri($"https://127.0.0.1:{_port}") };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await http.GetAsync(info.Android.Url)).StatusCode);
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.SessionToken);
+        var bytes = await http.GetByteArrayAsync(info.Android.Url);
+        Assert.Equal(sha, Convert.ToHexStringLower(SHA256.HashData(bytes)));
+        AssertMatchesSchema(c.Log);
+    }
+
     private static readonly Lazy<Json.Schema.JsonSchema> Schema = new(() =>
     {
         var dir = AppContext.BaseDirectory;

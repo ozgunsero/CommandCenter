@@ -254,6 +254,7 @@ private fun SettingsSection(graph: AppGraph) {
     val monitor by graph.settings.monitor.collectAsState(initial = false)
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    UpdateCard(graph)
     SectionHeader("Ayarlar")
     FlatCard(Modifier.fillMaxWidth()) {
         Text("Tema", style = MaterialTheme.typography.titleSmall)
@@ -281,6 +282,6 @@ private fun SettingsSection(graph: AppGraph) {
             Switch(monitor, onCheckedChange = null)
         }
         HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-        Text("Bu cihaz: ${graph.deviceName} · sürüm 0.3.0 · protokol v1", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Bu cihaz: ${graph.deviceName} · sürüm ${graph.updater.currentVersion} · protokol v1", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

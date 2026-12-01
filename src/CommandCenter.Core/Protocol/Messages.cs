@@ -170,3 +170,9 @@ public sealed record ScreenStreamStarted(int StreamId, int Fps, int MaxW);
 public sealed record ScreenStreamStop(int StreamId);
 public sealed record ScreenAck(int StreamId, long Seq);
 public sealed record ScreenStreamEnded(int StreamId, string Reason);
+
+// ── Güncellemeler (PC üzerinden dağıtım) ─────────────────────────────
+/// <summary>PC'nin ve telefona sunulan APK'nın güncelleme durumu. <c>android</c> yalnızca PC'de doğrulanmış bir APK varsa dolu.</summary>
+public sealed record UpdateInfo(PcUpdateInfo Pc, AndroidUpdateInfo? Android);
+public sealed record PcUpdateInfo(string Current, string? Latest, bool UpdateAvailable, long? CheckedAt);
+public sealed record AndroidUpdateInfo(string Version, long Size, string Sha256, string Url, string? Notes);

@@ -17,6 +17,10 @@ fun signingValue(key: String, env: String): String? = keystoreProps.getProperty(
 val releaseStoreFile = signingValue("storeFile", "CC_STORE_FILE")
 val hasReleaseSigning = releaseStoreFile != null && rootProject.file(releaseStoreFile).exists()
 
+// Tek sürüm kaynağı: depo kökündeki VERSION (örn. 0.5.0) → versionCode = 10000*major + 100*minor + patch
+val appVersion = rootProject.file("../VERSION").readText().trim()
+val appVersionCode = appVersion.substringBefore('-').split('.').map { it.toInt() }.let { (a, b, c) -> a * 10000 + b * 100 + c }
+
 android {
     namespace = "com.seroteknoloji.commandcenter"
     // Compose BOM 2026.11 kütüphaneleri API 37.1'e karşı derlemeyi gerektirir (targetSdk 36).
@@ -28,8 +32,8 @@ android {
         applicationId = "com.seroteknoloji.commandcenter"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.4.1"
+        versionCode = appVersionCode
+        versionName = appVersion
     }
 
     signingConfigs {
