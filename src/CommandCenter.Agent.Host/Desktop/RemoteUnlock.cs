@@ -23,10 +23,11 @@ namespace CommandCenter.Agent.Host.Desktop;
 public sealed class RemoteUnlock : IAsyncDisposable
 {
     public const string ProviderClsid = "{6219737A-4D2B-40E5-95F2-41DC987CD648}";
-    private const uint FrameHello = 1, FrameUnlock = 2, FrameResult = 3;
+    private const uint FrameHello = 1, FrameUnlock = 2, FrameResult = 3, FrameTarget = 4;
 
     private readonly Func<bool> _enabled;
-    private readonly int _session = ProcessIdToSessionId((uint)Environment.ProcessId, out var s) ? (int)s : 0;
+    private readonly Func<bool>? _assumeLocked;
+    private readonly int _session;
     private readonly Lock _gate = new();
     private CancellationTokenSource? _serverCts;
     private Task? _serverTask;
@@ -36,7 +37,18 @@ public sealed class RemoteUnlock : IAsyncDisposable
     private Timer? _poll;
     private bool? _locked;
 
-    public RemoteUnlock(Func<bool> enabled) => _enabled = enabled;
+    /// <param name="enabled">Ayar açık mı.</param>
+    /// <param name="session">Hizmet verilen Windows oturumu; verilmezse bu işlemin oturumu (kullanıcı uygulaması).</param>
+    /// <param name="assumeLocked">Oturum açma hizmeti için: açılış ekranında oturumda kullanıcı yoktur, her zaman "kilitli" sayılır.</param>
+    public RemoteUnlock(Func<bool> enabled, int? session = null, Func<bool>? assumeLocked = null)
+    {
+        _enabled = enabled;
+        _assumeLocked = assumeLocked;
+        _session = session ?? (ProcessIdToSessionId((uint)Environment.ProcessId, out var s) ? (int)s : 0);
+    }
+
+    /// <summary>Hizmet verilen Windows oturumu (boru adı buna göre).</summary>
+    public int Session => _session;
 
     /// <summary>Kilit durumu değişti (true = kilitli).</summary>
     public event Action<bool>? LockChanged;
@@ -111,7 +123,7 @@ public sealed class RemoteUnlock : IAsyncDisposable
     // ── Kilit durumu ──────────────────────────────────────────────────
     private void PollLock()
     {
-        var now = IsSessionLocked(_session);
+        var now = _assumeLocked?.Invoke() == true ? true : IsSessionLocked(_session);
 #if DEBUG
         if (Environment.GetEnvironmentVariable("CC_DEV_ASSUME_LOCKED") == "1") now = true;
 #endif
@@ -135,7 +147,9 @@ public sealed class RemoteUnlock : IAsyncDisposable
     }
 
     // ── Kilit açma ────────────────────────────────────────────────────
-    public async Task UnlockAsync(string password, CancellationToken ct)
+    /// <param name="targetSid">Giriş yapılacak kullanıcı. Açılış ekranında kilit ekranı bileşeni oturum kullanıcısını
+    /// bilemez; birden çok hesap varsa doğru kutucuğu bununla seçer. Verilmezse bu işlemin kullanıcısı.</param>
+    public async Task UnlockAsync(string password, CancellationToken ct, string? targetSid = null)
     {
         if (!Enabled) throw new ProtocolException(ErrorCodes.Unsupported, "PC'de telefondan kilit açma kapalı (Ayarlar → Güvenlik)");
         if (!ProviderInstalled) throw new ProtocolException(ErrorCodes.Unsupported, "kilit ekranı bileşeni kurulu değil; CommandCenter'ı yeniden kurun");
@@ -162,10 +176,20 @@ public sealed class RemoteUnlock : IAsyncDisposable
             _result = result;
         }
 
+        var target = Encoding.Unicode.GetBytes(targetSid ?? WindowsIdentity.GetCurrent().User?.Value ?? "");
         var payload = Encoding.Unicode.GetBytes(password);
         var frame = new byte[8 + payload.Length];
         try
         {
+            // Önce hedef kullanıcı (SID), sonra şifre. Eski bileşen tanımadığı çerçeveyi yok sayar.
+            if (target.Length is > 0 and <= 512)
+            {
+                var head = new byte[8 + target.Length];
+                BinaryPrimitives.WriteUInt32LittleEndian(head, FrameTarget);
+                BinaryPrimitives.WriteUInt32LittleEndian(head.AsSpan(4), (uint)target.Length);
+                target.CopyTo(head, 8);
+                await pipe.WriteAsync(head, ct);
+            }
             BinaryPrimitives.WriteUInt32LittleEndian(frame, FrameUnlock);
             BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(4), (uint)payload.Length);
             payload.CopyTo(frame, 8);

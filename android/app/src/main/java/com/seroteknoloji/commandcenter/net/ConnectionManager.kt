@@ -152,7 +152,8 @@ class ConnectionManager(
             // Geri çekilme süresi boyunca bekle; ağ değişirse beklemeyi kes.
             withTimeoutOrNull(backoff) { wake.first { it != lastWake } }
             lastWake = wake.value
-            backoff = (backoff * 2).coerceAtMost(15_000)
+            // Uygulama açıkken en çok 5 sn (PC açılınca / oturum açılınca çabuk bağlansın); arka planda 15 sn.
+            backoff = (backoff * 2).coerceAtMost(if (demand.value.foreground) 5_000 else 15_000)
         }
     }
 

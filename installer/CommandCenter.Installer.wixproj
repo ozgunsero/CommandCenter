@@ -14,7 +14,7 @@
     <OutputPath>..\artifacts\installer\</OutputPath>
     <SuppressValidation>false</SuppressValidation>
     <!-- ICE03: bazı üçüncü taraf DLL sürüm kaynaklarındaki geçersiz dil kodları (zararsız) -->
-    <SuppressIces>ICE03</SuppressIces>
+    <SuppressIces>ICE03;ICE61</SuppressIces>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="WixToolset.Firewall.wixext" Version="6.0.2" />

@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   1. .NET testleri
-  2. WinUI uygulaması + SensorHost yayımlama (self-contained, win-x64, tek klasör) ve kilit ekranı bileşeni (C++)
+  2. WinUI uygulaması + SensorHost + LogonService yayımlama (self-contained, win-x64, tek klasör) ve kilit ekranı bileşeni (C++)
   3. Android release APK (R8), android/keystore.properties'teki sürüm anahtarıyla imzalı. Anahtar yoksa ya da APK
      debug anahtarıyla imzalanmışsa betik durur (yalnızca deneme için -AllowDebugSigning).
      APK, "Uygulamayı telefona kur" QR'ı için publish klasörüne android/CommandCenter.apk olarak da kopyalanır.
@@ -41,6 +41,7 @@ Step "Windows uygulaması yayımlanıyor"
 Remove-Item $publish -Recurse -Force -ErrorAction SilentlyContinue
 dotnet publish src/CommandCenter.Agent -c Release -p:Platform=x64 -r win-x64 --self-contained -p:Version=$Version -o $publish --nologo -v q; Check $LASTEXITCODE "Agent publish"
 dotnet publish src/CommandCenter.SensorHost -c Release -r win-x64 --self-contained -p:Version=$Version -o $publish --nologo -v q; Check $LASTEXITCODE "SensorHost publish"
+dotnet publish src/CommandCenter.LogonService -c Release -r win-x64 --self-contained -p:Version=$Version -o $publish --nologo -v q; Check $LASTEXITCODE "LogonService publish"
 Get-ChildItem $publish -Filter *.pdb | Remove-Item
 
 Step "Kilit ekranı bileşeni (C++ credential provider)"

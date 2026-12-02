@@ -80,6 +80,7 @@ class Users : public ICredentialProviderUserArray
 {
 public:
     User* user = nullptr;
+    User* other = nullptr;   // açılış ekranı testi: listede başka bir kullanıcı daha (önce o gelir)
     IFACEMETHODIMP_(ULONG) AddRef() override { return 2; }
     IFACEMETHODIMP_(ULONG) Release() override { return 1; }
     IFACEMETHODIMP QueryInterface(REFIID riid, void** ppv) override
@@ -90,10 +91,11 @@ public:
     }
     IFACEMETHODIMP SetProviderFilter(REFGUID) override { return S_OK; }
     IFACEMETHODIMP GetAccountOptions(CREDENTIAL_PROVIDER_ACCOUNT_OPTIONS* o) override { *o = CPAO_NONE; return S_OK; }
-    IFACEMETHODIMP GetCount(DWORD* n) override { *n = 1; return S_OK; }
+    IFACEMETHODIMP GetCount(DWORD* n) override { *n = other ? 2 : 1; return S_OK; }
     IFACEMETHODIMP GetAt(DWORD i, ICredentialProviderUser** u) override
     {
-        if (i != 0) return E_INVALIDARG;
+        if (other && i == 0) { *u = other; return S_OK; }
+        if (i != (other ? 1u : 0u)) return E_INVALIDARG;
         *u = user;
         return S_OK;
     }
@@ -124,7 +126,10 @@ static std::wstring Packed(const BYTE* base, DWORD cb, const UNICODE_STRING& u)
 
 int wmain(int argc, wchar_t** argv)
 {
-    if (argc < 5) return Fail("kullanım: harness.exe <dll> <msa|local> <şifre> <logon|unlock>");
+    if (argc < 5) return Fail("kullanım: harness.exe <dll> <msa|local> <şifre> <logon|unlock|boot>");
+    // boot: açılış ekranı — oturum kullanıcısı yok, listede iki kullanıcı; doğru kutucuk boru sunucusunun hedef SID'iyle seçilmeli.
+    bool boot = wcscmp(argv[4], L"boot") == 0;
+    if (boot) SetEnvironmentVariableW(L"CC_TEST_NO_SESSION_USER", L"1");
     bool msa = wcscmp(argv[2], L"msa") == 0;
     // Windows 10/11 kilit ekranı CPUS_LOGON ile çağırır; eski sürümler CPUS_UNLOCK_WORKSTATION.
     CREDENTIAL_PROVIDER_USAGE_SCENARIO scenario = wcscmp(argv[4], L"unlock") == 0 ? CPUS_UNLOCK_WORKSTATION : CPUS_LOGON;
@@ -157,6 +162,10 @@ int wmain(int argc, wchar_t** argv)
     user.qualified = msa ? L"MicrosoftAccount\\test@example.com" : std::wstring(computer) + L"\\cc-test";
     Users users;
     users.user = &user;
+    User other;
+    other.sid = L"S-1-5-21-1111111111-2222222222-3333333333-1099";
+    other.qualified = std::wstring(computer) + L"\\baska-kullanici";
+    if (boot) users.other = &other;
     ICredentialProviderSetUserArray* setUsers = nullptr;
     hr = provider->QueryInterface(IID_ICredentialProviderSetUserArray, reinterpret_cast<void**>(&setUsers));
     if (FAILED(hr)) return Fail("ICredentialProviderSetUserArray yok", hr);

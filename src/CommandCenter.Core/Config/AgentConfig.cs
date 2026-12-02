@@ -23,6 +23,9 @@ public sealed class AgentConfig
     /// <summary>Telefondan Windows kilidini açma (kilit ekranı bileşeni + cihazda pc.unlock izni gerekir).</summary>
     public bool RemoteUnlock { get; set; }
 
+    /// <summary>Bilgisayar açıldıktan sonraki ilk girişi de telefondan yapma (CommandCenterLogon hizmeti; RemoteUnlock gerekir).</summary>
+    public bool BootUnlock { get; set; }
+
     /// <summary>"system" | "light" | "dark"</summary>
     public string Theme { get; set; } = "system";
     public bool StartMinimized { get; set; } = true;

@@ -44,7 +44,11 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import com.seroteknoloji.commandcenter.AppGraph
+import com.seroteknoloji.commandcenter.data.PcProfile
 import com.seroteknoloji.commandcenter.net.ConnState
+import com.seroteknoloji.commandcenter.net.LogonSignIn
+import androidx.compose.foundation.layout.padding
+import kotlinx.coroutines.delay
 import com.seroteknoloji.commandcenter.net.call
 import com.seroteknoloji.commandcenter.notify.Notifier
 import com.seroteknoloji.commandcenter.protocol.Empty
@@ -73,7 +77,9 @@ class UnlockFlow(
     private val pcName: String,
     private val activity: FragmentActivity?,
     private val scope: CoroutineScope,
-    private val snackbar: SnackbarHostState,
+    private val notify: suspend (String) -> Unit,
+    /** Doluysa PC açılış ekranındadır: istek CommandCenter yerine oturum açma hizmetine gider. */
+    private val logonProfile: PcProfile? = null,
 ) {
     var askPassword by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
@@ -83,14 +89,14 @@ class UnlockFlow(
     fun start() {
         if (busy) return
         val a = activity ?: return
-        UnlockVault.unavailableReason(a)?.let { msg -> scope.launch { snackbar.showSnackbar(msg) }; return }
+        UnlockVault.unavailableReason(a)?.let { msg -> scope.launch { notify(msg) }; return }
         if (!UnlockVault.has(a, pcId)) { stored = false; error = null; askPassword = true; return }
         scope.launch {
             busy = true
             try { send(UnlockVault.open(a, pcId, pcName)) }
             catch (e: UnlockVault.Invalidated) { stored = false; error = e.message; askPassword = true }
             catch (_: UnlockVault.Cancelled) { }
-            catch (e: Exception) { snackbar.showSnackbar(e.message ?: "Kilit açılamadı") }
+            catch (e: Exception) { notify(e.message ?: "Kilit açılamadı") }
             finally { busy = false }
         }
     }
@@ -108,7 +114,7 @@ class UnlockFlow(
                 send(password)
             }
             catch (_: UnlockVault.Cancelled) { }
-            catch (e: Exception) { if (askPassword) error = e.message else snackbar.showSnackbar(e.message ?: "Kilit açılamadı") }
+            catch (e: Exception) { if (askPassword) error = e.message else notify(e.message ?: "Kilit açılamadı") }
             finally { busy = false }
         }
     }
@@ -116,14 +122,22 @@ class UnlockFlow(
     fun forget() {
         UnlockVault.clear(graph.context, pcId)
         stored = false
-        scope.launch { snackbar.showSnackbar("$pcName için kayıtlı Windows şifresi silindi") }
+        scope.launch { notify("$pcName için kayıtlı Windows şifresi silindi") }
     }
 
     private suspend fun send(password: String) {
         try {
-            graph.connections.call<SessionUnlockReq, Empty>(Ops.SESSION_UNLOCK, SessionUnlockReq(password), 40_000)
-            Notifier.clearLocked(graph.context, pcId)
-            snackbar.showSnackbar("$pcName kilidi açıldı")
+            val logon = logonProfile
+            if (logon != null) {
+                LogonSignIn.unlock(logon, graph.signer, password)
+                notify("$pcName oturumu açılıyor; birkaç saniye içinde bağlanılacak")
+                delay(4000)
+                graph.connections.retryNow()
+            } else {
+                graph.connections.call<SessionUnlockReq, Empty>(Ops.SESSION_UNLOCK, SessionUnlockReq(password), 40_000)
+                Notifier.clearLocked(graph.context, pcId)
+                notify("$pcName kilidi açıldı")
+            }
         } catch (e: ProtocolException) {
             when (e.code) {
                 ErrorCodes.WRONG_PASSWORD -> {
@@ -132,8 +146,9 @@ class UnlockFlow(
                     error = "Windows bu şifreyi kabul etmedi. Microsoft hesabı şifrenizi (PIN değil) yeniden girin."
                     askPassword = true
                 }
-                ErrorCodes.NOT_LOCKED -> { Notifier.clearLocked(graph.context, pcId); snackbar.showSnackbar("$pcName zaten kilitli değil") }
-                else -> snackbar.showSnackbar(e.message ?: "Kilit açılamadı")
+                ErrorCodes.NOT_LOCKED -> { Notifier.clearLocked(graph.context, pcId); notify("$pcName zaten kilitli değil") }
+                LogonSignIn.ALREADY_SIGNED_IN -> { notify(e.message ?: ""); graph.connections.retryNow() }
+                else -> notify(e.message ?: "Kilit açılamadı")
             }
         }
     }
@@ -143,7 +158,34 @@ class UnlockFlow(
 fun rememberUnlockFlow(graph: AppGraph, c: ConnState.Connected, snackbar: SnackbarHostState): UnlockFlow {
     val activity = LocalActivity.current as? FragmentActivity
     val scope = rememberCoroutineScope()
-    return remember(c.profile.pcId, activity) { UnlockFlow(graph, c.profile.pcId, c.profile.pcName, activity, scope, snackbar) }
+    return remember(c.profile.pcId, activity) { UnlockFlow(graph, c.profile.pcId, c.profile.pcName, activity, scope, { snackbar.showSnackbar(it) }) }
+}
+
+/**
+ * PC'ye ulaşılamadığında (açılış ekranında olabilir): telefondan giriş. PC bağlıyken "açılışta telefondan giriş hazır"
+ * dediyse gösterilir (kayıtlı şifre yoksa basınca sorulur); sonuç iletisi düğmenin altında yazar.
+ */
+@Composable
+fun LogonSignInRow(graph: AppGraph, profile: PcProfile, modifier: Modifier = Modifier) {
+    if (!LogonSignIn.enabled(graph.context, profile.pcId)) return
+    val activity = LocalActivity.current as? FragmentActivity
+    val scope = rememberCoroutineScope()
+    var message by remember(profile.pcId) { mutableStateOf<String?>(null) }
+    val flow = remember(profile.pcId, activity) {
+        UnlockFlow(graph, profile.pcId, profile.pcName, activity, scope, { message = it }, logonProfile = profile)
+    }
+    Column(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FilledTonalButton(onClick = { message = null; flow.start() }, enabled = !flow.busy,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(8.dp)) {
+            if (flow.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            else BrandIcon(BrandIconData.unlock, size = 20.dp)
+            Spacer(Modifier.width(8.dp))
+            Text("Telefondan giriş yap", maxLines = 1)
+        }
+        Text(message ?: "PC açılış ekranında bekliyorsa (yeniden başladıysa) oturumu buradan açabilirsiniz.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    UnlockPasswordDialog(flow, profile.pcName)
 }
 
 /** Güç bölümünün üstündeki "Kilit aç" kartı. */

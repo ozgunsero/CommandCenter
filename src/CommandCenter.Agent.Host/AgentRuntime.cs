@@ -111,7 +111,9 @@ public sealed class AgentRuntime : IAsyncDisposable
             AddressFilter = new AddressFilter(c.AllowRemote, c.ExtraCidrs);
             Alerts.SetRules(c.AlertRules);
             Unlock.Apply();
+            SyncLogonRegistration();
         };
+        Devices.Changed += SyncLogonRegistration;
     }
 
     public async Task StartAsync()
@@ -137,7 +139,7 @@ public sealed class AgentRuntime : IAsyncDisposable
             _mdns.Start(Config.PcName, Config.PcId, Base32Short(CertFpBytes), Config.Port);
         }
         if (Config.UsbEnabled) Adb = new AdbBridge(() => Config.AdbPath, Config.Port);
-        if (!_updatesStarted) { _updatesStarted = true; Updates.StartBackgroundChecks(() => Config.AutoUpdateCheck); Unlock.Start(); }
+        if (!_updatesStarted) { _updatesStarted = true; Updates.StartBackgroundChecks(() => Config.AutoUpdateCheck); Unlock.Start(); SyncLogonRegistration(); }
         Audit.Write("server.started", null, $"port {Config.Port}");
     }
 
@@ -196,6 +198,48 @@ public sealed class AgentRuntime : IAsyncDisposable
         foreach (var s in _sessions.Keys.Where(s => s.Device?.DeviceId == deviceId)) await s.SendAsync(env);
     }
 
+    // ── Açılışta telefondan giriş (CommandCenterLogon hizmetine kayıt) ──
+    private string? _logonSignature;
+    private readonly Lock _logonGate = new();
+
+    /// <summary>Hizmet kaydının durumu (Ayarlar sayfası için); null = sorun yok.</summary>
+    public string? LogonRegistrationError { get; private set; }
+
+    /// <summary>"Kilit açma" izinli cihazları ve PC kimliğini oturum açma hizmetine bırakır ya da kaydı siler.</summary>
+    public void SyncLogonRegistration()
+    {
+        var sid = System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value;
+        if (sid is null) return;
+        lock (_logonGate)
+        {
+            try
+            {
+                var c = Config;
+                if (!c.RemoteUnlock || !c.BootUnlock)
+                {
+                    if (_logonSignature != "off") { Logon.LogonRegistry.Remove(sid); _logonSignature = "off"; }
+                    LogonRegistrationError = null;
+                    return;
+                }
+                var devices = Devices.All.Where(d => d.Has(Scopes.Unlock))
+                    .Select(d => new Logon.LogonDevice(d.DeviceId, d.Name, d.PublicKey)).OrderBy(d => d.DeviceId).ToList();
+                var signature = string.Join("|", [c.PcId, c.PcName, c.Port.ToString(), c.AllowRemote.ToString(), CertFingerprint,
+                    .. c.ExtraCidrs, .. devices.Select(d => d.DeviceId + ":" + d.PublicKey + ":" + d.Name)]);
+                if (signature == _logonSignature && Logon.LogonRegistry.Exists(sid)) return;
+                Logon.LogonRegistry.Write(new Logon.LogonRegistration(sid, c.PcId, c.PcName, c.Port, c.AllowRemote, c.ExtraCidrs,
+                    devices, DateTimeOffset.UtcNow), Certificate);
+                _logonSignature = signature;
+                LogonRegistrationError = devices.Count == 0 ? "Henüz 'Kilit açma' izni olan bir telefon yok." : null;
+                Audit.Write("logon.registered", null, $"{devices.Count} cihaz");
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.Security.Cryptography.CryptographicException)
+            {
+                LogonRegistrationError = "Açılış kaydı yazılamadı: " + e.Message;
+                _logonSignature = null;
+            }
+        }
+    }
+
     private void OnLockChanged(bool locked)
     {
         if (Unlock.Enabled) Audit.Write(locked ? "session.locked" : "session.unlocked", null, null);
@@ -248,6 +292,10 @@ public sealed class AgentRuntime : IAsyncDisposable
         var caps = new List<string>(Telemetry.Caps()) { "media", "power", "apps", "macros", "files", "clipboard", "screen.capture", "screen.stream", "update" };
         if (Adb?.Status == "ok") caps.Add("usb.adb");
         if (Unlock.Available) caps.Add("unlock");
+        // Açılışta telefondan giriş hazır: telefon bunu hatırlar ve PC'ye ulaşamadığında "Telefondan giriş yap"ı gösterir.
+        if (Unlock.Available && Config.BootUnlock && LogonRegistrationError is null
+            && System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value is { } sid && Logon.LogonRegistry.Exists(sid))
+            caps.Add(Logon.LogonServer.Cap);
         return caps;
     }
 

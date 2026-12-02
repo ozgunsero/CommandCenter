@@ -15,7 +15,7 @@ var harness = Path.Combine(testDir, "harness.exe");
 if (!File.Exists(dll) || !File.Exists(harness)) { Console.Error.WriteLine($"Önce test derlemelerini üretin: {testDir}"); return 2; }
 
 var failures = 0;
-foreach (var (kind, scenario) in new[] { ("msa", "logon"), ("local", "logon"), ("msa", "unlock"), ("local", "unlock") })
+foreach (var (kind, scenario) in new[] { ("msa", "logon"), ("local", "logon"), ("msa", "unlock"), ("local", "unlock"), ("msa", "boot"), ("local", "boot") })
 {
     var pipe = "CommandCenter.UnlockTest." + Guid.NewGuid().ToString("N")[..8];
     Environment.SetEnvironmentVariable("CC_TEST_UNLOCK_PIPE", pipe);

@@ -97,7 +97,8 @@ static void PipeName(WCHAR* out, size_t cch, DWORD session)
 }
 
 // ── Boru protokolü (küçük uçlu): [uint32 tür][uint32 bayt][yük] ─────────────────
-enum FrameType : UINT32 { FrameHello = 1, FrameUnlock = 2, FrameResult = 3 };
+// 4 (Target): giriş yapılacak kullanıcının SID'i (UTF-16). Açılış ekranında oturum kullanıcısı olmadığından gereklidir.
+enum FrameType : UINT32 { FrameHello = 1, FrameUnlock = 2, FrameResult = 3, FrameTarget = 4 };
 static const DWORD MaxPayload = 2048;
 static const DWORD PendingTtlMs = 30000;
 
@@ -253,6 +254,14 @@ public:
 
     void Wipe() { EnterCriticalSection(&_cs); WipeLocked(); LeaveCriticalSection(&_cs); }
 
+    /// Boru sunucusunun bildirdiği hedef kullanıcı (yoksa boş dize).
+    void Target(WCHAR* dst, size_t cch)
+    {
+        EnterCriticalSection(&_cs);
+        StringCchCopyW(dst, cch, _target);
+        LeaveCriticalSection(&_cs);
+    }
+
     void SetEvents(ICredentialProviderEvents* e, UINT_PTR ctx)
     {
         EnterCriticalSection(&_cs);
@@ -332,11 +341,13 @@ private:
         BOOL ok = QueryFullProcessImageNameW(proc, 0, image, &cch);
         CloseHandle(proc);
         if (!ok) { Log(L"sunucu yolu okunamadı pid=%lu (%lu)", pid, GetLastError()); return false; }
-        WCHAR expected[MAX_PATH];
-        if (!GetModuleFileNameW(g_hinst, expected, ARRAYSIZE(expected))) return false;
-        PathRemoveFileSpecW(expected);
-        if (FAILED(StringCchCatW(expected, ARRAYSIZE(expected), L"\\CommandCenter.exe"))) return false;
-        if (_wcsicmp(image, expected) == 0) return true;
+        // Kabul edilen sunucular: kullanıcı uygulaması ya da açılış ekranındaki oturum açma hizmeti (ikisi de bu DLL'in klasöründe).
+        WCHAR dir[MAX_PATH], expected[MAX_PATH], service[MAX_PATH];
+        if (!GetModuleFileNameW(g_hinst, dir, ARRAYSIZE(dir))) return false;
+        PathRemoveFileSpecW(dir);
+        if (FAILED(StringCchPrintfW(expected, ARRAYSIZE(expected), L"%s\\CommandCenter.exe", dir))) return false;
+        if (FAILED(StringCchPrintfW(service, ARRAYSIZE(service), L"%s\\CommandCenter.LogonService.exe", dir))) return false;
+        if (_wcsicmp(image, expected) == 0 || _wcsicmp(image, service) == 0) return true;
 #ifdef CC_TEST
         if (GetEnvironmentVariableW(L"CC_TEST_UNLOCK_PIPE", nullptr, 0)) { Log(L"TEST: sunucu doğrulaması atlandı (%s)", image); return true; }
 #endif
@@ -455,6 +466,13 @@ private:
                 if (!ReadExact(pipe, ev, header, sizeof(header))) break;
                 if (header[1] > MaxPayload || (header[1] % 2) != 0) break;
                 if (header[1] && !ReadExact(pipe, ev, payload, header[1])) break;
+                if (header[0] == FrameTarget && header[1] / sizeof(WCHAR) < ARRAYSIZE(_target))
+                {
+                    EnterCriticalSection(&_cs);
+                    CopyMemory(_target, payload, header[1]);
+                    _target[header[1] / sizeof(WCHAR)] = 0;
+                    LeaveCriticalSection(&_cs);
+                }
                 if (header[0] == FrameUnlock)
                 {
                     Log(L"kilit açma isteği alındı");
@@ -484,6 +502,7 @@ private:
     ICredentialProviderEvents* _events = nullptr;
     UINT_PTR _ctx = 0;
     WCHAR _password[257]{};
+    WCHAR _target[192]{};
     bool _pending = false;
     ULONGLONG _since = 0;
 };
@@ -572,6 +591,8 @@ public:
     }
 
     IFACEMETHODIMP GetUserSid(PWSTR* sid) override { return sid ? SHStrDupW(_sid, sid) : E_POINTER; }
+
+    PCWSTR Sid() const { return _sid ? _sid : L""; }
 
 private:
     ~Credential()
@@ -735,7 +756,9 @@ public:
     IFACEMETHODIMP GetCredentialCount(DWORD* count, DWORD* def, BOOL* autoLogon) override
     {
         if (!count || !def || !autoLogon) return E_POINTER;
-        bool show = _cred && _shared && _shared->Pending();
+        bool pending = _shared && _shared->Pending();
+        if (pending) SelectUser();
+        bool show = _cred && pending;
         Log(L"GetCredentialCount -> %d (kutucuk %s)", show ? 1 : 0, _cred ? L"var" : L"YOK");
         *count = show ? 1 : 0;
         *def = show ? 0 : CREDENTIAL_PROVIDER_NO_DEFAULT;
@@ -753,6 +776,32 @@ public:
     IFACEMETHODIMP SetUserArray(ICredentialProviderUserArray* users) override;
 
 private:
+    /// Kutucuğun kullanıcısı: kilit ekranında oturum kullanıcısı (başkası asla); açılış ekranında boru sunucusunun bildirdiği
+    /// hedef SID, o da yoksa listedeki tek kullanıcı.
+    void SelectUser()
+    {
+        WCHAR want[192] = L"";
+        if (_sessionSid[0]) StringCchCopyW(want, ARRAYSIZE(want), _sessionSid);
+        else _shared->Target(want, ARRAYSIZE(want));
+        if (!want[0] && _userCount == 1) StringCchCopyW(want, ARRAYSIZE(want), _users[0].sid);
+        if (!want[0] || (_cred && _wcsicmp(_cred->Sid(), want) == 0)) return;
+        for (DWORD i = 0; i < _userCount; i++)
+        {
+            if (_wcsicmp(_users[i].sid, want) != 0) continue;
+            if (_cred) _cred->Release();
+            _cred = new (std::nothrow) Credential(_shared, _users[i].sid, _users[i].qualified);
+            Log(L"kutucuk kullanıcısı seçildi (%s)", _sessionSid[0] ? L"oturum kullanıcısı" : L"hedef SID");
+            return;
+        }
+        Log(L"hedef kullanıcı bu ekrandaki listede yok");
+    }
+
+    struct UserEntry { WCHAR sid[192]; WCHAR qualified[320]; };
+    static const DWORD MaxUsers = 16;
+    UserEntry _users[MaxUsers]{};
+    DWORD _userCount = 0;
+    WCHAR _sessionSid[192]{};
+
     ~Provider()
     {
         if (_cred) _cred->Release();
@@ -768,6 +817,8 @@ private:
 HRESULT Provider::SetUserArray(ICredentialProviderUserArray* users)
 {
     if (_cred) { _cred->Release(); _cred = nullptr; }
+    _userCount = 0;
+    _sessionSid[0] = 0;
     if (!users || !_shared) return S_OK;
 
     // Bu oturumun (kilitli) kullanıcısının SID'i. Önce oturum belirteci (SeTcbPrivilege ister; kilit ekranında her zaman
@@ -778,6 +829,10 @@ HRESULT Provider::SetUserArray(ICredentialProviderUserArray* users)
     DWORD session = 0;
     ProcessIdToSessionId(GetCurrentProcessId(), &session);
     HANDLE token = nullptr;
+#ifdef CC_TEST
+    // Test: açılış ekranı (oturumda kullanıcı yok) taklidi.
+    if (GetEnvironmentVariableW(L"CC_TEST_NO_SESSION_USER", nullptr, 0)) session = 0xFFFFFFFF;
+#endif
     if (WTSQueryUserToken(session, &token))
     {
         BYTE buf[512];
@@ -816,22 +871,26 @@ HRESULT Provider::SetUserArray(ICredentialProviderUserArray* users)
     DWORD count = 0;
     if (FAILED(users->GetCount(&count))) return S_OK;
     Log(L"SetUserArray: %lu kullanıcı, oturum SID %s", count, how);
-    for (DWORD i = 0; i < count && !_cred; i++)
+    StringCchCopyW(_sessionSid, ARRAYSIZE(_sessionSid), sessionSid);
+    for (DWORD i = 0; i < count && _userCount < MaxUsers; i++)
     {
         ICredentialProviderUser* u = nullptr;
         if (FAILED(users->GetAt(i, &u)) || !u) continue;
         PWSTR sid = nullptr;
         PWSTR qualified = nullptr;
         if (SUCCEEDED(u->GetSid(&sid)) && SUCCEEDED(u->GetStringValue(PKEY_Identity_QualifiedUserName, &qualified))
-            && ((sessionSid[0] && _wcsicmp(sid, sessionSid) == 0) || (!sessionSid[0] && count == 1)))
+            && SUCCEEDED(StringCchCopyW(_users[_userCount].sid, ARRAYSIZE(_users[_userCount].sid), sid))
+            && SUCCEEDED(StringCchCopyW(_users[_userCount].qualified, ARRAYSIZE(_users[_userCount].qualified), qualified)))
         {
-            _cred = new (std::nothrow) Credential(_shared, sid, qualified);
+            _userCount++;
         }
         CoTaskMemFree(sid);
         CoTaskMemFree(qualified);
         u->Release();
     }
-    Log(L"SetUserArray: kutucuk %s", _cred ? L"oluşturuldu" : L"OLUŞTURULMADI (eşleşen kullanıcı yok)");
+    // Kilit ekranında kutucuk hemen hazırlanır; açılış ekranında istek gelince hedef SID'e göre seçilir.
+    SelectUser();
+    Log(L"SetUserArray: %lu kullanıcı listelendi, kutucuk %s", _userCount, _cred ? L"hazır" : L"istek bekleniyor");
     return S_OK;
 }
 

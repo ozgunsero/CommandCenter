@@ -209,6 +209,13 @@
                             <TextBlock x:Name="UnlockStatus" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                         </controls:SettingRow.Footer>
                     </controls:SettingRow>
+                    <controls:SettingRow x:Name="BootUnlockRow" Icon="power" Header="Açılışta da telefondan giriş"
+                                         Description="Bilgisayar açıldıktan ya da yeniden başladıktan sonraki ilk girişi de telefondan yaparsınız. Oturum açılmamışken ağı yalnızca bu iş için dinleyen küçük bir Windows hizmeti çalışır.">
+                        <ToggleSwitch x:Name="BootUnlock" Toggled="OnBootUnlockToggled" OnContent="Açık" OffContent="Kapalı" AutomationProperties.Name="Açılışta da telefondan giriş" />
+                        <controls:SettingRow.Footer>
+                            <TextBlock x:Name="BootUnlockStatus" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </controls:SettingRow.Footer>
+                    </controls:SettingRow>
 
                     <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Kimlik ve kayıtlar" />
                     <controls:SettingRow Icon="shield" Header="PC kimliği" Description="Telefonlar bu PC'yi bu sertifika parmak iziyle doğrular">

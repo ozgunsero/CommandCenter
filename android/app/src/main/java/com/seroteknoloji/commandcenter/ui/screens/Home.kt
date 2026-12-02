@@ -165,16 +165,27 @@ fun OfflineNotice(state: ConnState, graph: AppGraph, onOpenPcs: (() -> Unit)? = 
         is ConnState.Paused -> "Beklemede" to "Uygulama arka plandayken bağlantı kapatılır."
         else -> return
     }
-    com.seroteknoloji.commandcenter.ui.components.InfoBanner(
-        if (state is ConnState.Connecting) "active" else "warn", title, body, Modifier.padding(16.dp),
-        action = {
-            when (state) {
-                is ConnState.Offline -> TextButton(onClick = { graph.connections.retryNow() }) { Text("Tekrar dene") }
-                is ConnState.Rejected -> onOpenPcs?.let { TextButton(onClick = it) { Text("PC'ler") } }
-                else -> {}
-            }
-        },
-    )
+    // PC yeniden başlayıp açılış ekranında bekliyorsa: telefondan ilk giriş. Bağlantı denemeleri sırasında
+    // (Offline ↔ Connecting) düğme kaybolmasın ve yeri değişmesin: uyarının üstünde, tek çağrı noktasında (süren istek
+    // durum değişince iptal olmaz).
+    val logonProfile = when (state) {
+        is ConnState.Offline -> state.profile
+        is ConnState.Connecting -> state.profile
+        else -> null
+    }
+    Column {
+        if (logonProfile != null) LogonSignInRow(graph, logonProfile, Modifier.padding(top = 16.dp))
+        com.seroteknoloji.commandcenter.ui.components.InfoBanner(
+            if (state is ConnState.Connecting) "active" else "warn", title, body, Modifier.padding(16.dp),
+            action = {
+                when (state) {
+                    is ConnState.Offline -> TextButton(onClick = { graph.connections.retryNow() }) { Text("Tekrar dene") }
+                    is ConnState.Rejected -> onOpenPcs?.let { TextButton(onClick = it) { Text("PC'ler") } }
+                    else -> {}
+                }
+            },
+        )
+    }
 }
 
 @Composable

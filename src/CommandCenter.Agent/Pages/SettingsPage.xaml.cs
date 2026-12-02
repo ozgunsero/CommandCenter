@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using CommandCenter.Agent.Controls;
 using CommandCenter.Agent.Host.Network;
 using CommandCenter.Agent.Services;
@@ -85,6 +85,7 @@ public sealed partial class SettingsPage : Page
         AdbPath.Text = c.AdbPath ?? "";
         CommandSteps.IsOn = c.AllowCommandSteps;
         RemoteUnlock.IsOn = c.RemoteUnlock;
+        BootUnlock.IsOn = c.BootUnlock;
         RenderUnlock();
         Identity.Text = $"pc_id {c.PcId}\nSPKI SHA-256 {App.Runtime.CertFingerprint}";
         AboutRow.Description = $"Sürüm {typeof(App).Assembly.GetName().Version?.ToString(3)} · protokol v{Core.Protocol.ProtocolInfo.Version} · veri klasörü: {App.Runtime.Paths.Root}";
@@ -369,6 +370,13 @@ public sealed partial class SettingsPage : Page
         RenderUnlock();
     }
 
+    private void OnBootUnlockToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        Save(c => c.BootUnlock = BootUnlock.IsOn);
+        RenderUnlock();
+    }
+
     private void RenderUnlock()
     {
         var u = App.Runtime.Unlock;
@@ -376,6 +384,23 @@ public sealed partial class SettingsPage : Page
             ? "Kilit ekranı bileşeni bu kurulumda yok. CommandCenter'ı kurulum paketiyle (MSI) yeniden kurduğunuzda gelir."
             : !RemoteUnlock.IsOn ? "Kapalı. Açıldığında kilit ekranında yalnızca telefondan istek geldiğinde bir giriş seçeneği belirir; Windows'un kendi şifre ve PIN girişi aynen kalır."
             : u.ServerError ?? "Hazır. Şifre bu PC'de saklanmaz; yalnızca kilit açma anında kilit ekranına iletilir. Hatalı denemeler sınırlanır ve denetim günlüğüne yazılır.";
+
+        BootUnlock.IsEnabled = RemoteUnlock.IsOn;
+        var service = LogonServiceState();
+        BootUnlockStatus.Text = !RemoteUnlock.IsOn ? "Önce 'Telefondan kilit açma'yı açın."
+            : service is null ? "Oturum açma hizmeti bu kurulumda yok. CommandCenter'ı kurulum paketiyle (MSI) yeniden kurduğunuzda gelir."
+            : !BootUnlock.IsOn ? "Kapalı. Bilgisayar açıldıktan sonraki ilk girişi PC'de kendiniz yaparsınız."
+            : App.Runtime.LogonRegistrationError
+              ?? (service == System.ServiceProcess.ServiceControllerStatus.Running
+                  ? $"Hazır. Açılış ekranında hizmet {Host.Logon.LogonRegistry.PortFor(App.Runtime.Config.Port)} portunu yalnızca 'Kilit açma' izinli telefonlarınız için dinler; oturum açılınca kapanır. Uzaktan (Tailscale) giriş için Tailscale'de 'Run unattended' açık olmalı."
+                  : $"Oturum açma hizmeti çalışmıyor ({service}). Hizmetler'den 'CommandCenter Logon'u başlatın ya da CommandCenter'ı yeniden kurun.");
+    }
+
+    /// <summary>CommandCenterLogon hizmetinin durumu; kurulu değilse null.</summary>
+    private static System.ServiceProcess.ServiceControllerStatus? LogonServiceState()
+    {
+        try { using var sc = new System.ServiceProcess.ServiceController("CommandCenterLogon"); return sc.Status; }
+        catch (InvalidOperationException) { return null; }
     }
 
     private void OnOpenLogs(object sender, RoutedEventArgs e)

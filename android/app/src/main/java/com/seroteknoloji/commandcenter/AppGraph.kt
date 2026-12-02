@@ -96,7 +96,14 @@ class AppGraph private constructor(val context: Context) {
                 }
             }
         }
-        scope.launch { connections.state.collect { if (it !is ConnState.Connected) lockState.value = null } }
+        scope.launch {
+            connections.state.collect { s ->
+                if (s !is ConnState.Connected) { lockState.value = null; return@collect }
+                // PC'de "açılışta telefondan giriş" hazır mı: çevrimdışıyken düğmeyi göstermek için hatırlanır.
+                com.seroteknoloji.commandcenter.net.LogonSignIn.remember(context, s.profile.pcId,
+                    com.seroteknoloji.commandcenter.net.LogonSignIn.CAP in s.caps && com.seroteknoloji.commandcenter.protocol.Scopes.UNLOCK in s.scopes)
+            }
+        }
     }
 
     companion object {

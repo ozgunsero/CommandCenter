@@ -33,11 +33,17 @@
       <Directory Id="INSTALLFOLDER" Name="CommandCenter" />
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="ProgramDataCC" Name="CommandCenter">
+        <Directory Id="LogonRegistryDir" Name="logon" />
+      </Directory>
+    </StandardDirectory>
 
     <Feature Id="Main" Title="CommandCenter" Level="1" AllowAbsent="no">
       <!-- Yayımlama klasöründeki tüm dosyalar (SensorHost.exe ayrı bileşende) -->
       <Files Include="$(PublishDir)\**" Directory="INSTALLFOLDER">
         <Exclude Files="$(PublishDir)\CommandCenter.SensorHost.exe" />
+        <Exclude Files="$(PublishDir)\CommandCenter.LogonService.exe" />
         <Exclude Files="$(PublishDir)\CommandCenter.exe" />
         <Exclude Files="$(PublishDir)\CommandCenter.CredentialProvider.dll" />
         <Exclude Files="$(PublishDir)\**\*.pdb" />
@@ -46,6 +52,8 @@
       <ComponentRef Id="StartMenuShortcut" />
       <ComponentRef Id="AutoStart" />
       <ComponentRef Id="SensorService" />
+      <ComponentRef Id="LogonService" />
+      <ComponentRef Id="LogonRegistryFolder" />
       <ComponentRef Id="PawnIoSetup" />
       <ComponentRef Id="PlatformToolsPath" />
       <ComponentRef Id="CredentialProvider" />
@@ -57,6 +65,21 @@
           <!-- Yalnızca Özel ağ profili; Genel ağlarda kapalı (02-baglanti-eslestirme.md §5) -->
           <fw:FirewallException Id="CommandCenterFw" Name="CommandCenter (yerel ağ)" Profile="private" Scope="any" Protocol="tcp" />
         </File>
+      </Component>
+
+      <!-- Açılış ekranında telefondan giriş (LocalSystem). Kullanıcı CommandCenter'da "Açılışta da telefondan giriş"i
+           açmadıkça kayıt olmaz ve hizmet ağı dinlemez; oturum açılınca da dinlemeyi bırakır. -->
+      <Component Id="LogonService" Guid="*">
+        <File Id="LogonServiceExe" Source="$(PublishDir)\CommandCenter.LogonService.exe" KeyPath="yes">
+          <fw:FirewallException Id="LogonServiceFw" Name="CommandCenter (açılışta telefondan giriş)" Profile="private" Scope="any" Protocol="tcp" />
+        </File>
+        <ServiceInstall Id="LogonSvc" Name="CommandCenterLogon" DisplayName="CommandCenter Logon"
+                        Description="Bilgisayar açıldıktan sonraki ilk girişi eşleşmiş telefondan yapmayı sağlar. Yalnızca kimse oturum açmamışken ve ayar açıkken çalışır."
+                        Type="ownProcess" Start="auto" ErrorControl="normal" Account="LocalSystem" Vital="no">
+          <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart" ThirdFailureActionType="restart"
+                              RestartServiceDelayInSeconds="10" ResetPeriodInDays="1" />
+        </ServiceInstall>
+        <ServiceControl Id="LogonSvcCtl" Name="CommandCenterLogon" Start="install" Stop="both" Remove="uninstall" Wait="no" />
       </Component>
 
       <!-- Yönetici yetkili, salt-okunur sensör servisi (01-mimari.md §3) -->
@@ -96,6 +119,18 @@
             <RegistryValue Name="ThreadingModel" Type="string" Value="Apartment" />
           </RegistryKey>
         </RegistryKey>
+      </Component>
+    </DirectoryRef>
+
+    <!-- Açılış kayıtları: SYSTEM/Yöneticiler tam; Kullanıcılar yalnızca dosya ekleyebilir (başkasınınkini okuyamaz/silemez),
+         oluşturdukları dosyada sahip olarak tam yetkilidir. CommandCenter ayrıca her dosyaya yalnızca SYSTEM + kullanıcı ACL'i koyar. -->
+    <DirectoryRef Id="LogonRegistryDir">
+      <Component Id="LogonRegistryFolder" Guid="3E7A51C2-9B4D-4F86-A1D0-6C2B8E5F7A13">
+        <CreateFolder>
+          <PermissionEx Sddl="O:SYD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;;0x1000A3;;;BU)(A;OICIIO;FA;;;CO)" />
+        </CreateFolder>
+        <RemoveFolder Id="RemoveLogonRegistryDir" On="uninstall" />
+        <RegistryValue Root="HKLM" Key="Software\CommandCenter" Name="LogonRegistryFolder" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </DirectoryRef>
 
