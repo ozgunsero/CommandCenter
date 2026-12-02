@@ -5,7 +5,8 @@
 .DESCRIPTION
   1. .NET testleri
   2. WinUI uygulaması + SensorHost yayımlama (self-contained, win-x64, tek klasör) ve kilit ekranı bileşeni (C++)
-  3. Android release APK (R8). android/keystore.properties yoksa debug anahtarıyla imzalanır (yalnızca deneme).
+  3. Android release APK (R8), android/keystore.properties'teki sürüm anahtarıyla imzalı. Anahtar yoksa ya da APK
+     debug anahtarıyla imzalanmışsa betik durur (yalnızca deneme için -AllowDebugSigning).
      APK, "Uygulamayı telefona kur" QR'ı için publish klasörüne android/CommandCenter.apk olarak da kopyalanır.
   4. WiX ile MSI (installer/)
   5. artifacts/release/ altına kopyalar ve SHA256SUMS.txt yazar.
@@ -17,7 +18,9 @@
 param(
     [string]$Version = "",
     [switch]$SkipTests,
-    [switch]$SkipAndroid
+    [switch]$SkipAndroid,
+    # Yalnızca deneme: sürüm anahtarı olmadan debug imzalı APK üretmeye izin verir. Yayımlanacak paketlerde kullanmayın.
+    [switch]$AllowDebugSigning
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -62,10 +65,24 @@ if (-not $SkipAndroid) {
     if (-not $env:JAVA_HOME) { $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr" }
     Push-Location android
     try {
-        if (-not (Test-Path keystore.properties)) { Write-Warning "android/keystore.properties yok: APK debug anahtarıyla imzalanacak (yalnızca deneme için)." }
+        if (-not (Test-Path keystore.properties) -and -not $env:CC_STORE_FILE) {
+            if (-not $AllowDebugSigning) { throw "android/keystore.properties yok: sürüm anahtarı olmadan APK paketlenmez (deneme için -AllowDebugSigning)" }
+            Write-Warning "android/keystore.properties yok: APK debug anahtarıyla imzalanacak (yalnızca deneme için)."
+        }
         .\gradlew.bat :app:assembleRelease --console=plain -q; Check $LASTEXITCODE "Gradle"
     } finally { Pop-Location }
     $apk = Get-Item "android\app\build\outputs\apk\release\app-release.apk"
+
+    # İmzayı doğrula: debug anahtarıyla imzalı bir APK yanlışlıkla yayımlanmasın.
+    $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA "Android\Sdk" }
+    $apksigner = Get-ChildItem (Join-Path $sdk "build-tools") -Directory | Sort-Object { [version]($_.Name -replace '[^0-9.].*$', '') } | Select-Object -Last 1 |
+        ForEach-Object { Join-Path $_.FullName "apksigner.bat" }
+    $certs = (& $apksigner verify --print-certs $apk.FullName 2>$null) -join "`n"
+    Check $LASTEXITCODE "APK imza doğrulaması"
+    $signer = ($certs -split "`n" | Where-Object { $_ -match "certificate DN:" } | Select-Object -First 1) -replace '^.*DN:\s*', ''
+    $digest = ($certs -split "`n" | Where-Object { $_ -match "certificate SHA-256 digest:" } | Select-Object -First 1) -replace '^.*digest:\s*', ''
+    Write-Host "APK imzası: $signer (SHA-256 $digest)"
+    if ($signer -match "CN=Android Debug" -and -not $AllowDebugSigning) { throw "APK debug anahtarıyla imzalanmış; yayımlanmaz" }
     # "Uygulamayı telefona kur" QR'ı için APK kurulumla birlikte gelir (PC bunu yerel ağdan sunar).
     $apkDir = Join-Path $publish "android"
     New-Item -ItemType Directory -Force $apkDir | Out-Null

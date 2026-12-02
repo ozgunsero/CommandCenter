@@ -16,6 +16,9 @@ val keystoreProps = Properties().apply {
 fun signingValue(key: String, env: String): String? = keystoreProps.getProperty(key) ?: System.getenv(env)
 val releaseStoreFile = signingValue("storeFile", "CC_STORE_FILE")
 val hasReleaseSigning = releaseStoreFile != null && rootProject.file(releaseStoreFile).exists()
+if (releaseStoreFile != null && !hasReleaseSigning) throw GradleException("Sürüm anahtarı bulunamadı: $releaseStoreFile")
+if (hasReleaseSigning && listOf(signingValue("storePassword", "CC_STORE_PASSWORD"), signingValue("keyPassword", "CC_KEY_PASSWORD")).any { it.isNullOrEmpty() })
+    throw GradleException("android/keystore.properties: storePassword ve keyPassword doldurulmalı")
 
 // Tek sürüm kaynağı: depo kökündeki VERSION (örn. 0.5.0) → versionCode = 10000*major + 100*minor + patch
 val appVersion = rootProject.file("../VERSION").readText().trim()
