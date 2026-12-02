@@ -209,6 +209,7 @@ class ConnectionManager(
                 runCatching { c.request<Empty, SystemInfo>(Ops.SYSTEM_INFO, Empty) }.onSuccess { info ->
                     _systemInfo.value = info
                     if (info.endpoints.isNotEmpty()) runCatching { repo.learnEndpoints(profile.pcId, info.endpoints) }
+                    info.wakeMacs.firstOrNull()?.let { mac -> runCatching { repo.learnWakeMac(profile.pcId, mac) } }
                 }
                 runCatching { _alerts.value = c.request<Empty, AlertsActive>(Ops.ALERTS_ACTIVE, Empty).active }
                 runCatching { _alertRules.value = c.request<Empty, com.seroteknoloji.commandcenter.protocol.AlertRules>(Ops.ALERTS_LIST, Empty).rules }

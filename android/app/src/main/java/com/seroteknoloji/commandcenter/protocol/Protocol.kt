@@ -166,7 +166,7 @@ object CloseCodes {
     val cpu: CpuMetrics? = null, val gpu: List<GpuMetrics>? = null, val ram: RamMetrics? = null,
     val disk: List<DiskMetrics>? = null, val net: List<NetMetrics>? = null,
 )
-@Serializable data class SystemInfo(val pcName: String, val osVersion: String, val cpuName: String? = null, val logicalCores: Int = 0, val ramTotalMb: Double? = null, val gpus: List<String> = emptyList(), val disks: List<String> = emptyList(), val uptimeS: Long = 0, val caps: List<String> = emptyList(), val endpoints: List<EndpointInfo> = emptyList())
+@Serializable data class SystemInfo(val pcName: String, val osVersion: String, val cpuName: String? = null, val logicalCores: Int = 0, val ramTotalMb: Double? = null, val gpus: List<String> = emptyList(), val disks: List<String> = emptyList(), val uptimeS: Long = 0, val caps: List<String> = emptyList(), val endpoints: List<EndpointInfo> = emptyList(), val wakeMacs: List<String> = emptyList())
 
 @Serializable data class AlertRule(val ruleId: String, val metric: String, val op: String, val value: Double, val forMs: Int = 5000, val clearBelow: Double? = null, val severity: String = "warn", val enabled: Boolean = true)
 @Serializable data class AlertRules(val rules: List<AlertRule>)

@@ -59,11 +59,12 @@ object UnlockVault {
     }
 
     /** Yeni şifreyi kaydetmek: yeni anahtar üretir, biyometri ister, şifreler ve saklar. */
-    suspend fun save(activity: FragmentActivity, pcId: String, pcName: String, password: String) {
+    suspend fun save(activity: FragmentActivity, pcId: String, pcName: String, password: String,
+                     title: String = "Şifreyi parmak izinizle koruyun", subtitle: String = "$pcName için Windows şifresi bu telefonda saklanacak") {
         unavailableReason(activity)?.let { throw BiometricUnavailable(it) }
         clear(activity, pcId)
         val cipher = Cipher.getInstance(TRANSFORM).apply { init(Cipher.ENCRYPT_MODE, newKey(pcId)) }
-        val ok = authenticate(activity, cipher, "Şifreyi parmak izinizle koruyun", "$pcName için Windows şifresi bu telefonda saklanacak")
+        val ok = authenticate(activity, cipher, title, subtitle)
         val ct = ok.doFinal(password.toByteArray(Charsets.UTF_8))
         prefs(activity).edit()
             .putString("ct_$pcId", Base64.getEncoder().encodeToString(ct))
@@ -72,7 +73,8 @@ object UnlockVault {
     }
 
     /** Kayıtlı şifreyi parmak iziyle açar. */
-    suspend fun open(activity: FragmentActivity, pcId: String, pcName: String): String {
+    suspend fun open(activity: FragmentActivity, pcId: String, pcName: String,
+                     title: String = "$pcName kilidini aç", subtitle: String = "Parmak izinizi okutun"): String {
         unavailableReason(activity)?.let { throw BiometricUnavailable(it) }
         val p = prefs(activity)
         val ct = Base64.getDecoder().decode(p.getString("ct_$pcId", null) ?: throw Invalidated())
@@ -83,7 +85,7 @@ object UnlockVault {
         } catch (e: KeyPermanentlyInvalidatedException) {
             clear(activity, pcId); throw Invalidated()
         }
-        val ok = authenticate(activity, cipher, "$pcName kilidini aç", "Parmak izinizi okutun")
+        val ok = authenticate(activity, cipher, title, subtitle)
         val bytes = ok.doFinal(ct)
         return try { String(bytes, Charsets.UTF_8) } finally { bytes.fill(0) }
     }

@@ -101,7 +101,8 @@ public sealed record NetMetrics
 public sealed record SystemInfo(
     string PcName, string OsVersion, string? CpuName, int LogicalCores, double? RamTotalMb,
     IReadOnlyList<string> Gpus, IReadOnlyList<string> Disks, long UptimeS, IReadOnlyList<string> Caps,
-    IReadOnlyList<EndpointInfo>? Endpoints = null);   // telefon, LAN'dayken PC'nin VPN (Tailscale) adresini de öğrenir
+    IReadOnlyList<EndpointInfo>? Endpoints = null,    // telefon, LAN'dayken PC'nin VPN (Tailscale) adresini de öğrenir
+    IReadOnlyList<string>? WakeMacs = null);          // Wake-on-LAN için fiziksel Ethernet kart adresleri (aa:bb:cc:dd:ee:ff)
 
 // ── Uyarılar ──────────────────────────────────────────────────────────
 public sealed record AlertRule

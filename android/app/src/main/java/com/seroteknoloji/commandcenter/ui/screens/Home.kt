@@ -174,6 +174,7 @@ fun OfflineNotice(state: ConnState, graph: AppGraph, onOpenPcs: (() -> Unit)? = 
         else -> null
     }
     Column {
+        if (logonProfile != null) WakeRow(graph, logonProfile, Modifier.padding(top = 16.dp))
         if (logonProfile != null) LogonSignInRow(graph, logonProfile, Modifier.padding(top = 16.dp))
         com.seroteknoloji.commandcenter.ui.components.InfoBanner(
             if (state is ConnState.Connecting) "active" else "warn", title, body, Modifier.padding(16.dp),

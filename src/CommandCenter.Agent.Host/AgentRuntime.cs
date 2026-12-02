@@ -149,6 +149,27 @@ public sealed class AgentRuntime : IAsyncDisposable
     public IReadOnlyList<EndpointInfo> Endpoints() =>
         LocalAddresses.Candidates().Select(a => new EndpointInfo(a.Address.ToString(), a.Kind)).ToList();
 
+    /// <summary>
+    /// Telefonun PC'yi kapalıyken uyandırabilmesi (Wake-on-LAN) için fiziksel Ethernet kartlarının MAC adresleri.
+    /// Bağlı olan kart önce gelir. Wi-Fi kartları çoğu PC'de kapalıyken uyanmadığı için listelenmez.
+    /// </summary>
+    public static IReadOnlyList<string> WakeMacs()
+    {
+        try
+        {
+            return System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => n.NetworkInterfaceType is System.Net.NetworkInformation.NetworkInterfaceType.Ethernet
+                            or System.Net.NetworkInformation.NetworkInterfaceType.GigabitEthernet
+                         && CommandCenter.Sensors.NetworkFilter.IsPhysical(n))
+                .OrderByDescending(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up)
+                .Select(n => n.GetPhysicalAddress().ToString())
+                .Where(m => m.Length == 12 && m != "000000000000")
+                .Select(m => string.Join(":", Enumerable.Range(0, 6).Select(i => m.Substring(i * 2, 2))).ToLowerInvariant())
+                .Distinct().ToList();
+        }
+        catch (System.Net.NetworkInformation.NetworkInformationException) { return []; }
+    }
+
     public PairingTicket OpenPairing()
     {
         var hosts = LocalAddresses.Candidates().Select(a => a.Address.ToString()).Take(4).ToList();
@@ -304,7 +325,7 @@ public sealed class AgentRuntime : IAsyncDisposable
         var ram = Telemetry.Latest.Ram;
         return new SystemInfo(Config.PcName, Environment.OSVersion.VersionString, Telemetry.CpuName, Environment.ProcessorCount,
             ram?.TotalMb, Telemetry.GpuNames, Telemetry.Latest.Disk?.Select(d => d.Id).ToList() ?? [],
-            Environment.TickCount64 / 1000, Caps(), Endpoints());
+            Environment.TickCount64 / 1000, Caps(), Endpoints(), WakeMacs());
     }
 
     private async Task StopServerAsync()

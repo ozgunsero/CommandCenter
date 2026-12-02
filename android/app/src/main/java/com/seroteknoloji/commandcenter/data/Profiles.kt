@@ -36,6 +36,11 @@ data class PcProfile(
     val scopes: List<String> = emptyList(),
     val manualHost: String? = null,
     val pairedAt: Long = System.currentTimeMillis(),
+    /** Wake-on-LAN için PC'nin Ethernet MAC adresi (PC bildirir ya da elle girilir). */
+    val wakeMac: String? = null,
+    /** Dışarıdan açma için modem (Keenetic) adresi ve kullanıcı adı; şifre UnlockVault'ta parmak iziyle saklanır. */
+    val routerUrl: String? = null,
+    val routerLogin: String? = null,
 ) {
     val certFpBytes: ByteArray get() = Base64Url.decode(certFp)
 }
@@ -148,6 +153,13 @@ class ProfileRepository(private val context: Context) {
                 p.copy(hosts = (all.filterNot { it in vpn }.take(MaxHosts - vpn.size) + vpn))
             }
         }
+    }
+
+    /** PC'nin bildirdiği MAC'i, kullanıcı elle bir şey girmemişse kaydeder. */
+    suspend fun learnWakeMac(pcId: String, mac: String) = mutate { list -> list.map { if (it.pcId == pcId && it.wakeMac == null) it.copy(wakeMac = mac) else it } }
+
+    suspend fun setWake(pcId: String, mac: String?, routerUrl: String?, routerLogin: String?) = mutate { list ->
+        list.map { if (it.pcId == pcId) it.copy(wakeMac = mac?.ifBlank { null }, routerUrl = routerUrl?.ifBlank { null }, routerLogin = routerLogin?.ifBlank { null }) else it }
     }
 
     suspend fun setManualHost(pcId: String, host: String?) = mutate { list -> list.map { if (it.pcId == pcId) it.copy(manualHost = host?.ifBlank { null }) else it } }

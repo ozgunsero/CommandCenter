@@ -237,6 +237,7 @@ private fun PcDetail(graph: AppGraph, p: PcProfile, state: ConnState, snackbar: 
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         TextButton(onClick = { confirmRemove = true }, modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp)) { Text("Bu PC'yi kaldır") }
     }
+    WakeSettingsCard(graph, p, snackbar)
     if (confirmRemove) AlertDialog(
         onDismissRequest = { confirmRemove = false },
         title = { Text("${p.pcName} kaldırılsın mı?") },
