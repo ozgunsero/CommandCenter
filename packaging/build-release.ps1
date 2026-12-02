@@ -77,8 +77,15 @@ if (-not $SkipAndroid) {
     $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $env:LOCALAPPDATA "Android\Sdk" }
     $apksigner = Get-ChildItem (Join-Path $sdk "build-tools") -Directory | Sort-Object { [version]($_.Name -replace '[^0-9.].*$', '') } | Select-Object -Last 1 |
         ForEach-Object { Join-Path $_.FullName "apksigner.bat" }
-    $certs = (& $apksigner verify --print-certs $apk.FullName 2>$null) -join "`n"
-    Check $LASTEXITCODE "APK imza doğrulaması"
+    # apksigner stderr'e Java uyarıları yazar; Windows PowerShell "Stop" altında bunu hata sayar, o yüzden geçici olarak Continue.
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $certs = (& $apksigner verify --print-certs $apk.FullName 2>&1 | Where-Object { $_ -is [string] }) -join "`n"
+        $signCode = $LASTEXITCODE
+    } finally { $ErrorActionPreference = $prevPref }
+    Check $signCode "APK imza doğrulaması"
+    if (-not $certs) { throw "APK imzası okunamadı" }
     $signer = ($certs -split "`n" | Where-Object { $_ -match "certificate DN:" } | Select-Object -First 1) -replace '^.*DN:\s*', ''
     $digest = ($certs -split "`n" | Where-Object { $_ -match "certificate SHA-256 digest:" } | Select-Object -First 1) -replace '^.*digest:\s*', ''
     Write-Host "APK imzası: $signer (SHA-256 $digest)"

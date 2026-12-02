@@ -101,6 +101,7 @@ public sealed class AgentRuntime : IAsyncDisposable
         Unlock = new RemoteUnlock(() => Config.RemoteUnlock);
         UnlockLimiter = new FailureLimiter(Clock, 5, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15));
         Unlock.LockChanged += OnLockChanged;
+        Unlock.Diagnostic += (text, ok) => Audit.Write("unlock.provider", null, text, ok);
         AddressFilter = new AddressFilter(Config.AllowRemote, Config.ExtraCidrs);
 
         Telemetry.Alert += OnAlert;
@@ -197,6 +198,7 @@ public sealed class AgentRuntime : IAsyncDisposable
 
     private void OnLockChanged(bool locked)
     {
+        if (Unlock.Enabled) Audit.Write(locked ? "session.locked" : "session.unlocked", null, null);
         var evt = Envelope.Evt(Ops.SessionLock, new SessionLockEvt(locked, Unlock.Available));
         foreach (var s in _sessions.Keys.Where(s => s.Device?.Has(Scopes.Unlock) == true)) _ = s.SendAsync(evt);
     }

@@ -41,6 +41,19 @@ public sealed class RemoteUnlock : IAsyncDisposable
     /// <summary>Kilit durumu değişti (true = kilitli).</summary>
     public event Action<bool>? LockChanged;
 
+    /// <summary>Kilit ekranı bileşeniyle ilgili tanılama olayları (denetim günlüğüne yazılır; şifre içermez).</summary>
+    public event Action<string, bool>? Diagnostic;
+
+    /// <summary>Kilit ekranı bileşeninin en son bağlandığı an (hiç bağlanmadıysa null).</summary>
+    public DateTimeOffset? ProviderSeenAt { get; private set; }
+
+    private void Diag(string text, bool ok = true) { try { Diagnostic?.Invoke(text, ok); } catch (Exception) { } }
+
+#if DEBUG
+    /// <summary>Yalnızca geliştirme: test boru adı (CC_TEST_UNLOCK_PIPE). Ayarlıysa boru mevcut kullanıcıya da açılır.</summary>
+    private static string? TestPipe => Environment.GetEnvironmentVariable("CC_TEST_UNLOCK_PIPE");
+#endif
+
     public bool Locked => _locked == true;
     public bool Enabled => _enabled();
     public bool ProviderConnected { get { lock (_gate) return _client is { IsConnected: true }; } }
@@ -99,6 +112,9 @@ public sealed class RemoteUnlock : IAsyncDisposable
     private void PollLock()
     {
         var now = IsSessionLocked(_session);
+#if DEBUG
+        if (Environment.GetEnvironmentVariable("CC_DEV_ASSUME_LOCKED") == "1") now = true;
+#endif
         if (now is null || now == _locked) return;
         _locked = now;
         try { LockChanged?.Invoke(now.Value); } catch (Exception) { }
@@ -131,7 +147,12 @@ public sealed class RemoteUnlock : IAsyncDisposable
         Task connected;
         lock (_gate) connected = _connected.Task;
         if (await Task.WhenAny(connected, Task.Delay(TimeSpan.FromSeconds(8), ct)) != connected)
-            throw new ProtocolException(ErrorCodes.Unavailable, "kilit ekranı yanıt vermiyor; PC'de bir tuşa basıp yeniden deneyin");
+        {
+            Diag(ProviderSeenAt is { } seen ? $"bileşen bağlı değil (son bağlantı {seen.ToLocalTime():HH:mm:ss})" : "bileşen hiç bağlanmadı", false);
+            throw new ProtocolException(ErrorCodes.Unavailable, ProviderSeenAt is null
+                ? "kilit ekranı bileşeni PC uygulamasına bağlanmadı. Ayrıntı: C:\\ProgramData\\CommandCenter\\credprov.log"
+                : "kilit ekranı yanıt vermiyor; PC'de bir tuşa basıp yeniden deneyin");
+        }
 
         NamedPipeServerStream pipe;
         TaskCompletionSource<(int, int)> result = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -150,6 +171,7 @@ public sealed class RemoteUnlock : IAsyncDisposable
             payload.CopyTo(frame, 8);
             await pipe.WriteAsync(frame, ct);
             await pipe.FlushAsync(ct);
+            Diag("istek kilit ekranına iletildi");
         }
         catch (IOException) { throw new ProtocolException(ErrorCodes.Unavailable, "kilit ekranı bağlantısı koptu"); }
         finally
@@ -166,7 +188,8 @@ public sealed class RemoteUnlock : IAsyncDisposable
             if (!Locked) return;
             throw new ProtocolException(ErrorCodes.Unavailable, "kilit ekranı isteği işlemedi; PC'de bir tuşa basıp yeniden deneyin");
         }
-        var (status, _) = result.Task.Result;
+        var (status, sub) = result.Task.Result;
+        Diag($"kilit ekranı sonucu 0x{status:X8}/0x{sub:X8}", status == 0);
         if (status == 0) return;
         throw (uint)status switch
         {
@@ -178,7 +201,11 @@ public sealed class RemoteUnlock : IAsyncDisposable
     }
 
     // ── Boru sunucusu ─────────────────────────────────────────────────
-    private string PipeName => $"CommandCenter.Unlock.{_session}";
+    private string PipeName =>
+#if DEBUG
+        TestPipe ??
+#endif
+        $"CommandCenter.Unlock.{_session}";
 
     private async Task ServeAsync(CancellationToken ct)
     {
@@ -186,6 +213,10 @@ public sealed class RemoteUnlock : IAsyncDisposable
         // Yalnızca SYSTEM (LogonUI). Kullanıcının kendisi bile bağlanamaz.
         security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
             PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize, AccessControlType.Allow));
+#if DEBUG
+        if (TestPipe is not null)
+            security.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User!, PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize, AccessControlType.Allow));
+#endif
         while (!ct.IsCancellationRequested)
         {
             NamedPipeServerStream pipe;
@@ -197,6 +228,7 @@ public sealed class RemoteUnlock : IAsyncDisposable
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
+                if (ServerError is null) Diag("kanal açılamadı: " + e.Message, false);
                 ServerError = "kilit açma kanalı açılamadı: " + e.Message;
                 try { await Task.Delay(TimeSpan.FromSeconds(10), ct); } catch (OperationCanceledException) { return; }
                 continue;
@@ -211,9 +243,15 @@ public sealed class RemoteUnlock : IAsyncDisposable
                     helloTimeout.CancelAfter(TimeSpan.FromSeconds(5));
                     await pipe.ReadExactlyAsync(head, helloTimeout.Token);
                 }
-                if (BinaryPrimitives.ReadUInt32LittleEndian(head) != FrameHello || BinaryPrimitives.ReadUInt32LittleEndian(head.AsSpan(4)) != 0) continue;
+                if (BinaryPrimitives.ReadUInt32LittleEndian(head) != FrameHello || BinaryPrimitives.ReadUInt32LittleEndian(head.AsSpan(4)) != 0)
+                {
+                    Diag("bileşen geçersiz merhaba gönderdi", false);
+                    continue;
+                }
 
                 lock (_gate) { _client = pipe; _connected.TrySetResult(); }
+                ProviderSeenAt = DateTimeOffset.Now;
+                Diag("bileşen bağlandı");
                 while (!ct.IsCancellationRequested)
                 {
                     await pipe.ReadExactlyAsync(head, ct);

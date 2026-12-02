@@ -8,7 +8,9 @@
 //
 // Güvenlik ilkeleri:
 //  - İstek yokken hiçbir kutucuk göstermez (GetCredentialCount = 0). Windows'un kendi şifre/PIN girişleri olduğu gibi kalır.
-//  - Yalnızca "kilit açma" senaryosunda çalışır (ilk oturum açma, CredUI, şifre değiştirme: devre dışı).
+//  - Yalnızca kilit ekranında işe yarar. Windows 10/11 kilit ekranını CPUS_LOGON ile çağırır (CPUS_UNLOCK_WORKSTATION
+//    eski sürümlerde); ikisi de kabul edilir. Açılışta/oturum kapatınca CommandCenter.exe çalışmadığı için bağlanacak
+//    boru yoktur ve kutucuk görünmez. CredUI ve şifre değiştirme senaryoları reddedilir.
 //  - Şifre bellekte en fazla 30 sn tutulur, kullanıldıktan / süresi dolunca SecureZeroMemory ile silinir.
 //  - Hiçbir COM yöntemi istisna fırlatmaz; LogonUI'yi düşürmemek için her yol HRESULT döndürür.
 
@@ -45,6 +47,54 @@ static HINSTANCE g_hinst = nullptr;
 static LONG g_refs = 0;
 static void DllAddRef() { InterlockedIncrement(&g_refs); }
 static void DllRelease() { InterlockedDecrement(&g_refs); }
+
+// ── Tanılama günlüğü: %ProgramData%\CommandCenter\credprov.log ─────────────────
+// Kilit ekranında ne olduğunu görmenin tek yolu bu. Şifre ya da şifre uzunluğu ASLA yazılmaz.
+// 256 KB'ı geçince .old'a taşınır.
+static void Log(_Printf_format_string_ PCWSTR fmt, ...)
+{
+    WCHAR dir[MAX_PATH];
+    if (!ExpandEnvironmentStringsW(L"%ProgramData%\\CommandCenter", dir, ARRAYSIZE(dir))) return;
+    CreateDirectoryW(dir, nullptr);
+    WCHAR path[MAX_PATH], old[MAX_PATH];
+    if (FAILED(StringCchPrintfW(path, ARRAYSIZE(path), L"%s\\credprov.log", dir))) return;
+    StringCchPrintfW(old, ARRAYSIZE(old), L"%s\\credprov.log.old", dir);
+    WIN32_FILE_ATTRIBUTE_DATA fa;
+    if (GetFileAttributesExW(path, GetFileExInfoStandard, &fa) && (fa.nFileSizeHigh > 0 || fa.nFileSizeLow > 256 * 1024))
+        MoveFileExW(path, old, MOVEFILE_REPLACE_EXISTING);
+
+    WCHAR line[768];
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    int n = 0;
+    if (FAILED(StringCchPrintfW(line, ARRAYSIZE(line), L"%04u-%02u-%02u %02u:%02u:%02u.%03u [%lu/%lu] ",
+        st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, st.wMilliseconds, GetCurrentProcessId(), GetCurrentThreadId()))) return;
+    n = static_cast<int>(wcslen(line));
+    va_list args;
+    va_start(args, fmt);
+    StringCchVPrintfW(line + n, ARRAYSIZE(line) - n - 2, fmt, args);
+    va_end(args);
+    StringCchCatW(line, ARRAYSIZE(line), L"\r\n");
+
+    char utf8[2048];
+    int cb = WideCharToMultiByte(CP_UTF8, 0, line, -1, utf8, sizeof(utf8), nullptr, nullptr);
+    if (cb <= 1) return;
+    HANDLE f = CreateFileW(path, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;
+    DWORD wrote;
+    WriteFile(f, utf8, static_cast<DWORD>(cb - 1), &wrote, nullptr);
+    CloseHandle(f);
+}
+
+/// Boru adı. Test derlemesinde (CC_TEST) ortam değişkeniyle değiştirilebilir; sürüm derlemesinde sabittir.
+static void PipeName(WCHAR* out, size_t cch, DWORD session)
+{
+#ifdef CC_TEST
+    WCHAR over[128];
+    if (GetEnvironmentVariableW(L"CC_TEST_UNLOCK_PIPE", over, ARRAYSIZE(over))) { StringCchPrintfW(out, cch, L"\\\\.\\pipe\\%s", over); return; }
+#endif
+    StringCchPrintfW(out, cch, L"\\\\.\\pipe\\CommandCenter.Unlock.%lu", session);
+}
 
 // ── Boru protokolü (küçük uçlu): [uint32 tür][uint32 bayt][yük] ─────────────────
 enum FrameType : UINT32 { FrameHello = 1, FrameUnlock = 2, FrameResult = 3 };
@@ -86,10 +136,12 @@ static void InitUnicode(PWSTR s, UNICODE_STRING* u)
     u->Buffer = s;
 }
 
-static HRESULT PackUnlockLogon(PWSTR domain, PWSTR user, PWSTR password, BYTE** out, DWORD* cbOut)
+/// Windows örneğindeki KerbInteractiveUnlockLogonInit/Pack: kilit açma senaryosunda KerbWorkstationUnlockLogon,
+/// oturum açma senaryosunda (Windows 10/11 kilit ekranı) KerbInteractiveLogon.
+static HRESULT PackUnlockLogon(CREDENTIAL_PROVIDER_USAGE_SCENARIO cpus, PWSTR domain, PWSTR user, PWSTR password, BYTE** out, DWORD* cbOut)
 {
     KERB_INTERACTIVE_UNLOCK_LOGON in{};
-    in.Logon.MessageType = KerbWorkstationUnlockLogon;
+    in.Logon.MessageType = cpus == CPUS_UNLOCK_WORKSTATION ? KerbWorkstationUnlockLogon : KerbInteractiveLogon;
     InitUnicode(domain, &in.Logon.LogonDomainName);
     InitUnicode(user, &in.Logon.UserName);
     InitUnicode(password, &in.Logon.Password);
@@ -245,6 +297,9 @@ public:
 
     void Stop() { if (_stop) SetEvent(_stop); }
 
+    /// LogonUI'nin verdiği senaryo (CPUS_LOGON ya da CPUS_UNLOCK_WORKSTATION).
+    CREDENTIAL_PROVIDER_USAGE_SCENARIO scenario = CPUS_LOGON;
+
 private:
     ~Shared()
     {
@@ -269,19 +324,24 @@ private:
     static bool ServerIsOurs(HANDLE pipe)
     {
         ULONG pid = 0;
-        if (!GetNamedPipeServerProcessId(pipe, &pid)) return false;
+        if (!GetNamedPipeServerProcessId(pipe, &pid)) { Log(L"sunucu pid alınamadı (%lu)", GetLastError()); return false; }
         HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-        if (!proc) return false;
+        if (!proc) { Log(L"sunucu işlemi açılamadı pid=%lu (%lu)", pid, GetLastError()); return false; }
         WCHAR image[MAX_PATH];
         DWORD cch = ARRAYSIZE(image);
         BOOL ok = QueryFullProcessImageNameW(proc, 0, image, &cch);
         CloseHandle(proc);
-        if (!ok) return false;
+        if (!ok) { Log(L"sunucu yolu okunamadı pid=%lu (%lu)", pid, GetLastError()); return false; }
         WCHAR expected[MAX_PATH];
         if (!GetModuleFileNameW(g_hinst, expected, ARRAYSIZE(expected))) return false;
         PathRemoveFileSpecW(expected);
         if (FAILED(StringCchCatW(expected, ARRAYSIZE(expected), L"\\CommandCenter.exe"))) return false;
-        return _wcsicmp(image, expected) == 0;
+        if (_wcsicmp(image, expected) == 0) return true;
+#ifdef CC_TEST
+        if (GetEnvironmentVariableW(L"CC_TEST_UNLOCK_PIPE", nullptr, 0)) { Log(L"TEST: sunucu doğrulaması atlandı (%s)", image); return true; }
+#endif
+        Log(L"sunucu reddedildi: %s (beklenen %s)", image, expected);
+        return false;
     }
 
     bool ReadExact(HANDLE pipe, HANDLE ev, void* buf, DWORD cb)
@@ -360,17 +420,21 @@ private:
         DWORD session = 0;
         ProcessIdToSessionId(GetCurrentProcessId(), &session);
         WCHAR name[128];
-        StringCchPrintfW(name, ARRAYSIZE(name), L"\\\\.\\pipe\\CommandCenter.Unlock.%lu", session);
+        PipeName(name, ARRAYSIZE(name), session);
+        Log(L"iş parçacığı başladı, oturum %lu, boru %s", session, name);
         HANDLE ev = CreateEventW(nullptr, TRUE, FALSE, nullptr);
         if (!ev) return;
         BYTE payload[MaxPayload + 2];
+        DWORD lastErr = 0;
 
         while (WaitForSingleObject(_stop, 0) != WAIT_OBJECT_0)
         {
             HANDLE pipe = CreateFileW(name, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
             if (pipe == INVALID_HANDLE_VALUE)
             {
-                // CommandCenter açık değil ya da kilit açma kapalı: sessizce yeniden dene.
+                // CommandCenter açık değil ya da kilit açma kapalı: sessizce yeniden dene (aynı hata bir kez yazılır).
+                DWORD err = GetLastError();
+                if (err != lastErr) { Log(L"boruya bağlanılamadı (%lu)", err); lastErr = err; }
                 if (WaitForSingleObject(_stop, 1500) == WAIT_OBJECT_0) break;
                 continue;
             }
@@ -381,8 +445,9 @@ private:
                 continue;
             }
 
+            lastErr = 0;
             EnterCriticalSection(&_writeCs); _pipe = pipe; LeaveCriticalSection(&_writeCs);
-            WriteFrame(FrameHello, nullptr, 0);
+            Log(L"CommandCenter'a bağlandı; merhaba %s", WriteFrame(FrameHello, nullptr, 0) ? L"gönderildi" : L"GÖNDERİLEMEDİ");
 
             for (;;)
             {
@@ -392,6 +457,7 @@ private:
                 if (header[1] && !ReadExact(pipe, ev, payload, header[1])) break;
                 if (header[0] == FrameUnlock)
                 {
+                    Log(L"kilit açma isteği alındı");
                     SetPassword(reinterpret_cast<WCHAR*>(payload), header[1] / sizeof(WCHAR));
                     Changed();
                 }
@@ -401,10 +467,12 @@ private:
 
             EnterCriticalSection(&_writeCs); _pipe = INVALID_HANDLE_VALUE; LeaveCriticalSection(&_writeCs);
             CloseHandle(pipe);
+            Log(L"bağlantı kapandı");
             if (Pending()) { Wipe(); Changed(); }
             if (WaitForSingleObject(_stop, 1000) == WAIT_OBJECT_0) break;
         }
         CloseHandle(ev);
+        Log(L"iş parçacığı bitti");
     }
 
     LONG _ref = 1;
@@ -496,6 +564,7 @@ public:
     {
         if (status) *status = nullptr;
         if (icon) *icon = CPSI_NONE;
+        Log(L"ReportResult 0x%08X / 0x%08X", static_cast<unsigned>(st), static_cast<unsigned>(sub));
         _shared->Wipe();
         _shared->SendResult(st, sub);
         if (st != STATUS_SUCCESS) _shared->Changed();   // kutucuğu kaldır
@@ -559,6 +628,7 @@ HRESULT Credential::GetSerialization(CREDENTIAL_PROVIDER_GET_SERIALIZATION_RESPO
     WCHAR pw[257];
     if (!_shared->Take(pw, ARRAYSIZE(pw)) || !_qualified)
     {
+        Log(L"GetSerialization: bekleyen istek yok ya da süresi doldu");
         SecureZeroMemory(pw, sizeof(pw));
         if (status) SHStrDupW(L"Telefondan gelen istek zaman aşımına uğradı.", status);
         if (icon) *icon = CPSI_WARNING;
@@ -594,7 +664,7 @@ HRESULT Credential::GetSerialization(CREDENTIAL_PROVIDER_GET_SERIALIZATION_RESPO
         hr = ProtectPassword(pw, &prot);
         if (SUCCEEDED(hr))
         {
-            hr = PackUnlockLogon(domain, user, prot, &cs->rgbSerialization, &cs->cbSerialization);
+            hr = PackUnlockLogon(_shared->scenario, domain, user, prot, &cs->rgbSerialization, &cs->cbSerialization);
             SecureZeroMemory(prot, wcslen(prot) * sizeof(WCHAR));
             CoTaskMemFree(prot);
         }
@@ -607,12 +677,14 @@ HRESULT Credential::GetSerialization(CREDENTIAL_PROVIDER_GET_SERIALIZATION_RESPO
     {
         if (cs->rgbSerialization) { SecureZeroMemory(cs->rgbSerialization, cs->cbSerialization); CoTaskMemFree(cs->rgbSerialization); }
         ZeroMemory(cs, sizeof(*cs));
+        Log(L"GetSerialization başarısız 0x%08X", static_cast<unsigned>(hr));
         _shared->SendResult(STATUS_UNSUCCESSFUL, 0);
         _shared->Changed();
         return hr;
     }
     cs->ulAuthenticationPackage = package;
     cs->clsidCredentialProvider = CLSID_CommandCenterProvider;
+    Log(L"GetSerialization hazır (%s hesabı)", _wcsnicmp(_qualified, L"MicrosoftAccount\\", 17) == 0 ? L"Microsoft" : L"yerel/etki alanı");
     *resp = CPGSR_RETURN_CREDENTIAL_FINISHED;
     return S_OK;
 }
@@ -643,7 +715,10 @@ public:
 
     IFACEMETHODIMP SetUsageScenario(CREDENTIAL_PROVIDER_USAGE_SCENARIO cpus, DWORD) override
     {
-        if (cpus != CPUS_UNLOCK_WORKSTATION || !_shared) return E_NOTIMPL;   // yalnızca kilit açma
+        Log(L"SetUsageScenario %d", static_cast<int>(cpus));
+        // Windows 10/11 kilit ekranı CPUS_LOGON kullanır; eski sürümler CPUS_UNLOCK_WORKSTATION. Diğerleri (CredUI, şifre değiştirme) reddedilir.
+        if ((cpus != CPUS_LOGON && cpus != CPUS_UNLOCK_WORKSTATION) || !_shared) return E_NOTIMPL;
+        _shared->scenario = cpus;
         _shared->Start();
         return S_OK;
     }
@@ -661,6 +736,7 @@ public:
     {
         if (!count || !def || !autoLogon) return E_POINTER;
         bool show = _cred && _shared && _shared->Pending();
+        Log(L"GetCredentialCount -> %d (kutucuk %s)", show ? 1 : 0, _cred ? L"var" : L"YOK");
         *count = show ? 1 : 0;
         *def = show ? 0 : CREDENTIAL_PROVIDER_NO_DEFAULT;
         *autoLogon = show ? TRUE : FALSE;
@@ -694,8 +770,11 @@ HRESULT Provider::SetUserArray(ICredentialProviderUserArray* users)
     if (_cred) { _cred->Release(); _cred = nullptr; }
     if (!users || !_shared) return S_OK;
 
-    // Bu oturumun kullanıcısının SID'i (LogonUI SYSTEM olarak çalışır; WTSQueryUserToken kullanılabilir).
+    // Bu oturumun (kilitli) kullanıcısının SID'i. Önce oturum belirteci (SeTcbPrivilege ister; kilit ekranında her zaman
+    // etkin olmayabilir), olmazsa oturumun kullanıcı adından (ayrıcalık gerektirmez). Microsoft hesaplarında da oturum
+    // adı bağlı yerel hesaptır, SID'i aynıdır.
     WCHAR sessionSid[256] = L"";
+    PCWSTR how = L"BULUNAMADI";
     DWORD session = 0;
     ProcessIdToSessionId(GetCurrentProcessId(), &session);
     HANDLE token = nullptr;
@@ -706,13 +785,37 @@ HRESULT Provider::SetUserArray(ICredentialProviderUserArray* users)
         if (GetTokenInformation(token, TokenUser, buf, sizeof(buf), &cb))
         {
             PWSTR s = nullptr;
-            if (ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buf)->User.Sid, &s)) { StringCchCopyW(sessionSid, ARRAYSIZE(sessionSid), s); LocalFree(s); }
+            if (ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buf)->User.Sid, &s)) { StringCchCopyW(sessionSid, ARRAYSIZE(sessionSid), s); LocalFree(s); how = L"belirteçten"; }
         }
         CloseHandle(token);
+    }
+    if (!sessionSid[0])
+    {
+        PWSTR name = nullptr, domain = nullptr;
+        DWORD cb = 0;
+        if (WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, session, WTSUserName, &name, &cb) && name && name[0]
+            && WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE, session, WTSDomainName, &domain, &cb) && domain)
+        {
+            WCHAR account[512];
+            BYTE sid[SECURITY_MAX_SID_SIZE];
+            DWORD cbSid = sizeof(sid);
+            WCHAR refDomain[256];
+            DWORD cchRef = ARRAYSIZE(refDomain);
+            SID_NAME_USE use;
+            if (SUCCEEDED(StringCchPrintfW(account, ARRAYSIZE(account), L"%s\\%s", domain, name))
+                && LookupAccountNameW(nullptr, account, sid, &cbSid, refDomain, &cchRef, &use) && use == SidTypeUser)
+            {
+                PWSTR s = nullptr;
+                if (ConvertSidToStringSidW(sid, &s)) { StringCchCopyW(sessionSid, ARRAYSIZE(sessionSid), s); LocalFree(s); how = L"oturum adından"; }
+            }
+        }
+        if (name) WTSFreeMemory(name);
+        if (domain) WTSFreeMemory(domain);
     }
 
     DWORD count = 0;
     if (FAILED(users->GetCount(&count))) return S_OK;
+    Log(L"SetUserArray: %lu kullanıcı, oturum SID %s", count, how);
     for (DWORD i = 0; i < count && !_cred; i++)
     {
         ICredentialProviderUser* u = nullptr;
@@ -728,6 +831,7 @@ HRESULT Provider::SetUserArray(ICredentialProviderUserArray* users)
         CoTaskMemFree(qualified);
         u->Release();
     }
+    Log(L"SetUserArray: kutucuk %s", _cred ? L"oluşturuldu" : L"OLUŞTURULMADI (eşleşen kullanıcı yok)");
     return S_OK;
 }
 
@@ -772,6 +876,14 @@ STDAPI DllCanUnloadNow() { return g_refs > 0 ? S_FALSE : S_OK; }
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
 {
-    if (reason == DLL_PROCESS_ATTACH) { g_hinst = module; DisableThreadLibraryCalls(module); }
+    if (reason == DLL_PROCESS_ATTACH)
+    {
+        g_hinst = module;
+        DisableThreadLibraryCalls(module);
+        WCHAR exe[MAX_PATH] = L"?";
+        GetModuleFileNameW(nullptr, exe, ARRAYSIZE(exe));
+        PCWSTR slash = wcsrchr(exe, L'\\');
+        Log(L"yüklendi: %s", slash ? slash + 1 : exe);   // yükleyici kilidi altında: yalnızca kernel32
+    }
     return TRUE;
 }

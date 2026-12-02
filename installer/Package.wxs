@@ -13,7 +13,8 @@
            Codepage="1254">
 
     <SummaryInformation Description="CommandCenter — Android ile PC kontrol, telemetri ve dosya köprüsü" />
-    <MajorUpgrade DowngradeErrorMessage="Daha yeni bir CommandCenter sürümü zaten kurulu." />
+    <!-- AllowSameVersionUpgrades: aynı sürümün deneme paketinin üzerine resmi paket sorunsuz kurulur -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="Daha yeni bir CommandCenter sürümü zaten kurulu." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <Icon Id="AppIcon" SourceFile="$(PublishDir)\Assets\AppIcon.ico" />
