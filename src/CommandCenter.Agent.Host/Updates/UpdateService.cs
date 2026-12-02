@@ -137,6 +137,20 @@ public sealed class UpdateService : IDisposable
         if (res.StatusCode is System.Net.HttpStatusCode.NotFound) throw new HttpRequestException($"Depo bulunamadı ya da token'ın bu depoya erişimi yok: {_repo()}");
         res.EnsureSuccessStatusCode();
         var releases = await JsonSerializer.DeserializeAsync<List<GhRelease>>(await res.Content.ReadAsStreamAsync(ct), cancellationToken: ct) ?? [];
+
+        // GitHub'ın liste sonucu önbellekten gelir: yeni yayımlanan sürüm dakikalarca listede görünmeyebilir
+        // ("en son sürüm" sorgusu ise hemen döner). İkisi birleştirilir.
+        try
+        {
+            using var latestReq = Api(HttpMethod.Get, $"https://api.github.com/repos/{_repo()}/releases/latest", token);
+            using var latestRes = await _http.SendAsync(latestReq, ct);
+            if (latestRes.IsSuccessStatusCode
+                && await JsonSerializer.DeserializeAsync<GhRelease>(await latestRes.Content.ReadAsStreamAsync(ct), cancellationToken: ct) is { } latest
+                && releases.All(r => r.TagName != latest.TagName))
+                releases.Add(latest);
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException) { }
+
         return releases
             .Where(r => !r.Draft && !r.Prerelease)
             .Select(r => SemVer.TryParse(r.TagName, out var v) ? ToInfo(r, v) : null)
@@ -263,12 +277,35 @@ public sealed class UpdateService : IDisposable
     }
 
     // ── Telefon için APK ──────────────────────────────────────────────
-    public AndroidUpdateInfo? AndroidUpdate() =>
-        Prepared is { ApkPath: { } p, ApkSha256: { } sha } u && File.Exists(p)
-            ? new AndroidUpdateInfo(u.Version.ToString(), u.ApkSize, sha, "/v1/update/android.apk", u.Notes)
-            : null;
+    /// <summary>Kurulumla gelen APK (MSI içinde). Önceden indirilmiş güncellemeden daha yeniyse telefonlara bu sunulur.</summary>
+    public string BundledApkPath { get; set; } = Path.Combine(AppContext.BaseDirectory, "android", "CommandCenter.apk");
+    private (string Path, long Size, string Sha)? _bundled;
 
-    public string? ApkPath => Prepared?.ApkPath is { } p && File.Exists(p) ? p : null;
+    private (string Path, SemVer Version, long Size, string Sha, string? Notes)? PhoneApk()
+    {
+        var prepared = Prepared is { ApkPath: { } p, ApkSha256: { } sha } u && File.Exists(p) ? (p, u.Version, u.ApkSize, sha, u.Notes) : ((string, SemVer, long, string, string?)?)null;
+        if (prepared is { } pr && pr.Item2 > Current) return prepared;
+        if (File.Exists(BundledApkPath))
+        {
+            try
+            {
+                if (_bundled is not { } b || b.Path != BundledApkPath || new FileInfo(BundledApkPath).Length != b.Size)
+                {
+                    using var fs = File.OpenRead(BundledApkPath);
+                    _bundled = (BundledApkPath, fs.Length, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(fs)));
+                }
+                var bb = _bundled.Value;
+                if (prepared is not { } pr2 || pr2.Item2 <= Current) return (bb.Path, Current, bb.Size, bb.Sha, null);
+            }
+            catch (IOException) { }
+        }
+        return prepared;
+    }
+
+    public AndroidUpdateInfo? AndroidUpdate() =>
+        PhoneApk() is { } a ? new AndroidUpdateInfo(a.Version.ToString(), a.Size, a.Sha, "/v1/update/android.apk", a.Notes) : null;
+
+    public string? ApkPath => PhoneApk()?.Path;
 
     public UpdateInfo Info() => new(
         new PcUpdateInfo(Current.ToString(), Latest?.Version.ToString(), Latest is { } l && l.Version > Current, CheckedAt?.ToUnixTimeMilliseconds()),

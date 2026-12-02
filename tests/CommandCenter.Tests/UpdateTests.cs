@@ -34,6 +34,8 @@ public sealed class FakeGitHub : HttpMessageHandler
     public List<object> Releases { get; } = [];
     public List<HttpRequestMessage> Requests { get; } = [];
     public string? ExpectedToken { get; set; } = "ghp_test";
+    /// <summary>/releases/latest yanıtı (GitHub'da liste önbellekten gelir; yeni sürüm yalnızca burada görünebilir).</summary>
+    public object? Latest { get; set; }
 
     public long AddAsset(string name, byte[] data) { var id = Assets.Count + 100; Assets[id] = (name, data); return id; }
 
@@ -54,6 +56,9 @@ public sealed class FakeGitHub : HttpMessageHandler
         Requests.Add(req);
         if (req.Headers.Authorization?.Parameter != ExpectedToken) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
         var path = req.RequestUri!.AbsolutePath;
+        if (path.EndsWith("/releases/latest"))
+            return Task.FromResult(Latest is null ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(Latest)) });
         if (path.EndsWith("/releases"))
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(Releases)) });
         var idPart = path[(path.LastIndexOf('/') + 1)..];
@@ -125,6 +130,44 @@ public class UpdateServiceTests
         var installed = new UpdateService(dir.Path, () => "owner/repo", gh, SemVer.Parse("0.5.0"));
         Assert.Null(installed.Prepared!.MsiPath);
         Assert.NotNull(installed.AndroidUpdate());
+    }
+
+    [Fact]
+    public async Task FindsReleaseMissingFromCachedList()
+    {
+        using var dir = new TempDir();
+        var gh = new FakeGitHub();
+        gh.AddRelease("v0.4.0");
+        gh.AddAsset("CommandCenter-0.5.0.apk", RandomNumberGenerator.GetBytes(500));
+        gh.AddRelease("v0.5.0", assetNames: ["CommandCenter-0.5.0.apk"]);
+        gh.Latest = gh.Releases[^1];
+        gh.Releases.RemoveAt(gh.Releases.Count - 1);   // liste henüz güncellenmemiş
+        var svc = new UpdateService(dir.Path, () => "owner/repo", gh, SemVer.Parse("0.4.1"));
+        svc.SetToken("ghp_test");
+        await svc.CheckAsync(download: false);
+        Assert.Equal("0.5.0", svc.Latest!.Version.ToString());
+    }
+
+    [Fact]
+    public async Task BundledApkWinsOverOlderDownloadedApk()
+    {
+        var (svc, gh, dir) = Make();
+        using var _ = dir;
+        gh.AddAsset("CommandCenter-0.5.0.apk", RandomNumberGenerator.GetBytes(500));
+        gh.AddRelease("v0.5.0", assetNames: ["CommandCenter-0.5.0.apk"]);
+        svc.SetToken("ghp_test");
+        await svc.CheckAsync(download: true);
+        Assert.Equal("0.5.0", svc.AndroidUpdate()!.Version);
+
+        // PC daha sonra 0.6.0'a yükseltildi: MSI içindeki 0.6.0 APK, indirilmiş 0.5.0'ın önüne geçer.
+        var bundled = Path.Combine(dir.Path, "bundled.apk");
+        var bytes = RandomNumberGenerator.GetBytes(700);
+        await File.WriteAllBytesAsync(bundled, bytes);
+        var upgraded = new UpdateService(dir.Path, () => "owner/repo", gh, SemVer.Parse("0.6.0")) { BundledApkPath = bundled };
+        var info = upgraded.AndroidUpdate()!;
+        Assert.Equal("0.6.0", info.Version);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(bytes)), info.Sha256);
+        Assert.Equal(bundled, upgraded.ApkPath);
     }
 
     [Fact]

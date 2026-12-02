@@ -37,14 +37,9 @@ public sealed class InstallLinkServer(AgentRuntime rt) : IAsyncDisposable
     /// Sunulacak APK: kurulumla gelen ile PC'nin GitHub'dan indirip doğruladığı arasından daha yeni olanı.
     /// (Önceden indirilmiş güncelleme her zaman tercih ediliyordu; PC daha yeni bir sürüme yükseltildiğinde eski APK veriliyordu.)
     /// </summary>
-    public (string Path, string Version)? Apk()
-    {
-        var bundled = Path.Combine(AppContext.BaseDirectory, "android", "CommandCenter.apk");
-        var hasBundled = File.Exists(bundled);
-        if (rt.Updates.ApkPath is { } p && rt.Updates.Prepared is { } prep && (!hasBundled || prep.Version > rt.Updates.Current))
-            return (p, prep.Version.ToString());
-        return hasBundled ? (bundled, rt.Updates.Current.ToString()) : null;
-    }
+    public (string Path, string Version)? Apk() =>
+        // Telefon güncellemesiyle aynı seçim (UpdateService.PhoneApk): kurulumla gelen ile indirilmiş olandan yenisi.
+        rt.Updates.AndroidUpdate() is { } a && rt.Updates.ApkPath is { } p ? (p, a.Version) : null;
 
     public async Task<Link?> CreateAsync(TimeSpan ttl)
     {
