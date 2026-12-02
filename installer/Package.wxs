@@ -38,6 +38,7 @@
       <Files Include="$(PublishDir)\**" Directory="INSTALLFOLDER">
         <Exclude Files="$(PublishDir)\CommandCenter.SensorHost.exe" />
         <Exclude Files="$(PublishDir)\CommandCenter.exe" />
+        <Exclude Files="$(PublishDir)\CommandCenter.CredentialProvider.dll" />
         <Exclude Files="$(PublishDir)\**\*.pdb" />
       </Files>
       <ComponentRef Id="MainExe" />
@@ -46,6 +47,7 @@
       <ComponentRef Id="SensorService" />
       <ComponentRef Id="PawnIoSetup" />
       <ComponentRef Id="PlatformToolsPath" />
+      <ComponentRef Id="CredentialProvider" />
     </Feature>
 
     <DirectoryRef Id="INSTALLFOLDER">
@@ -76,6 +78,24 @@
           <File Id="PawnIoNotice" Source="thirdparty\PawnIO-NOTICE.txt" Name="PawnIO-NOTICE.txt" />
         </Component>
       </Directory>
+    </DirectoryRef>
+
+    <!-- Telefondan kilit açma: kilit ekranı bileşeni (credential provider). Uygulamada ayar açılmadıkça ve telefondan
+         istek gelmedikçe kilit ekranında hiçbir şey göstermez; Windows'un kendi girişleri olduğu gibi kalır. -->
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="CredentialProvider" Guid="*" Bitness="always64">
+        <File Id="CredProvDll" Source="$(PublishDir)\CommandCenter.CredentialProvider.dll" KeyPath="yes" />
+        <RegistryKey Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\{6219737A-4D2B-40E5-95F2-41DC987CD648}">
+          <RegistryValue Type="string" Value="CommandCenter" />
+        </RegistryKey>
+        <RegistryKey Root="HKLM" Key="SOFTWARE\Classes\CLSID\{6219737A-4D2B-40E5-95F2-41DC987CD648}">
+          <RegistryValue Type="string" Value="CommandCenter kilit ekranı bileşeni" />
+          <RegistryKey Key="InprocServer32">
+            <RegistryValue Type="string" Value="[#CredProvDll]" />
+            <RegistryValue Name="ThreadingModel" Type="string" Value="Apartment" />
+          </RegistryKey>
+        </RegistryKey>
+      </Component>
     </DirectoryRef>
 
     <!-- ADB: uygulama içinden kurulan platform-tools için PATH girdisi (MSI'ın sahipliğinde; kaldırmada silinir) -->

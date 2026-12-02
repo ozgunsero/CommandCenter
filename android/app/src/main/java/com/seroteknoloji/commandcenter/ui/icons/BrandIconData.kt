@@ -42,5 +42,6 @@ object BrandIconData {
     val next = BrandIconDef("next", "Sonraki", listOf("M5 5.5v13l9.5-6.5z"), listOf("M18.5 5.5v13"), emptyList(), emptyList())
     val play = BrandIconDef("play", "Oynat", listOf("M7 4.8v14.4a1 1 0 0 0 1.5.9l11.2-7.2a1 1 0 0 0 0-1.7L8.5 3.9A1 1 0 0 0 7 4.8z"), emptyList(), emptyList(), emptyList())
     val pause = BrandIconDef("pause", "Duraklat", listOf("M8 5v14", "M16 5v14"), emptyList(), emptyList(), emptyList())
+    val unlock = BrandIconDef("unlock", "Kilit aç", listOf("M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z", "M8 11V6.5a4 4 0 0 1 7.6-1.8"), listOf("M12 15v2.5"), emptyList(), emptyList())
     val speaker = BrandIconDef("speaker", "Ses aygıtı", listOf("M7 2.5h10a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z", "M12 11a3.8 3.8 0 1 1 0 7.6a3.8 3.8 0 1 1 0-7.6z"), emptyList(), listOf("M12 5.3a1.3 1.3 0 1 1 0 2.6a1.3 1.3 0 1 1 0-2.6z"), emptyList())
 }

@@ -51,6 +51,8 @@ public static class Ops
     public const string MediaVolume = "media.volume";
     public const string AudioDevice = "audio.device";
     public const string PowerAction = "power.action";
+    public const string SessionLock = "session.lock";
+    public const string SessionUnlock = "session.unlock";
 
     public const string TransferSaved = "transfer.saved";
 
@@ -81,11 +83,13 @@ public static class Scopes
     public const string ClipboardRw = "clipboard.rw";
     public const string ScreenView = "screen.view";
     public const string ConfigAlerts = "config.alerts";
+    /// <summary>Telefondan Windows kilidini açma. Varsayılan olarak kapalı; PC ayarında da ayrıca açılmalı.</summary>
+    public const string Unlock = "pc.unlock";
 
     public static readonly IReadOnlyList<string> All =
     [
         TelemetryRead, AppsLaunch, MacrosRun, MediaControl, PowerControl,
-        FilesWrite, ClipboardRw, ScreenView, ConfigAlerts,
+        FilesWrite, ClipboardRw, ScreenView, ConfigAlerts, Unlock,
     ];
 
     /// <summary>Eşleştirme diyaloğunda varsayılan olarak işaretli olanlar (03-guvenlik.md §4).</summary>
@@ -108,6 +112,9 @@ public static class ErrorCodes
     public const string RateLimited = "rate_limited";
     public const string InsufficientStorage = "insufficient_storage";
     public const string Internal = "internal";
+    public const string WrongPassword = "wrong_password";
+    public const string NotLocked = "not_locked";
+    public const string Unavailable = "unavailable";
 }
 
 public static class CloseCodes

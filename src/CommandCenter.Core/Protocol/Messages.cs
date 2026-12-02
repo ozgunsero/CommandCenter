@@ -100,7 +100,8 @@ public sealed record NetMetrics
 
 public sealed record SystemInfo(
     string PcName, string OsVersion, string? CpuName, int LogicalCores, double? RamTotalMb,
-    IReadOnlyList<string> Gpus, IReadOnlyList<string> Disks, long UptimeS, IReadOnlyList<string> Caps);
+    IReadOnlyList<string> Gpus, IReadOnlyList<string> Disks, long UptimeS, IReadOnlyList<string> Caps,
+    IReadOnlyList<EndpointInfo>? Endpoints = null);   // telefon, LAN'dayken PC'nin VPN (Tailscale) adresini de öğrenir
 
 // ── Uyarılar ──────────────────────────────────────────────────────────
 public sealed record AlertRule
@@ -148,6 +149,9 @@ public sealed record PlayerVolume(int Volume, bool Muted, string? App);
 public sealed record AudioDevice(string Id, string Name, bool IsDefault);
 public sealed record MediaStatus(NowPlaying? Now, PlayerVolume? Player, AudioState System, IReadOnlyList<AudioDevice> Devices);
 public sealed record AudioDeviceSet(string Id);
+/// <summary>PC kilitlendi / kilit açıldı. <c>CanUnlock</c>: telefondan kilit açma bu PC'de hazır.</summary>
+public sealed record SessionLockEvt(bool Locked, bool CanUnlock);
+public sealed record SessionUnlockReq(string Password);
 public sealed record PowerActionReq(string Action, bool Confirm, int? DelayS);
 
 // ── Dosya aktarımı (HTTPS) ────────────────────────────────────────────

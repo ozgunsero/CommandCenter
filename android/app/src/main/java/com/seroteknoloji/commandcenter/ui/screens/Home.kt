@@ -88,6 +88,9 @@ fun HomeScreen(graph: AppGraph, snackbar: SnackbarHostState, onAddPc: () -> Unit
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(state) { if (state == ConnState.NoProfile && profiles.isEmpty()) onAllRemoved() }
+    // "PC kilitlendi" bildiriminden: kilit açma Kontrol sekmesinde.
+    val unlockRequest by graph.unlockRequest.collectAsState()
+    LaunchedEffect(unlockRequest) { if (unlockRequest != null) tab = Tab.Control }
 
     val activeTransfers = queue.count { it.status.name == "SENDING" || it.status.name == "QUEUED" }
 

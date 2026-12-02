@@ -158,25 +158,26 @@ class ConnectionManager(
 
     /** Bağlanır, oturum boyunca bekler. Hata metni döner; oturum normal kapandıysa null. */
     private suspend fun connectOnce(profile: PcProfile): String? {
+        // Tüm adresler aynı anda denenir; ilk açılan kazanır. Önceden sırayla ve adres başına 0,9 sn denendiği için
+        // VPN (Tailscale/WireGuard) üzerinden ilk el sıkışması bu süreye sığmıyor, uygulama sonsuz döngüde kalıyordu.
         val candidates = buildList {
-            add("127.0.0.1" to 400L)                         // USB (adb reverse)
-            profile.hosts.forEach { add(it.addr to 900L) }    // son bilinen adresler
-            profile.manualHost?.let { add(it to 2500L) }      // elle girilen / VPN
+            add("127.0.0.1" to UsbTimeoutMs)                                   // USB (adb reverse)
+            profile.hosts.forEach { add(it.addr to timeoutFor(it.addr, it.kind)) } // son bilinen adresler
+            profile.manualHost?.let { add(it to FarTimeoutMs) }                // elle girilen / VPN
         }.distinctBy { it.first }
 
         var lastError = "PC'ye ulaşılamadı"
         suspend fun attempt(host: String, timeout: Long): BridgeConnection? {
-            _state.value = ConnState.Connecting(profile, if (host == "127.0.0.1") "USB deneniyor" else "$host deneniyor")
             val conn = BridgeConnection(Endpoint(host, profile.port, profile.certFpBytes), signer, timeout)
-            return try { conn.open(timeout + 2000); conn }
+            return try { conn.open(timeout + 3000); conn }
             catch (e: Throwable) {
                 if (e.findCause<PinMismatchException>() != null) lastError = "Bu adreste farklı bir PC var"
                 null
             }
         }
 
-        var conn: BridgeConnection? = null
-        for ((h, t) in candidates) { conn = attempt(h, t); if (conn != null) break }
+        _state.value = ConnState.Connecting(profile, "Bağlanıyor: " + candidates.filter { it.first != "127.0.0.1" }.joinToString(", ") { it.first }.ifEmpty { "USB" })
+        var conn: BridgeConnection? = race(candidates) { (h, t) -> attempt(h, t) }
         if (conn == null) {
             _state.value = ConnState.Connecting(profile, "Ağda aranıyor")
             discovery.find(profile.pcId)?.let { found ->
@@ -204,7 +205,10 @@ class ConnectionManager(
         val sessionJobs = scope.launch {
             launch { c.events.collect { onEvent(it) } }
             launch {
-                runCatching { _systemInfo.value = c.request<Empty, SystemInfo>(Ops.SYSTEM_INFO, Empty) }
+                runCatching { c.request<Empty, SystemInfo>(Ops.SYSTEM_INFO, Empty) }.onSuccess { info ->
+                    _systemInfo.value = info
+                    if (info.endpoints.isNotEmpty()) runCatching { repo.learnEndpoints(profile.pcId, info.endpoints) }
+                }
                 runCatching { _alerts.value = c.request<Empty, AlertsActive>(Ops.ALERTS_ACTIVE, Empty).active }
                 runCatching { _alertRules.value = c.request<Empty, com.seroteknoloji.commandcenter.protocol.AlertRules>(Ops.ALERTS_LIST, Empty).rules }
                 if ("update" in session.caps) runCatching { _updateInfo.value = c.request<Empty, com.seroteknoloji.commandcenter.protocol.UpdateInfo>(Ops.UPDATE_INFO, Empty) }
@@ -277,6 +281,35 @@ class ConnectionManager(
 
     fun connected(): ConnState.Connected? = _state.value as? ConnState.Connected
 }
+
+private const val UsbTimeoutMs = 1000L
+private const val LanTimeoutMs = 2500L
+/** VPN / uzak adresler: mobil veri + WireGuard el sıkışması birkaç saniye sürebilir. */
+private const val FarTimeoutMs = 8000L
+
+private fun isCgnat(addr: String): Boolean {
+    val p = addr.split('.').mapNotNull { it.toIntOrNull() }
+    return p.size == 4 && p[0] == 100 && p[1] in 64..127
+}
+
+internal fun timeoutFor(addr: String, kind: String?): Long =
+    if (kind == "vpn" || isCgnat(addr)) FarTimeoutMs else LanTimeoutMs
+
+/** Adayları paralel dener; ilk başarılı sonucu döndürür, geç gelen başarılıları kapatır. */
+private suspend fun race(candidates: List<Pair<String, Long>>, attempt: suspend (Pair<String, Long>) -> BridgeConnection?): BridgeConnection? =
+    kotlinx.coroutines.coroutineScope {
+        val winner = kotlinx.coroutines.CompletableDeferred<BridgeConnection?>()
+        val jobs = candidates.map { cand ->
+            launch {
+                val c = attempt(cand)
+                if (c != null && !winner.complete(c)) c.close()
+            }
+        }
+        launch { jobs.forEach { it.join() }; winner.complete(null) }
+        val w = winner.await()
+        jobs.forEach { it.cancel() }
+        w
+    }
 
 private inline fun <reified T : Throwable> Throwable.findCause(): T? {
     var c: Throwable? = this

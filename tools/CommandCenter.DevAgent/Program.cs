@@ -10,12 +10,13 @@ string Arg(string name, string def) { var i = Array.IndexOf(args, name); return 
 var port = int.Parse(Arg("--port", "47830"));
 var uriFile = Path.GetFullPath(Arg("--uri-file", "devagent-uri.txt"));
 var allScopes = args.Contains("--all-scopes");
+var remoteUnlock = args.Contains("--remote-unlock");   // telefondan kilit açma ayarı açık (bileşen yoksa CC_DEV_ASSUME_UNLOCK_PROVIDER=1)
 var data = Path.GetFullPath(Arg("--data", Path.Combine(Path.GetTempPath(), "cc-devagent")));
 Directory.CreateDirectory(data);
 
 var cfg = new AgentConfig
 {
-    PcName = "DEV-AGENT", Port = port, MdnsEnabled = false, UsbEnabled = false, IncludeStartMenu = false,
+    PcName = "DEV-AGENT", Port = port, RemoteUnlock = remoteUnlock, MdnsEnabled = false, UsbEnabled = false, IncludeStartMenu = false,
     Apps =
     [
         new AppEntry { Id = "notepad", Name = "Not Defteri", Kind = "exe", Target = @"C:\Windows\System32\notepad.exe" },

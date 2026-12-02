@@ -84,6 +84,8 @@ object Ops {
     const val MEDIA_VOLUME = "media.volume"
     const val AUDIO_DEVICE = "audio.device"
     const val POWER_ACTION = "power.action"
+    const val SESSION_LOCK = "session.lock"
+    const val SESSION_UNLOCK = "session.unlock"
     const val TRANSFER_SAVED = "transfer.saved"
     const val CLIPBOARD_GET = "clipboard.get"
     const val CLIPBOARD_SET = "clipboard.set"
@@ -109,6 +111,7 @@ object Scopes {
     const val CLIPBOARD_RW = "clipboard.rw"
     const val SCREEN_VIEW = "screen.view"
     const val CONFIG_ALERTS = "config.alerts"
+    const val UNLOCK = "pc.unlock"
 }
 
 object ErrorCodes {
@@ -119,6 +122,9 @@ object ErrorCodes {
     const val CONFLICT = "conflict"
     const val UNSUPPORTED = "unsupported"
     const val RATE_LIMITED = "rate_limited"
+    const val WRONG_PASSWORD = "wrong_password"
+    const val NOT_LOCKED = "not_locked"
+    const val UNAVAILABLE = "unavailable"
 }
 
 object CloseCodes {
@@ -160,7 +166,7 @@ object CloseCodes {
     val cpu: CpuMetrics? = null, val gpu: List<GpuMetrics>? = null, val ram: RamMetrics? = null,
     val disk: List<DiskMetrics>? = null, val net: List<NetMetrics>? = null,
 )
-@Serializable data class SystemInfo(val pcName: String, val osVersion: String, val cpuName: String? = null, val logicalCores: Int = 0, val ramTotalMb: Double? = null, val gpus: List<String> = emptyList(), val disks: List<String> = emptyList(), val uptimeS: Long = 0, val caps: List<String> = emptyList())
+@Serializable data class SystemInfo(val pcName: String, val osVersion: String, val cpuName: String? = null, val logicalCores: Int = 0, val ramTotalMb: Double? = null, val gpus: List<String> = emptyList(), val disks: List<String> = emptyList(), val uptimeS: Long = 0, val caps: List<String> = emptyList(), val endpoints: List<EndpointInfo> = emptyList())
 
 @Serializable data class AlertRule(val ruleId: String, val metric: String, val op: String, val value: Double, val forMs: Int = 5000, val clearBelow: Double? = null, val severity: String = "warn", val enabled: Boolean = true)
 @Serializable data class AlertRules(val rules: List<AlertRule>)
@@ -183,6 +189,8 @@ object CloseCodes {
 @Serializable data class MacroRunStarted(val runId: String)
 @Serializable data class MacroProgress(val runId: String, val step: Int, val total: Int)
 @Serializable data class MacroDone(val runId: String, val ok: Boolean, val error: String? = null)
+@Serializable data class SessionLockEvt(val locked: Boolean, val canUnlock: Boolean = false)
+@Serializable data class SessionUnlockReq(val password: String)
 @Serializable data class MediaKey(val key: String)
 @Serializable data class AudioState(val volume: Int, val muted: Boolean, val deviceName: String? = null)
 @Serializable data class AudioSet(val volume: Int? = null, val muted: Boolean? = null)

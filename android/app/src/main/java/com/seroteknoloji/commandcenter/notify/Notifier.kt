@@ -28,6 +28,7 @@ object Notifier {
     const val CHANNEL_CRITICAL = "alerts.critical"
     const val CHANNEL_TRANSFER = "transfers"
     const val CHANNEL_MONITOR = "monitor"
+    const val CHANNEL_LOCK = "pc.lock"
     const val ID_TRANSFER = 10
     const val ID_MONITOR = 11
 
@@ -38,6 +39,7 @@ object Notifier {
             NotificationChannel(CHANNEL_CRITICAL, "Kritik uyarılar", NotificationManager.IMPORTANCE_HIGH).apply { description = "Kritik eşikler" },
             NotificationChannel(CHANNEL_TRANSFER, "Dosya gönderimi", NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(CHANNEL_MONITOR, "Arka plan bağlantısı", NotificationManager.IMPORTANCE_MIN),
+            NotificationChannel(CHANNEL_LOCK, "PC kilidi", NotificationManager.IMPORTANCE_HIGH).apply { description = "PC kilitlendiğinde telefondan kilidi açmak için" },
         ))
     }
 
@@ -58,6 +60,31 @@ object Notifier {
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(a.ruleId.hashCode(), n) }
     }
+
+    private fun lockId(pcId: String) = "lock-$pcId".hashCode()
+
+    /** "PC kilitlendi · Kilidi aç": dokununca uygulama açılır ve parmak iziyle kilit açma başlar. */
+    fun locked(context: Context, pcName: String, pcId: String) {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+        val open = PendingIntent.getActivity(context, lockId(pcId),
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_UNLOCK, pcId),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = NotificationCompat.Builder(context, CHANNEL_LOCK)
+            .setSmallIcon(R.drawable.ic_stat_alert)
+            .setContentTitle("$pcName kilitlendi")
+            .setContentText("Kilidi telefondan açmak için dokunun")
+            .setColor(0xFF1A66D2.toInt())
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .addAction(0, "Kilidi aç", open)
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(lockId(pcId), n) }
+    }
+
+    fun clearLocked(context: Context, pcId: String) = NotificationManagerCompat.from(context).cancel(lockId(pcId))
 
     fun clearAlert(context: Context, ruleId: String) = NotificationManagerCompat.from(context).cancel(ruleId.hashCode())
 

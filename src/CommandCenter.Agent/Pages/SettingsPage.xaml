@@ -201,6 +201,15 @@
                         <ToggleSwitch x:Name="CommandSteps" Toggled="OnCommandStepsToggled" OnContent="Açık" OffContent="Kapalı" AutomationProperties.Name="Komut çalıştır adımı" />
                     </controls:SettingRow>
 
+                    <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Kilit açma" />
+                    <controls:SettingRow x:Name="UnlockRow" Icon="unlock" Header="Telefondan kilit açma"
+                                         Description="PC kilitliyken telefon bildirim alır; Windows şifreniz telefonda parmak izinizle korunur ve kilit ekranına iletilir. Telefona Cihazlar sayfasında 'Kilit açma' izni de verilmelidir.">
+                        <ToggleSwitch x:Name="RemoteUnlock" Toggled="OnRemoteUnlockToggled" OnContent="Açık" OffContent="Kapalı" AutomationProperties.Name="Telefondan kilit açma" />
+                        <controls:SettingRow.Footer>
+                            <TextBlock x:Name="UnlockStatus" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        </controls:SettingRow.Footer>
+                    </controls:SettingRow>
+
                     <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Kimlik ve kayıtlar" />
                     <controls:SettingRow Icon="shield" Header="PC kimliği" Description="Telefonlar bu PC'yi bu sertifika parmak iziyle doğrular">
                         <controls:SettingRow.Footer>

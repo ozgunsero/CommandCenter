@@ -66,6 +66,11 @@ class AppGraph private constructor(val context: Context) {
     val pairing by lazy { PairingFlow(signer) }
     val updater by lazy { com.seroteknoloji.commandcenter.update.AppUpdater(context).also { com.seroteknoloji.commandcenter.update.AppUpdater.instance = it } }
 
+    /** Bağlı PC'nin kilit durumu (session.lock olayı); bağlantı koparsa bilinmez (null). */
+    val lockState = kotlinx.coroutines.flow.MutableStateFlow<com.seroteknoloji.commandcenter.protocol.SessionLockEvt?>(null)
+    /** Bildirimden gelen "kilidi aç" isteği (pcId); Kontrol sekmesi karşılar. */
+    val unlockRequest = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
     val deviceName: String get() = android.provider.Settings.Global.getString(context.contentResolver, "device_name") ?: "${Build.MANUFACTURER} ${Build.MODEL}"
     val deviceModel: String get() = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 
@@ -83,9 +88,15 @@ class AppGraph private constructor(val context: Context) {
                 when (e.op) {
                     Ops.ALERT_RAISED -> runCatching { e.body<AlertRaised>() }.onSuccess { Notifier.alert(context, s.profile.pcName, it) }
                     Ops.ALERT_CLEARED -> runCatching { e.body<com.seroteknoloji.commandcenter.protocol.AlertCleared>() }.onSuccess { Notifier.clearAlert(context, it.ruleId) }
+                    Ops.SESSION_LOCK -> runCatching { e.body<com.seroteknoloji.commandcenter.protocol.SessionLockEvt>() }.onSuccess { l ->
+                        lockState.value = l
+                        if (l.locked && l.canUnlock && com.seroteknoloji.commandcenter.protocol.Scopes.UNLOCK in s.scopes) Notifier.locked(context, s.profile.pcName, s.profile.pcId)
+                        else Notifier.clearLocked(context, s.profile.pcId)
+                    }
                 }
             }
         }
+        scope.launch { connections.state.collect { if (it !is ConnState.Connected) lockState.value = null } }
     }
 
     companion object {

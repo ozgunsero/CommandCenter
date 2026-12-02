@@ -92,6 +92,8 @@ private val Context.store by preferencesDataStore("profiles")
  * Profiller Keystore'daki AES-GCM anahtarıyla şifrelenmiş olarak DataStore'da tutulur
  * (yedeklemeye dahil edilmez; cihaz anahtarı zaten taşınamaz).
  */
+private const val MaxHosts = 8
+
 class ProfileRepository(private val context: Context) {
     private val profilesKey = stringPreferencesKey("profiles.v1")
     private val activeKey = stringPreferencesKey("active.v1")
@@ -118,7 +120,7 @@ class ProfileRepository(private val context: Context) {
         list.map { p ->
             if (p.pcId != pcId) p else {
                 val rest = p.hosts.filterNot { it.addr == addr }
-                p.copy(hosts = (listOf(HostEntry(addr, kind, System.currentTimeMillis())) + rest).take(6))
+                p.copy(hosts = (listOf(HostEntry(addr, kind, System.currentTimeMillis())) + rest).take(MaxHosts))
             }
         }
     }
@@ -129,6 +131,22 @@ class ProfileRepository(private val context: Context) {
                 hosts = (hosts.map { HostEntry(it, if (it.startsWith("100.")) "vpn" else "lan") } + p.hosts).distinctBy { it.addr }.take(6),
                 port = port, pcName = pcName ?: p.pcName,
             )
+        }
+    }
+
+    /**
+     * Bağlıyken PC'nin bildirdiği adresleri ekler (sırayı bozmadan). Böylece evde Wi-Fi ile bağlanan telefon,
+     * PC'nin Tailscale/VPN adresini de öğrenir ve dışarıdayken onu dener. VPN adresleri listeden düşmez.
+     */
+    suspend fun learnEndpoints(pcId: String, endpoints: List<com.seroteknoloji.commandcenter.protocol.EndpointInfo>) = mutate { list ->
+        list.map { p ->
+            if (p.pcId != pcId) p else {
+                val known = p.hosts.map { it.addr }.toSet()
+                val added = endpoints.filter { it.addr !in known }.map { HostEntry(it.addr, it.kind) }
+                val all = p.hosts + added
+                val vpn = all.filter { it.kind == "vpn" }.take(2)
+                p.copy(hosts = (all.filterNot { it in vpn }.take(MaxHosts - vpn.size) + vpn))
+            }
         }
     }
 

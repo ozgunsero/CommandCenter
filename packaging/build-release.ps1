@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   1. .NET testleri
-  2. WinUI uygulaması + SensorHost yayımlama (self-contained, win-x64, tek klasör)
+  2. WinUI uygulaması + SensorHost yayımlama (self-contained, win-x64, tek klasör) ve kilit ekranı bileşeni (C++)
   3. Android release APK (R8). android/keystore.properties yoksa debug anahtarıyla imzalanır (yalnızca deneme).
      APK, "Uygulamayı telefona kur" QR'ı için publish klasörüne android/CommandCenter.apk olarak da kopyalanır.
   4. WiX ile MSI (installer/)
@@ -39,6 +39,13 @@ Remove-Item $publish -Recurse -Force -ErrorAction SilentlyContinue
 dotnet publish src/CommandCenter.Agent -c Release -p:Platform=x64 -r win-x64 --self-contained -p:Version=$Version -o $publish --nologo -v q; Check $LASTEXITCODE "Agent publish"
 dotnet publish src/CommandCenter.SensorHost -c Release -r win-x64 --self-contained -p:Version=$Version -o $publish --nologo -v q; Check $LASTEXITCODE "SensorHost publish"
 Get-ChildItem $publish -Filter *.pdb | Remove-Item
+
+Step "Kilit ekranı bileşeni (C++ credential provider)"
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$msbuild = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find "MSBuild\**\Bin\amd64\MSBuild.exe" | Select-Object -First 1
+if (-not $msbuild) { throw "C++ derleme araçları (MSVC) bulunamadı" }
+& $msbuild src/CommandCenter.CredentialProvider/CommandCenter.CredentialProvider.vcxproj -p:Configuration=Release -p:Platform=x64 -nologo -v:m; Check $LASTEXITCODE "Credential provider"
+Copy-Item "artifacts\credprov\Release\CommandCenter.CredentialProvider.dll" $publish
 
 Step "PawnIO kurulum dosyası (resmi sürüm, SHA-256 ve imza doğrulamalı)"
 $pawn = Join-Path $root "installer\thirdparty\PawnIO_setup.exe"

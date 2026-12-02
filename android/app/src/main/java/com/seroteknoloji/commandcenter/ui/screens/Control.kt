@@ -149,6 +149,16 @@ fun ControlTab(graph: AppGraph, state: ConnState, snackbar: SnackbarHostState) {
     var confirm by remember { mutableStateOf<PowerChoice?>(null) }
     var closeWindow by remember { mutableStateOf<WindowInfo?>(null) }
     val running = remember { mutableStateMapOf<String, Float>() }   // macroId → ilerleme
+    val unlock = rememberUnlockFlow(graph, c, snackbar)
+    val lockState by graph.lockState.collectAsState()
+    // "PC kilitlendi" bildiriminden gelindiyse kilit açma akışını başlat.
+    LaunchedEffect(unlock) {
+        graph.unlockRequest.collect { pcId ->
+            if (pcId == null) return@collect
+            graph.unlockRequest.value = null
+            if (pcId == c.profile.pcId) unlock.start() else snackbar.showSnackbar("Bildirim başka bir PC için; önce o PC'ye geçin")
+        }
+    }
 
     // ── Uygulama sırası (telefonda, PC başına) ve sürükle-bırak durumu ──
     val pcId = c.profile.pcId
@@ -359,6 +369,7 @@ fun ControlTab(graph: AppGraph, state: ConnState, snackbar: SnackbarHostState) {
 
         // ── Güç ──
         item(span = { full }) { SectionHeader("Güç") }
+        item(span = { full }) { UnlockSection(c, unlock, lockState?.locked == true) }
         if (Scopes.POWER_CONTROL in scopes) {
             PowerChoices.forEach { p ->
                 item(key = "p-${p.action}") {
@@ -373,6 +384,7 @@ fun ControlTab(graph: AppGraph, state: ConnState, snackbar: SnackbarHostState) {
         }
     }
 
+    UnlockPasswordDialog(unlock, c.profile.pcName)
     confirm?.let { p ->
         AlertDialog(
             onDismissRequest = { confirm = null },

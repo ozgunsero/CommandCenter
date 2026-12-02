@@ -53,6 +53,9 @@ public sealed class AgentRuntime : IAsyncDisposable
     public Updates.UpdateService Updates { get; }
     /// <summary>Uygulaması olmayan telefona APK'yı QR ile indirtme bağlantıları.</summary>
     public InstallLinkServer InstallLinks { get; }
+    /// <summary>Telefondan Windows kilidini açma (kilit ekranı bileşeniyle).</summary>
+    public RemoteUnlock Unlock { get; }
+    public FailureLimiter UnlockLimiter { get; }
     public AdbBridge? Adb { get; private set; }
     public AddressFilter AddressFilter { get; private set; }
 
@@ -95,6 +98,9 @@ public sealed class AgentRuntime : IAsyncDisposable
         Screen = new ScreenCapture(Desktop);
         Updates = new Updates.UpdateService(Paths.Root, () => Config.UpdateRepo);
         InstallLinks = new InstallLinkServer(this);
+        Unlock = new RemoteUnlock(() => Config.RemoteUnlock);
+        UnlockLimiter = new FailureLimiter(Clock, 5, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15));
+        Unlock.LockChanged += OnLockChanged;
         AddressFilter = new AddressFilter(Config.AllowRemote, Config.ExtraCidrs);
 
         Telemetry.Alert += OnAlert;
@@ -103,6 +109,7 @@ public sealed class AgentRuntime : IAsyncDisposable
         {
             AddressFilter = new AddressFilter(c.AllowRemote, c.ExtraCidrs);
             Alerts.SetRules(c.AlertRules);
+            Unlock.Apply();
         };
     }
 
@@ -129,7 +136,7 @@ public sealed class AgentRuntime : IAsyncDisposable
             _mdns.Start(Config.PcName, Config.PcId, Base32Short(CertFpBytes), Config.Port);
         }
         if (Config.UsbEnabled) Adb = new AdbBridge(() => Config.AdbPath, Config.Port);
-        if (!_updatesStarted) { _updatesStarted = true; Updates.StartBackgroundChecks(() => Config.AutoUpdateCheck); }
+        if (!_updatesStarted) { _updatesStarted = true; Updates.StartBackgroundChecks(() => Config.AutoUpdateCheck); Unlock.Start(); }
         Audit.Write("server.started", null, $"port {Config.Port}");
     }
 
@@ -188,6 +195,12 @@ public sealed class AgentRuntime : IAsyncDisposable
         foreach (var s in _sessions.Keys.Where(s => s.Device?.DeviceId == deviceId)) await s.SendAsync(env);
     }
 
+    private void OnLockChanged(bool locked)
+    {
+        var evt = Envelope.Evt(Ops.SessionLock, new SessionLockEvt(locked, Unlock.Available));
+        foreach (var s in _sessions.Keys.Where(s => s.Device?.Has(Scopes.Unlock) == true)) _ = s.SendAsync(evt);
+    }
+
     private void OnAlert(AlertEvent e)
     {
         AlertOccurred?.Invoke(e);
@@ -232,6 +245,7 @@ public sealed class AgentRuntime : IAsyncDisposable
     {
         var caps = new List<string>(Telemetry.Caps()) { "media", "power", "apps", "macros", "files", "clipboard", "screen.capture", "screen.stream", "update" };
         if (Adb?.Status == "ok") caps.Add("usb.adb");
+        if (Unlock.Available) caps.Add("unlock");
         return caps;
     }
 
@@ -240,7 +254,7 @@ public sealed class AgentRuntime : IAsyncDisposable
         var ram = Telemetry.Latest.Ram;
         return new SystemInfo(Config.PcName, Environment.OSVersion.VersionString, Telemetry.CpuName, Environment.ProcessorCount,
             ram?.TotalMb, Telemetry.GpuNames, Telemetry.Latest.Disk?.Select(d => d.Id).ToList() ?? [],
-            Environment.TickCount64 / 1000, Caps());
+            Environment.TickCount64 / 1000, Caps(), Endpoints());
     }
 
     private async Task StopServerAsync()
@@ -258,6 +272,7 @@ public sealed class AgentRuntime : IAsyncDisposable
         Telemetry.Dispose();
         Clipboard.Dispose();
         await InstallLinks.DisposeAsync();
+        await Unlock.DisposeAsync();
         Updates.Dispose();
     }
 }

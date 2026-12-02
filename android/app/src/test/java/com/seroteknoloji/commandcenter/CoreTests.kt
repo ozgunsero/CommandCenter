@@ -24,6 +24,13 @@ class CrossPlatformVectorsTest {
     private val clientNonce = ByteArray(32) { 2 }
     private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
+    @Test fun vpnAddressesGetLongerTimeout() {
+        assertEquals(8000L, com.seroteknoloji.commandcenter.net.timeoutFor("100.104.165.115", "lan"))
+        assertEquals(8000L, com.seroteknoloji.commandcenter.net.timeoutFor("10.8.0.1", "vpn"))
+        assertEquals(2500L, com.seroteknoloji.commandcenter.net.timeoutFor("192.168.1.47", "lan"))
+        assertEquals(2500L, com.seroteknoloji.commandcenter.net.timeoutFor("100.200.1.1", "lan"))   // 100.64/10 dışı
+    }
+
     @Test fun verifyCode() = assertEquals("995431", VerifyCode.compute(token, pub, fp))
 
     @Test fun authPayload() = assertEquals("13fb13c8250b84db8b6fad69879418c4e974687d174a99efcc4ed7ed7486c664",

@@ -84,6 +84,8 @@ public sealed partial class SettingsPage : Page
         UsbEnabled.IsOn = c.UsbEnabled;
         AdbPath.Text = c.AdbPath ?? "";
         CommandSteps.IsOn = c.AllowCommandSteps;
+        RemoteUnlock.IsOn = c.RemoteUnlock;
+        RenderUnlock();
         Identity.Text = $"pc_id {c.PcId}\nSPKI SHA-256 {App.Runtime.CertFingerprint}";
         AboutRow.Description = $"Sürüm {typeof(App).Assembly.GetName().Version?.ToString(3)} · protokol v{Core.Protocol.ProtocolInfo.Version} · veri klasörü: {App.Runtime.Paths.Root}";
         PortRow.Description = $"Şu an {c.Port} dinleniyor. Güvenlik duvarı sorarsa yalnızca 'Özel ağlar'a izin verin.";
@@ -358,6 +360,22 @@ public sealed partial class SettingsPage : Page
     {
         if (_loading) return;
         Save(c => c.AllowCommandSteps = CommandSteps.IsOn);
+    }
+
+    private void OnRemoteUnlockToggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        Save(c => c.RemoteUnlock = RemoteUnlock.IsOn);
+        RenderUnlock();
+    }
+
+    private void RenderUnlock()
+    {
+        var u = App.Runtime.Unlock;
+        UnlockStatus.Text = !Host.Desktop.RemoteUnlock.ProviderInstalled
+            ? "Kilit ekranı bileşeni bu kurulumda yok. CommandCenter'ı kurulum paketiyle (MSI) yeniden kurduğunuzda gelir."
+            : !RemoteUnlock.IsOn ? "Kapalı. Açıldığında kilit ekranında yalnızca telefondan istek geldiğinde bir giriş seçeneği belirir; Windows'un kendi şifre ve PIN girişi aynen kalır."
+            : u.ServerError ?? "Hazır. Şifre bu PC'de saklanmaz; yalnızca kilit açma anında kilit ekranına iletilir. Hatalı denemeler sınırlanır ve denetim günlüğüne yazılır.";
     }
 
     private void OnOpenLogs(object sender, RoutedEventArgs e)

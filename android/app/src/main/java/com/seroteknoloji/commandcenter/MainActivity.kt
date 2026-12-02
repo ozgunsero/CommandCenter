@@ -4,7 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
@@ -20,9 +20,12 @@ import kotlinx.coroutines.launch
 sealed interface Incoming {
     data class Link(val uri: String) : Incoming
     data class Share(val uris: List<Uri>) : Incoming
+    /** "PC kilitlendi" bildiriminden: o PC için kilit açma akışını başlat. */
+    data class Unlock(val pcId: String) : Incoming
 }
 
-class MainActivity : ComponentActivity() {
+/** FragmentActivity: BiometricPrompt (kilit açma şifresini parmak iziyle açmak) bunu gerektirir. */
+class MainActivity : FragmentActivity() {
     val incoming = MutableSharedFlow<Incoming>(replay = 1, extraBufferCapacity = 4)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,6 +47,11 @@ class MainActivity : ComponentActivity() {
     @Suppress("DEPRECATION")
     private fun handle(intent: Intent?) {
         intent ?: return
+        intent.getStringExtra(EXTRA_UNLOCK)?.let { pcId ->
+            intent.removeExtra(EXTRA_UNLOCK)
+            lifecycleScope.launch { incoming.emit(Incoming.Unlock(pcId)) }
+            return
+        }
         val item = when (intent.action) {
             Intent.ACTION_VIEW -> intent.dataString?.let { Incoming.Link(it) }
             Intent.ACTION_SEND -> (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else intent.getParcelableExtra(Intent.EXTRA_STREAM))
@@ -53,5 +61,9 @@ class MainActivity : ComponentActivity() {
             else -> null
         } ?: return
         lifecycleScope.launch { incoming.emit(item) }
+    }
+
+    companion object {
+        const val EXTRA_UNLOCK = "com.seroteknoloji.commandcenter.UNLOCK"
     }
 }

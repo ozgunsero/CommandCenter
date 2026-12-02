@@ -1,0 +1,777 @@
+// CommandCenter kilit ekranı bileşeni (Windows credential provider).
+//
+// Ne yapar: PC kilitliyken, eşleşmiş telefondan gelen "kilidi aç" isteğini kilit ekranında uygular.
+// Nasıl:   LogonUI.exe (SYSTEM) bu DLL'i yükler. DLL, aynı oturumdaki CommandCenter.exe'nin açtığı
+//          \\.\pipe\CommandCenter.Unlock.<oturum> borusuna bağlanır. Boru yalnızca SYSTEM'e açıktır (ACL'yi
+//          CommandCenter.exe koyar) ve DLL, karşı tarafın kendi klasöründeki CommandCenter.exe olduğunu doğrular.
+//          Şifre gelince bir kerelik, otomatik oturum açan bir kutucuk gösterilir; sonuç (NTSTATUS) geri bildirilir.
+//
+// Güvenlik ilkeleri:
+//  - İstek yokken hiçbir kutucuk göstermez (GetCredentialCount = 0). Windows'un kendi şifre/PIN girişleri olduğu gibi kalır.
+//  - Yalnızca "kilit açma" senaryosunda çalışır (ilk oturum açma, CredUI, şifre değiştirme: devre dışı).
+//  - Şifre bellekte en fazla 30 sn tutulur, kullanıldıktan / süresi dolunca SecureZeroMemory ile silinir.
+//  - Hiçbir COM yöntemi istisna fırlatmaz; LogonUI'yi düşürmemek için her yol HRESULT döndürür.
+
+#define WIN32_NO_STATUS
+#include <windows.h>
+#undef WIN32_NO_STATUS
+#include <ntstatus.h>
+#define SECURITY_WIN32
+#include <security.h>
+#include <ntsecapi.h>
+#include <initguid.h>
+#include <credentialprovider.h>
+#include <propkey.h>
+#include <shlguid.h>
+#include <wincred.h>
+#include <wtsapi32.h>
+#include <sddl.h>
+#include <shlwapi.h>
+#include <strsafe.h>
+#include <new>
+
+#pragma comment(lib, "secur32.lib")
+#pragma comment(lib, "credui.lib")
+#pragma comment(lib, "wtsapi32.lib")
+#pragma comment(lib, "advapi32.lib")
+#pragma comment(lib, "shlwapi.lib")
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "gdi32.lib")
+
+// {6219737A-4D2B-40E5-95F2-41DC987CD648}
+DEFINE_GUID(CLSID_CommandCenterProvider, 0x6219737a, 0x4d2b, 0x40e5, 0x95, 0xf2, 0x41, 0xdc, 0x98, 0x7c, 0xd6, 0x48);
+
+static HINSTANCE g_hinst = nullptr;
+static LONG g_refs = 0;
+static void DllAddRef() { InterlockedIncrement(&g_refs); }
+static void DllRelease() { InterlockedDecrement(&g_refs); }
+
+// ── Boru protokolü (küçük uçlu): [uint32 tür][uint32 bayt][yük] ─────────────────
+enum FrameType : UINT32 { FrameHello = 1, FrameUnlock = 2, FrameResult = 3 };
+static const DWORD MaxPayload = 2048;
+static const DWORD PendingTtlMs = 30000;
+
+// ── Alanlar ─────────────────────────────────────────────────────────────────
+enum FieldId { FiTileImage = 0, FiLabel = 1, FiStatus = 2, FiCount = 3 };
+
+static const CREDENTIAL_PROVIDER_FIELD_DESCRIPTOR s_fields[FiCount] =
+{
+    { FiTileImage, CPFT_TILE_IMAGE, const_cast<PWSTR>(L"Görüntü"), CPFG_CREDENTIAL_PROVIDER_LOGO },
+    { FiLabel, CPFT_LARGE_TEXT, const_cast<PWSTR>(L"CommandCenter"), CPFG_CREDENTIAL_PROVIDER_LABEL },
+    { FiStatus, CPFT_SMALL_TEXT, const_cast<PWSTR>(L"Durum"), {} },
+};
+
+static HRESULT CopyField(const CREDENTIAL_PROVIDER_FIELD_DESCRIPTOR& src, CREDENTIAL_PROVIDER_FIELD_DESCRIPTOR** out)
+{
+    *out = nullptr;
+    auto* d = static_cast<CREDENTIAL_PROVIDER_FIELD_DESCRIPTOR*>(CoTaskMemAlloc(sizeof(CREDENTIAL_PROVIDER_FIELD_DESCRIPTOR)));
+    if (!d) return E_OUTOFMEMORY;
+    *d = src;
+    d->pszLabel = nullptr;
+    if (src.pszLabel)
+    {
+        HRESULT hr = SHStrDupW(src.pszLabel, &d->pszLabel);
+        if (FAILED(hr)) { CoTaskMemFree(d); return hr; }
+    }
+    *out = d;
+    return S_OK;
+}
+
+// ── Kimlik bilgisi paketleme (Windows-classic-samples'daki yardımcıların sadeleştirilmiş hali) ──
+static void InitUnicode(PWSTR s, UNICODE_STRING* u)
+{
+    size_t len = s ? wcslen(s) : 0;
+    u->Length = static_cast<USHORT>(len * sizeof(WCHAR));
+    u->MaximumLength = u->Length;
+    u->Buffer = s;
+}
+
+static HRESULT PackUnlockLogon(PWSTR domain, PWSTR user, PWSTR password, BYTE** out, DWORD* cbOut)
+{
+    KERB_INTERACTIVE_UNLOCK_LOGON in{};
+    in.Logon.MessageType = KerbWorkstationUnlockLogon;
+    InitUnicode(domain, &in.Logon.LogonDomainName);
+    InitUnicode(user, &in.Logon.UserName);
+    InitUnicode(password, &in.Logon.Password);
+
+    DWORD cb = sizeof(in) + in.Logon.LogonDomainName.Length + in.Logon.UserName.Length + in.Logon.Password.Length;
+    auto* pkiul = static_cast<KERB_INTERACTIVE_UNLOCK_LOGON*>(CoTaskMemAlloc(cb));
+    if (!pkiul) return E_OUTOFMEMORY;
+    ZeroMemory(pkiul, cb);
+    BYTE* buf = reinterpret_cast<BYTE*>(pkiul) + sizeof(*pkiul);
+    KERB_INTERACTIVE_LOGON* kil = &pkiul->Logon;
+    kil->MessageType = in.Logon.MessageType;
+
+    auto copy = [&](const UNICODE_STRING& src, UNICODE_STRING* dst)
+    {
+        dst->Length = dst->MaximumLength = src.Length;
+        if (src.Length) CopyMemory(buf, src.Buffer, src.Length);
+        // Paketli yapıda işaretçi, yapının başından itibaren ofsettir.
+        dst->Buffer = reinterpret_cast<PWSTR>(buf - reinterpret_cast<BYTE*>(pkiul));
+        buf += src.Length;
+    };
+    copy(in.Logon.LogonDomainName, &kil->LogonDomainName);
+    copy(in.Logon.UserName, &kil->UserName);
+    copy(in.Logon.Password, &kil->Password);
+
+    *out = reinterpret_cast<BYTE*>(pkiul);
+    *cbOut = cb;
+    return S_OK;
+}
+
+static HRESULT NegotiatePackage(ULONG* package)
+{
+    HANDLE lsa;
+    NTSTATUS st = LsaConnectUntrusted(&lsa);
+    if (!SUCCEEDED(HRESULT_FROM_NT(st))) return HRESULT_FROM_NT(st);
+    LSA_STRING name;
+    char pkg[] = NEGOSSP_NAME_A;
+    name.Buffer = pkg;
+    name.Length = static_cast<USHORT>(strlen(pkg));
+    name.MaximumLength = name.Length + 1;
+    st = LsaLookupAuthenticationPackage(lsa, &name, package);
+    LsaDeregisterLogonProcess(lsa);
+    return HRESULT_FROM_NT(st);
+}
+
+/// Yerel/etki alanı hesabı için şifreyi CredProtect ile korur (LogonUI'nin beklediği biçim).
+static HRESULT ProtectPassword(PCWSTR plain, PWSTR* out)
+{
+    *out = nullptr;
+    CRED_PROTECTION_TYPE type;
+    if (CredIsProtectedW(const_cast<PWSTR>(plain), &type) && type != CredUnprotected)
+        return SHStrDupW(plain, out);
+    DWORD cch = 0;
+    DWORD cchPlain = static_cast<DWORD>(wcslen(plain)) + 1;
+    PWSTR tmp = nullptr;
+    HRESULT hr = SHStrDupW(plain, &tmp);
+    if (FAILED(hr)) return hr;
+    CredProtectW(FALSE, tmp, cchPlain, nullptr, &cch, nullptr);
+    if (GetLastError() != ERROR_INSUFFICIENT_BUFFER || cch == 0) { SecureZeroMemory(tmp, cchPlain * sizeof(WCHAR)); CoTaskMemFree(tmp); return E_FAIL; }
+    auto* prot = static_cast<PWSTR>(CoTaskMemAlloc(cch * sizeof(WCHAR)));
+    if (!prot) { SecureZeroMemory(tmp, cchPlain * sizeof(WCHAR)); CoTaskMemFree(tmp); return E_OUTOFMEMORY; }
+    if (!CredProtectW(FALSE, tmp, cchPlain, prot, &cch, nullptr)) hr = HRESULT_FROM_WIN32(GetLastError());
+    SecureZeroMemory(tmp, cchPlain * sizeof(WCHAR));
+    CoTaskMemFree(tmp);
+    if (FAILED(hr)) { CoTaskMemFree(prot); return hr; }
+    *out = prot;
+    return S_OK;
+}
+
+// ── Ortak durum: sağlayıcı, kutucuk ve boru iş parçacığı paylaşır (kendi referans sayacı var) ──
+// Sağlayıcı yok edilirken iş parçacığını beklemeyiz: durdurma olayını işaretleyip referansımızı bırakırız.
+// Böylece LogonUI hiçbir koşulda bizim iş parçacığımızı beklerken takılmaz.
+class Shared
+{
+public:
+    Shared()
+    {
+        DllAddRef();
+        InitializeCriticalSection(&_cs);
+        InitializeCriticalSection(&_writeCs);
+        _stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    }
+
+    ULONG AddRef() { return InterlockedIncrement(&_ref); }
+    ULONG Release()
+    {
+        LONG r = InterlockedDecrement(&_ref);
+        if (r == 0) delete this;
+        return r;
+    }
+
+    bool Pending()
+    {
+        EnterCriticalSection(&_cs);
+        if (_pending && GetTickCount64() - _since > PendingTtlMs) WipeLocked();
+        bool p = _pending;
+        LeaveCriticalSection(&_cs);
+        return p;
+    }
+
+    /// Şifreyi alır ve hemen siler (tek kullanımlık).
+    bool Take(WCHAR* dst, size_t cchDst)
+    {
+        EnterCriticalSection(&_cs);
+        bool ok = _pending && GetTickCount64() - _since <= PendingTtlMs && SUCCEEDED(StringCchCopyW(dst, cchDst, _password));
+        WipeLocked();
+        LeaveCriticalSection(&_cs);
+        return ok;
+    }
+
+    void Wipe() { EnterCriticalSection(&_cs); WipeLocked(); LeaveCriticalSection(&_cs); }
+
+    void SetEvents(ICredentialProviderEvents* e, UINT_PTR ctx)
+    {
+        EnterCriticalSection(&_cs);
+        if (_events) _events->Release();
+        _events = e;
+        if (_events) _events->AddRef();
+        _ctx = ctx;
+        LeaveCriticalSection(&_cs);
+    }
+
+    /// LogonUI'ye kutucuk listesini yeniden sormasını söyler.
+    void Changed()
+    {
+        EnterCriticalSection(&_cs);
+        ICredentialProviderEvents* e = _events;
+        UINT_PTR ctx = _ctx;
+        if (e) e->AddRef();
+        LeaveCriticalSection(&_cs);
+        if (e) { e->CredentialsChanged(ctx); e->Release(); }
+    }
+
+    void SendResult(NTSTATUS st, NTSTATUS sub)
+    {
+        INT32 payload[2] = { static_cast<INT32>(st), static_cast<INT32>(sub) };
+        WriteFrame(FrameResult, payload, sizeof(payload));
+    }
+
+    void Start()
+    {
+        EnterCriticalSection(&_cs);
+        bool start = !_started && _stop;
+        _started = true;
+        LeaveCriticalSection(&_cs);
+        if (!start) return;
+        AddRef();
+        HMODULE self = nullptr;   // iş parçacığı bitene kadar DLL yüklü kalsın
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&g_hinst), &self);
+        HANDLE t = CreateThread(nullptr, 0, WorkerMain, this, 0, nullptr);
+        if (t) CloseHandle(t);
+        else { if (self) FreeLibrary(self); Release(); }
+    }
+
+    void Stop() { if (_stop) SetEvent(_stop); }
+
+private:
+    ~Shared()
+    {
+        WipeLocked();
+        if (_events) _events->Release();
+        if (_stop) CloseHandle(_stop);
+        DeleteCriticalSection(&_writeCs);
+        DeleteCriticalSection(&_cs);
+        DllRelease();
+    }
+
+    void WipeLocked() { SecureZeroMemory(_password, sizeof(_password)); _pending = false; }
+
+    static DWORD WINAPI WorkerMain(void* p)
+    {
+        auto* self = static_cast<Shared*>(p);
+        self->Run();
+        self->Release();
+        FreeLibraryAndExitThread(g_hinst, 0);
+    }
+
+    static bool ServerIsOurs(HANDLE pipe)
+    {
+        ULONG pid = 0;
+        if (!GetNamedPipeServerProcessId(pipe, &pid)) return false;
+        HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (!proc) return false;
+        WCHAR image[MAX_PATH];
+        DWORD cch = ARRAYSIZE(image);
+        BOOL ok = QueryFullProcessImageNameW(proc, 0, image, &cch);
+        CloseHandle(proc);
+        if (!ok) return false;
+        WCHAR expected[MAX_PATH];
+        if (!GetModuleFileNameW(g_hinst, expected, ARRAYSIZE(expected))) return false;
+        PathRemoveFileSpecW(expected);
+        if (FAILED(StringCchCatW(expected, ARRAYSIZE(expected), L"\\CommandCenter.exe"))) return false;
+        return _wcsicmp(image, expected) == 0;
+    }
+
+    bool ReadExact(HANDLE pipe, HANDLE ev, void* buf, DWORD cb)
+    {
+        auto* p = static_cast<BYTE*>(buf);
+        while (cb > 0)
+        {
+            OVERLAPPED ov{};
+            ov.hEvent = ev;
+            DWORD got = 0;
+            if (!ReadFile(pipe, p, cb, nullptr, &ov))
+            {
+                if (GetLastError() != ERROR_IO_PENDING) return false;
+                HANDLE waits[2] = { _stop, ev };
+                if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0 + 1)
+                {
+                    CancelIoEx(pipe, &ov);
+                    GetOverlappedResult(pipe, &ov, &got, TRUE);
+                    return false;
+                }
+            }
+            if (!GetOverlappedResult(pipe, &ov, &got, TRUE) || got == 0) return false;
+            p += got;
+            cb -= got;
+        }
+        return true;
+    }
+
+    bool WriteFrame(UINT32 type, const void* payload, DWORD cb)
+    {
+        BYTE frame[8 + 16];
+        if (cb > sizeof(frame) - 8) return false;
+        CopyMemory(frame, &type, 4);
+        CopyMemory(frame + 4, &cb, 4);
+        if (cb) CopyMemory(frame + 8, payload, cb);
+
+        bool ok = false;
+        EnterCriticalSection(&_writeCs);
+        HANDLE pipe = _pipe;
+        if (pipe != INVALID_HANDLE_VALUE)
+        {
+            HANDLE ev = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+            if (ev)
+            {
+                OVERLAPPED ov{};
+                ov.hEvent = ev;
+                DWORD wrote = 0;
+                if (WriteFile(pipe, frame, 8 + cb, nullptr, &ov) || GetLastError() == ERROR_IO_PENDING)
+                {
+                    if (WaitForSingleObject(ev, 2000) == WAIT_OBJECT_0) ok = GetOverlappedResult(pipe, &ov, &wrote, FALSE) && wrote == 8 + cb;
+                    else { CancelIoEx(pipe, &ov); GetOverlappedResult(pipe, &ov, &wrote, TRUE); }
+                }
+                CloseHandle(ev);
+            }
+        }
+        LeaveCriticalSection(&_writeCs);
+        return ok;
+    }
+
+    void SetPassword(const WCHAR* pw, size_t cch)
+    {
+        EnterCriticalSection(&_cs);
+        WipeLocked();
+        if (cch > 0 && cch < ARRAYSIZE(_password))
+        {
+            CopyMemory(_password, pw, cch * sizeof(WCHAR));
+            _password[cch] = 0;
+            _pending = true;
+            _since = GetTickCount64();
+        }
+        LeaveCriticalSection(&_cs);
+    }
+
+    void Run()
+    {
+        DWORD session = 0;
+        ProcessIdToSessionId(GetCurrentProcessId(), &session);
+        WCHAR name[128];
+        StringCchPrintfW(name, ARRAYSIZE(name), L"\\\\.\\pipe\\CommandCenter.Unlock.%lu", session);
+        HANDLE ev = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        if (!ev) return;
+        BYTE payload[MaxPayload + 2];
+
+        while (WaitForSingleObject(_stop, 0) != WAIT_OBJECT_0)
+        {
+            HANDLE pipe = CreateFileW(name, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, nullptr);
+            if (pipe == INVALID_HANDLE_VALUE)
+            {
+                // CommandCenter açık değil ya da kilit açma kapalı: sessizce yeniden dene.
+                if (WaitForSingleObject(_stop, 1500) == WAIT_OBJECT_0) break;
+                continue;
+            }
+            if (!ServerIsOurs(pipe))
+            {
+                CloseHandle(pipe);
+                if (WaitForSingleObject(_stop, 5000) == WAIT_OBJECT_0) break;
+                continue;
+            }
+
+            EnterCriticalSection(&_writeCs); _pipe = pipe; LeaveCriticalSection(&_writeCs);
+            WriteFrame(FrameHello, nullptr, 0);
+
+            for (;;)
+            {
+                UINT32 header[2];
+                if (!ReadExact(pipe, ev, header, sizeof(header))) break;
+                if (header[1] > MaxPayload || (header[1] % 2) != 0) break;
+                if (header[1] && !ReadExact(pipe, ev, payload, header[1])) break;
+                if (header[0] == FrameUnlock)
+                {
+                    SetPassword(reinterpret_cast<WCHAR*>(payload), header[1] / sizeof(WCHAR));
+                    Changed();
+                }
+                SecureZeroMemory(payload, sizeof(payload));
+            }
+            SecureZeroMemory(payload, sizeof(payload));
+
+            EnterCriticalSection(&_writeCs); _pipe = INVALID_HANDLE_VALUE; LeaveCriticalSection(&_writeCs);
+            CloseHandle(pipe);
+            if (Pending()) { Wipe(); Changed(); }
+            if (WaitForSingleObject(_stop, 1000) == WAIT_OBJECT_0) break;
+        }
+        CloseHandle(ev);
+    }
+
+    LONG _ref = 1;
+    CRITICAL_SECTION _cs;
+    CRITICAL_SECTION _writeCs;
+    HANDLE _stop = nullptr;
+    HANDLE _pipe = INVALID_HANDLE_VALUE;
+    bool _started = false;
+    ICredentialProviderEvents* _events = nullptr;
+    UINT_PTR _ctx = 0;
+    WCHAR _password[257]{};
+    bool _pending = false;
+    ULONGLONG _since = 0;
+};
+
+// ── Kutucuk (kilitli kullanıcının altında bir oturum açma seçeneği) ─────────────
+class Credential : public ICredentialProviderCredential2
+{
+public:
+    Credential(Shared* shared, PCWSTR sid, PCWSTR qualifiedName) : _shared(shared)
+    {
+        DllAddRef();
+        _shared->AddRef();
+        SHStrDupW(sid, &_sid);
+        SHStrDupW(qualifiedName, &_qualified);
+    }
+
+    IFACEMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&_ref); }
+    IFACEMETHODIMP_(ULONG) Release() override
+    {
+        LONG r = InterlockedDecrement(&_ref);
+        if (r == 0) delete this;
+        return r;
+    }
+    IFACEMETHODIMP QueryInterface(REFIID riid, void** ppv) override
+    {
+        if (!ppv) return E_POINTER;
+        *ppv = nullptr;
+        if (riid == IID_IUnknown || riid == IID_ICredentialProviderCredential || riid == IID_ICredentialProviderCredential2)
+            *ppv = static_cast<ICredentialProviderCredential2*>(this);
+        else return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
+    }
+
+    IFACEMETHODIMP Advise(ICredentialProviderCredentialEvents*) override { return S_OK; }
+    IFACEMETHODIMP UnAdvise() override { return S_OK; }
+    IFACEMETHODIMP SetSelected(BOOL* autoLogon) override { if (!autoLogon) return E_POINTER; *autoLogon = _shared->Pending() ? TRUE : FALSE; return S_OK; }
+    IFACEMETHODIMP SetDeselected() override { return S_OK; }
+
+    IFACEMETHODIMP GetFieldState(DWORD id, CREDENTIAL_PROVIDER_FIELD_STATE* s, CREDENTIAL_PROVIDER_FIELD_INTERACTIVE_STATE* i) override
+    {
+        if (id >= FiCount || !s || !i) return E_INVALIDARG;
+        *s = id == FiStatus ? CPFS_DISPLAY_IN_SELECTED_TILE : CPFS_DISPLAY_IN_BOTH;
+        *i = CPFIS_NONE;
+        return S_OK;
+    }
+    IFACEMETHODIMP GetStringValue(DWORD id, PWSTR* out) override
+    {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        switch (id)
+        {
+        case FiLabel: return SHStrDupW(L"CommandCenter", out);
+        case FiStatus: return SHStrDupW(L"Telefondan kilit açılıyor…", out);
+        default: return E_INVALIDARG;
+        }
+    }
+    IFACEMETHODIMP GetBitmapValue(DWORD id, HBITMAP* out) override
+    {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        if (id != FiTileImage) return E_INVALIDARG;
+        *out = MakeTileBitmap();
+        return *out ? S_OK : E_FAIL;
+    }
+    IFACEMETHODIMP GetCheckboxValue(DWORD, BOOL*, PWSTR*) override { return E_NOTIMPL; }
+    IFACEMETHODIMP GetSubmitButtonValue(DWORD, DWORD*) override { return E_NOTIMPL; }
+    IFACEMETHODIMP GetComboBoxValueCount(DWORD, DWORD*, DWORD*) override { return E_NOTIMPL; }
+    IFACEMETHODIMP GetComboBoxValueAt(DWORD, DWORD, PWSTR*) override { return E_NOTIMPL; }
+    IFACEMETHODIMP SetStringValue(DWORD, PCWSTR) override { return E_NOTIMPL; }
+    IFACEMETHODIMP SetCheckboxValue(DWORD, BOOL) override { return E_NOTIMPL; }
+    IFACEMETHODIMP SetComboBoxSelectedValue(DWORD, DWORD) override { return E_NOTIMPL; }
+    IFACEMETHODIMP CommandLinkClicked(DWORD) override { return E_NOTIMPL; }
+
+    IFACEMETHODIMP GetSerialization(CREDENTIAL_PROVIDER_GET_SERIALIZATION_RESPONSE* resp, CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION* cs,
+                                    PWSTR* status, CREDENTIAL_PROVIDER_STATUS_ICON* icon) override;
+    IFACEMETHODIMP ReportResult(NTSTATUS st, NTSTATUS sub, PWSTR* status, CREDENTIAL_PROVIDER_STATUS_ICON* icon) override
+    {
+        if (status) *status = nullptr;
+        if (icon) *icon = CPSI_NONE;
+        _shared->Wipe();
+        _shared->SendResult(st, sub);
+        if (st != STATUS_SUCCESS) _shared->Changed();   // kutucuğu kaldır
+        return S_OK;
+    }
+
+    IFACEMETHODIMP GetUserSid(PWSTR* sid) override { return sid ? SHStrDupW(_sid, sid) : E_POINTER; }
+
+private:
+    ~Credential()
+    {
+        CoTaskMemFree(_sid);
+        CoTaskMemFree(_qualified);
+        _shared->Release();
+        DllRelease();
+    }
+
+    static HBITMAP MakeTileBitmap()
+    {
+        // 128×128 marka mavisi kutucuk, beyaz "C" ve turuncu nokta (ikon paketinin vurgu rengi).
+        const int n = 128;
+        BITMAPINFO bi{};
+        bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+        bi.bmiHeader.biWidth = n;
+        bi.bmiHeader.biHeight = -n;
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        bi.bmiHeader.biCompression = BI_RGB;
+        void* bits = nullptr;
+        HBITMAP bmp = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (!bmp || !bits) return bmp;
+        auto* px = static_cast<UINT32*>(bits);
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                int dx = x - n / 2, dy = y - n / 2;
+                int d2 = dx * dx + dy * dy;
+                UINT32 c = 0xFF1A66D2;
+                if (d2 < 40 * 40 && d2 > 28 * 28 && !(dx > 12 && dy > -22 && dy < 22)) c = 0xFFFFFFFF;
+                if (d2 < 9 * 9) c = 0xFFFF8A1F;
+                px[y * n + x] = c;
+            }
+        return bmp;
+    }
+
+    LONG _ref = 1;
+    Shared* _shared;
+    PWSTR _sid = nullptr;
+    PWSTR _qualified = nullptr;
+};
+
+HRESULT Credential::GetSerialization(CREDENTIAL_PROVIDER_GET_SERIALIZATION_RESPONSE* resp, CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION* cs,
+                                     PWSTR* status, CREDENTIAL_PROVIDER_STATUS_ICON* icon)
+{
+    if (!resp || !cs) return E_POINTER;
+    *resp = CPGSR_NO_CREDENTIAL_NOT_FINISHED;
+    if (status) *status = nullptr;
+    if (icon) *icon = CPSI_NONE;
+    ZeroMemory(cs, sizeof(*cs));
+
+    WCHAR pw[257];
+    if (!_shared->Take(pw, ARRAYSIZE(pw)) || !_qualified)
+    {
+        SecureZeroMemory(pw, sizeof(pw));
+        if (status) SHStrDupW(L"Telefondan gelen istek zaman aşımına uğradı.", status);
+        if (icon) *icon = CPSI_WARNING;
+        return S_OK;
+    }
+
+    HRESULT hr;
+    if (_wcsnicmp(_qualified, L"MicrosoftAccount\\", 17) == 0)
+    {
+        // Microsoft hesabı: Windows örneğindeki gibi kimlik sağlayıcısı biçiminde paketlenir.
+        DWORD flags = CRED_PACK_PROTECTED_CREDENTIALS | CRED_PACK_ID_PROVIDER_CREDENTIALS;
+        DWORD cb = 0;
+        hr = E_FAIL;
+        if (!CredPackAuthenticationBufferW(flags, _qualified, pw, nullptr, &cb) && GetLastError() == ERROR_INSUFFICIENT_BUFFER)
+        {
+            auto* buf = static_cast<BYTE*>(CoTaskMemAlloc(cb));
+            if (!buf) hr = E_OUTOFMEMORY;
+            else if (CredPackAuthenticationBufferW(flags, _qualified, pw, buf, &cb)) { cs->rgbSerialization = buf; cs->cbSerialization = cb; hr = S_OK; }
+            else { hr = HRESULT_FROM_WIN32(GetLastError()); SecureZeroMemory(buf, cb); CoTaskMemFree(buf); }
+        }
+    }
+    else
+    {
+        // Yerel ya da etki alanı hesabı: "ETKIALANI\kullanıcı".
+        WCHAR qualified[512];
+        StringCchCopyW(qualified, ARRAYSIZE(qualified), _qualified);
+        PWSTR user = wcschr(qualified, L'\\');
+        PWSTR domain = qualified;
+        WCHAR dot[] = L".";
+        if (user) { *user = 0; user++; }
+        else { user = qualified; domain = dot; }
+        PWSTR prot = nullptr;
+        hr = ProtectPassword(pw, &prot);
+        if (SUCCEEDED(hr))
+        {
+            hr = PackUnlockLogon(domain, user, prot, &cs->rgbSerialization, &cs->cbSerialization);
+            SecureZeroMemory(prot, wcslen(prot) * sizeof(WCHAR));
+            CoTaskMemFree(prot);
+        }
+    }
+    SecureZeroMemory(pw, sizeof(pw));
+
+    ULONG package = 0;
+    if (SUCCEEDED(hr)) hr = NegotiatePackage(&package);
+    if (FAILED(hr))
+    {
+        if (cs->rgbSerialization) { SecureZeroMemory(cs->rgbSerialization, cs->cbSerialization); CoTaskMemFree(cs->rgbSerialization); }
+        ZeroMemory(cs, sizeof(*cs));
+        _shared->SendResult(STATUS_UNSUCCESSFUL, 0);
+        _shared->Changed();
+        return hr;
+    }
+    cs->ulAuthenticationPackage = package;
+    cs->clsidCredentialProvider = CLSID_CommandCenterProvider;
+    *resp = CPGSR_RETURN_CREDENTIAL_FINISHED;
+    return S_OK;
+}
+
+// ── Sağlayıcı ────────────────────────────────────────────────────────────────
+class Provider : public ICredentialProvider, public ICredentialProviderSetUserArray
+{
+public:
+    Provider() { DllAddRef(); _shared = new (std::nothrow) Shared(); }
+
+    IFACEMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&_ref); }
+    IFACEMETHODIMP_(ULONG) Release() override
+    {
+        LONG r = InterlockedDecrement(&_ref);
+        if (r == 0) delete this;
+        return r;
+    }
+    IFACEMETHODIMP QueryInterface(REFIID riid, void** ppv) override
+    {
+        if (!ppv) return E_POINTER;
+        *ppv = nullptr;
+        if (riid == IID_IUnknown || riid == IID_ICredentialProvider) *ppv = static_cast<ICredentialProvider*>(this);
+        else if (riid == IID_ICredentialProviderSetUserArray) *ppv = static_cast<ICredentialProviderSetUserArray*>(this);
+        else return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
+    }
+
+    IFACEMETHODIMP SetUsageScenario(CREDENTIAL_PROVIDER_USAGE_SCENARIO cpus, DWORD) override
+    {
+        if (cpus != CPUS_UNLOCK_WORKSTATION || !_shared) return E_NOTIMPL;   // yalnızca kilit açma
+        _shared->Start();
+        return S_OK;
+    }
+    IFACEMETHODIMP SetSerialization(const CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION*) override { return E_NOTIMPL; }
+    IFACEMETHODIMP Advise(ICredentialProviderEvents* e, UINT_PTR ctx) override { if (_shared) _shared->SetEvents(e, ctx); return S_OK; }
+    IFACEMETHODIMP UnAdvise() override { if (_shared) _shared->SetEvents(nullptr, 0); return S_OK; }
+    IFACEMETHODIMP GetFieldDescriptorCount(DWORD* count) override { if (!count) return E_POINTER; *count = FiCount; return S_OK; }
+    IFACEMETHODIMP GetFieldDescriptorAt(DWORD i, CREDENTIAL_PROVIDER_FIELD_DESCRIPTOR** out) override
+    {
+        if (!out) return E_POINTER;
+        if (i >= FiCount) return E_INVALIDARG;
+        return CopyField(s_fields[i], out);
+    }
+    IFACEMETHODIMP GetCredentialCount(DWORD* count, DWORD* def, BOOL* autoLogon) override
+    {
+        if (!count || !def || !autoLogon) return E_POINTER;
+        bool show = _cred && _shared && _shared->Pending();
+        *count = show ? 1 : 0;
+        *def = show ? 0 : CREDENTIAL_PROVIDER_NO_DEFAULT;
+        *autoLogon = show ? TRUE : FALSE;
+        return S_OK;
+    }
+    IFACEMETHODIMP GetCredentialAt(DWORD i, ICredentialProviderCredential** out) override
+    {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        if (i != 0 || !_cred) return E_INVALIDARG;
+        return _cred->QueryInterface(IID_ICredentialProviderCredential, reinterpret_cast<void**>(out));
+    }
+
+    IFACEMETHODIMP SetUserArray(ICredentialProviderUserArray* users) override;
+
+private:
+    ~Provider()
+    {
+        if (_cred) _cred->Release();
+        if (_shared) { _shared->SetEvents(nullptr, 0); _shared->Stop(); _shared->Release(); }
+        DllRelease();
+    }
+
+    LONG _ref = 1;
+    Shared* _shared = nullptr;
+    Credential* _cred = nullptr;
+};
+
+HRESULT Provider::SetUserArray(ICredentialProviderUserArray* users)
+{
+    if (_cred) { _cred->Release(); _cred = nullptr; }
+    if (!users || !_shared) return S_OK;
+
+    // Bu oturumun kullanıcısının SID'i (LogonUI SYSTEM olarak çalışır; WTSQueryUserToken kullanılabilir).
+    WCHAR sessionSid[256] = L"";
+    DWORD session = 0;
+    ProcessIdToSessionId(GetCurrentProcessId(), &session);
+    HANDLE token = nullptr;
+    if (WTSQueryUserToken(session, &token))
+    {
+        BYTE buf[512];
+        DWORD cb = 0;
+        if (GetTokenInformation(token, TokenUser, buf, sizeof(buf), &cb))
+        {
+            PWSTR s = nullptr;
+            if (ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buf)->User.Sid, &s)) { StringCchCopyW(sessionSid, ARRAYSIZE(sessionSid), s); LocalFree(s); }
+        }
+        CloseHandle(token);
+    }
+
+    DWORD count = 0;
+    if (FAILED(users->GetCount(&count))) return S_OK;
+    for (DWORD i = 0; i < count && !_cred; i++)
+    {
+        ICredentialProviderUser* u = nullptr;
+        if (FAILED(users->GetAt(i, &u)) || !u) continue;
+        PWSTR sid = nullptr;
+        PWSTR qualified = nullptr;
+        if (SUCCEEDED(u->GetSid(&sid)) && SUCCEEDED(u->GetStringValue(PKEY_Identity_QualifiedUserName, &qualified))
+            && ((sessionSid[0] && _wcsicmp(sid, sessionSid) == 0) || (!sessionSid[0] && count == 1)))
+        {
+            _cred = new (std::nothrow) Credential(_shared, sid, qualified);
+        }
+        CoTaskMemFree(sid);
+        CoTaskMemFree(qualified);
+        u->Release();
+    }
+    return S_OK;
+}
+
+// ── Sınıf fabrikası ve DLL girişleri ────────────────────────────────────────
+class Factory : public IClassFactory
+{
+public:
+    IFACEMETHODIMP_(ULONG) AddRef() override { return 2; }
+    IFACEMETHODIMP_(ULONG) Release() override { return 1; }
+    IFACEMETHODIMP QueryInterface(REFIID riid, void** ppv) override
+    {
+        if (!ppv) return E_POINTER;
+        *ppv = nullptr;
+        if (riid == IID_IUnknown || riid == IID_IClassFactory) { *ppv = static_cast<IClassFactory*>(this); return S_OK; }
+        return E_NOINTERFACE;
+    }
+    IFACEMETHODIMP CreateInstance(IUnknown* outer, REFIID riid, void** ppv) override
+    {
+        if (!ppv) return E_POINTER;
+        *ppv = nullptr;
+        if (outer) return CLASS_E_NOAGGREGATION;
+        auto* p = new (std::nothrow) Provider();
+        if (!p) return E_OUTOFMEMORY;
+        HRESULT hr = p->QueryInterface(riid, ppv);
+        p->Release();
+        return hr;
+    }
+    IFACEMETHODIMP LockServer(BOOL lock) override { if (lock) DllAddRef(); else DllRelease(); return S_OK; }
+};
+
+static Factory g_factory;
+
+STDAPI DllGetClassObject(REFCLSID clsid, REFIID riid, void** ppv)
+{
+    if (!ppv) return E_POINTER;
+    *ppv = nullptr;
+    if (clsid != CLSID_CommandCenterProvider) return CLASS_E_CLASSNOTAVAILABLE;
+    return g_factory.QueryInterface(riid, ppv);
+}
+
+STDAPI DllCanUnloadNow() { return g_refs > 0 ? S_FALSE : S_OK; }
+
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID)
+{
+    if (reason == DLL_PROCESS_ATTACH) { g_hinst = module; DisableThreadLibraryCalls(module); }
+    return TRUE;
+}

@@ -183,8 +183,9 @@ public static class Format
         Scopes.ClipboardRw => "Pano ve metin girişi",
         Scopes.ScreenView => "Ekran önizleme",
         Scopes.ConfigAlerts => "Eşik kurallarını düzenleme",
+        Scopes.Unlock => "Kilit açma (Windows şifresiyle)",
         _ => s,
     };
 
-    public static bool IsSensitive(string s) => s is Scopes.PowerControl or Scopes.ScreenView or Scopes.ClipboardRw;
+    public static bool IsSensitive(string s) => s is Scopes.PowerControl or Scopes.ScreenView or Scopes.ClipboardRw or Scopes.Unlock;
 }

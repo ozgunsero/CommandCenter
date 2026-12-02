@@ -30,7 +30,7 @@ public sealed class WsSession
         [Ops.MacrosList] = Scopes.MacrosRun, [Ops.MacrosRun] = Scopes.MacrosRun,
         [Ops.MediaKey] = Scopes.MediaControl, [Ops.AudioGet] = Scopes.MediaControl, [Ops.AudioSet] = Scopes.MediaControl,
         [Ops.MediaGet] = Scopes.MediaControl, [Ops.MediaVolume] = Scopes.MediaControl, [Ops.AudioDevice] = Scopes.MediaControl,
-        [Ops.PowerAction] = Scopes.PowerControl,
+        [Ops.PowerAction] = Scopes.PowerControl, [Ops.SessionUnlock] = Scopes.Unlock,
         [Ops.ClipboardGet] = Scopes.ClipboardRw, [Ops.ClipboardSet] = Scopes.ClipboardRw,
         [Ops.ClipboardWatch] = Scopes.ClipboardRw, [Ops.InputText] = Scopes.ClipboardRw,
         [Ops.ScreenSources] = Scopes.ScreenView, [Ops.ScreenCapture] = Scopes.ScreenView,
@@ -178,6 +178,8 @@ public sealed class WsSession
                 (int)SessionStore.Lifetime.TotalSeconds, device.Scopes, _rt.Caps())));
             foreach (var a in _rt.Alerts.Active)
                 if (device.Has(Scopes.TelemetryRead)) await SendAsync(Envelope.Evt(Ops.AlertRaised, a));
+            if (device.Has(Scopes.Unlock) && _rt.Unlock.Locked)
+                await SendAsync(Envelope.Evt(Ops.SessionLock, new SessionLockEvt(true, _rt.Unlock.Available)));
         }
         catch (UnsupportedVersionException)
         {
@@ -231,6 +233,7 @@ public sealed class WsSession
                 Ops.MediaVolume => await MediaVolumeAsync(env.Body<AudioSetReq>()),
                 Ops.AudioDevice => await AudioDeviceAsync(env.Body<AudioDeviceSet>()),
                 Ops.PowerAction => Power(env.Body<PowerActionReq>()),
+                Ops.SessionUnlock => await UnlockAsync(env.Body<SessionUnlockReq>(), ct),
                 Ops.ClipboardGet => ClipboardGet(),
                 Ops.ClipboardSet => ClipboardSet(env.Body<ClipboardSet>()),
                 Ops.ClipboardWatch => ClipboardWatch(env.Body<ClipboardWatch>()),
@@ -344,6 +347,23 @@ public sealed class WsSession
         MediaSessions.SetDefaultDevice(r.Id);
         _rt.Audit.Write("audio.device", Device!.DeviceId, MediaSessions.Devices().FirstOrDefault(d => d.Id == r.Id)?.Name);
         return await MediaSessions.StatusAsync(_rt.Desktop.GetAudio());
+    }
+
+    private async Task<Empty> UnlockAsync(SessionUnlockReq r, CancellationToken ct)
+    {
+        var deviceId = Device!.DeviceId;
+        if (_rt.UnlockLimiter.IsBlocked(deviceId, out var retry))
+            throw new ProtocolException(ErrorCodes.RateLimited, $"çok fazla hatalı deneme; {Math.Max(1, (int)Math.Ceiling(retry.TotalMinutes))} dk sonra yeniden deneyin");
+        try { await _rt.Unlock.UnlockAsync(r.Password, ct); }
+        catch (ProtocolException e)
+        {
+            if (e.Code == ErrorCodes.WrongPassword) _rt.UnlockLimiter.RecordFailure(deviceId);
+            _rt.Audit.Write("session.unlock", deviceId, $"{RemoteAddress} {e.Code}", ok: false);
+            throw;
+        }
+        _rt.UnlockLimiter.Reset(deviceId);
+        _rt.Audit.Write("session.unlock", deviceId, RemoteAddress.ToString());
+        return new Empty();
     }
 
     private Empty Power(PowerActionReq r)

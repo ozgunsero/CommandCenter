@@ -41,6 +41,7 @@ fun AppRoot(graph: AppGraph, incoming: SharedFlow<Incoming>) {
         incoming.collect { item ->
             when (item) {
                 is Incoming.Link -> nav.navigate(Route.Pair(item.uri)) { launchSingleTop = true }
+                is Incoming.Unlock -> graph.unlockRequest.value = item.pcId
                 is Incoming.Share -> {
                     val active = graph.connections.state.value.let { (it as? com.seroteknoloji.commandcenter.net.ConnState.Connected)?.profile }
                         ?: graph.profiles.all().firstOrNull()
