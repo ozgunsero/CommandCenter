@@ -16,11 +16,8 @@ namespace CommandCenter.Agent.Services;
 
 public static class ThemeService
 {
-    public static void Apply(Window window, string theme)
-    {
-        if (window.Content is FrameworkElement root)
-            root.RequestedTheme = theme switch { "light" => ElementTheme.Light, "dark" => ElementTheme.Dark, _ => ElementTheme.Default };
-    }
+    /// <summary>Gündüz/gece seçimi ve renk teması birlikte uygulanır.</summary>
+    public static void Apply(Window window, string theme) => ThemePalettes.Apply(window, App.Runtime.Config.Palette, theme);
 }
 
 public static partial class WindowHelper

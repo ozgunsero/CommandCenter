@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -252,13 +253,18 @@ private fun SettingsSection(graph: AppGraph) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val theme by graph.settings.theme.collectAsState(initial = "system")
+    val palette by graph.settings.palette.collectAsState(initial = "brand")
     val monitor by graph.settings.monitor.collectAsState(initial = false)
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     UpdateCard(graph)
     SectionHeader("Ayarlar")
     FlatCard(Modifier.fillMaxWidth()) {
-        Text("Tema", style = MaterialTheme.typography.titleSmall)
+        Text("Renk teması", style = MaterialTheme.typography.titleSmall)
+        Text("Her tema gündüz (açık) ve gece (koyu) görünümüne uyar.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(Modifier.padding(top = 8.dp)) { PalettePicker(palette) { scope.launch { graph.settings.setPalette(it) } } }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        Text("Gündüz / gece", style = MaterialTheme.typography.titleSmall)
         listOf("system" to "Sistem", "light" to "Açık", "dark" to "Koyu").forEach { (k, label) ->
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(theme == k, role = Role.RadioButton) { scope.launch { graph.settings.setTheme(k) } },
                 verticalAlignment = Alignment.CenterVertically) {

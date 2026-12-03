@@ -415,17 +415,28 @@ private suspend fun power(graph: AppGraph, action: String) {
 
 @Composable
 private fun MacroCard(m: MacroInfo, progress: Float?, onRun: () -> Unit) {
-    val s = LocalStatus.current
-    val stripe = s.forRole(m.colorRole)
-    FlatCard(Modifier.fillMaxWidth().semantics { contentDescription = "Makro ${m.name}, ${m.stepCount} adım. Çalıştır" }, onClick = onRun) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(width = 4.dp, height = 28.dp).clip(RoundedCornerShape(2.dp)).background(stripe))
-            Spacer(Modifier.width(10.dp))
-            BrandIcon(BrandIconData.macro, size = 20.dp)
+    // Kart rengi PC'de makroya atanır; temadan bağımsız sabit tonlar (MacroColors). Nötrse düz kart.
+    val tone = com.seroteknoloji.commandcenter.ui.theme.MacroColors.of(m.colorRole, com.seroteknoloji.commandcenter.ui.theme.LocalDark.current)
+    val cs = MaterialTheme.colorScheme
+    val container = tone?.let { androidx.compose.ui.graphics.lerp(cs.surfaceContainer, it, 0.16f) } ?: cs.surfaceContainer
+    val border = tone?.copy(alpha = 0.55f) ?: cs.outlineVariant
+    androidx.compose.material3.OutlinedCard(
+        onClick = onRun,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Makro ${m.name}, ${m.stepCount} adım. Çalıştır" },
+        shape = RoundedCornerShape(12.dp),
+        colors = androidx.compose.material3.CardDefaults.outlinedCardColors(containerColor = container),
+        border = androidx.compose.foundation.BorderStroke(1.dp, border),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(width = 4.dp, height = 28.dp).clip(RoundedCornerShape(2.dp)).background(tone ?: cs.outline))
+                Spacer(Modifier.width(10.dp))
+                BrandIcon(BrandIconData.macro, size = 20.dp, tint = tone)
+            }
+            Text(m.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("${m.stepCount} adım" + if (m.hasCommandSteps) " · komut içerir" else "", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            if (progress != null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp), color = tone ?: cs.primary)
         }
-        Text(m.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 10.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text("${m.stepCount} adım" + if (m.hasCommandSteps) " · komut içerir" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (progress != null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
     }
 }
 

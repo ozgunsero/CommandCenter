@@ -88,13 +88,17 @@ public static class Ui
     public static Border Card(UIElement child) => new() { Style = (Style)Application.Current.Resources["CardStyle"], Child = child };
 
     /// <summary>Liste satırı: ikon, başlık/alt satır, sağda içerik.</summary>
-    public static Grid Row(string? icon, string title, string? subtitle, UIElement? trailing = null)
+    public static Grid Row(string? icon, string title, string? subtitle, UIElement? trailing = null) =>
+        RowWithLead(icon is null ? null : new BrandIcon { Icon = icon, Size = 20, VerticalAlignment = VerticalAlignment.Center }, title, subtitle, trailing);
+
+    /// <summary>Başında özel bir öğe (ör. renkli şerit + simge) olan satır.</summary>
+    public static Grid RowWithLead(UIElement? lead, string title, string? subtitle, UIElement? trailing = null)
     {
         var g = new Grid { ColumnSpacing = 12, MinHeight = 44, Padding = new Thickness(0, 6, 0, 6) };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        if (icon is not null) g.Children.Add(new BrandIcon { Icon = icon, Size = 20, VerticalAlignment = VerticalAlignment.Center });
+        if (lead is not null) g.Children.Add(lead);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(Strong(title));
         if (!string.IsNullOrEmpty(subtitle)) text.Children.Add(new TextBlock { Text = subtitle, Style = (Style)Application.Current.Resources["LabelStyle"], TextTrimming = TextTrimming.CharacterEllipsis });

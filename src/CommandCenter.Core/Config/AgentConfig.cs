@@ -28,6 +28,8 @@ public sealed class AgentConfig
 
     /// <summary>"system" | "light" | "dark"</summary>
     public string Theme { get; set; } = "system";
+    /// <summary>Renk teması (brand, ocean, forest, sunset, lavender, graphite); her biri açık/koyu uyumlu.</summary>
+    public string Palette { get; set; } = "brand";
     public bool StartMinimized { get; set; } = true;
 
     public List<AppEntry> Apps { get; set; } = [];

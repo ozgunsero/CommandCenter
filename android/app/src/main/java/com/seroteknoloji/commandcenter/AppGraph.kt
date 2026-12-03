@@ -48,6 +48,9 @@ private val Context.settingsStore by preferencesDataStore("settings")
 class SettingsRepository(private val context: Context) {
     private val themeKey = stringPreferencesKey("theme")
     private val monitorKey = booleanPreferencesKey("monitor")
+    private val paletteKey = stringPreferencesKey("palette")
+    val palette: Flow<String> = context.settingsStore.data.map { it[paletteKey] ?: "brand" }
+    suspend fun setPalette(v: String) = context.settingsStore.edit { it[paletteKey] = v }
     val theme: Flow<String> = context.settingsStore.data.map { it[themeKey] ?: "system" }
     val monitor: Flow<Boolean> = context.settingsStore.data.map { it[monitorKey] ?: false }
     suspend fun setTheme(v: String) = context.settingsStore.edit { it[themeKey] = v }

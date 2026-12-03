@@ -34,7 +34,17 @@ class MainActivity : FragmentActivity() {
         val graph = AppGraph.get(this)
         setContent {
             val theme by graph.settings.theme.collectAsState(initial = "system")
-            CommandCenterTheme(theme) { AppRoot(graph, incoming) }
+            val palette by graph.settings.palette.collectAsState(initial = "brand")
+            // Durum/gezinme çubuğu simgeleri uygulamanın gündüz/gece seçimine uysun (sistem koyu, uygulama açıksa okunmuyordu).
+            val dark = when (theme) { "light" -> false; "dark" -> true; else -> androidx.compose.foundation.isSystemInDarkTheme() }
+            androidx.compose.runtime.LaunchedEffect(dark) {
+                val t = android.graphics.Color.TRANSPARENT
+                enableEdgeToEdge(
+                    statusBarStyle = if (dark) androidx.activity.SystemBarStyle.dark(t) else androidx.activity.SystemBarStyle.light(t, t),
+                    navigationBarStyle = if (dark) androidx.activity.SystemBarStyle.dark(t) else androidx.activity.SystemBarStyle.light(t, t),
+                )
+            }
+            CommandCenterTheme(theme, palette) { AppRoot(graph, incoming) }
         }
         if (savedInstanceState == null) handle(intent)
     }

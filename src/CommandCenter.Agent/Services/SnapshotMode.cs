@@ -35,6 +35,9 @@ public static class SnapshotMode
                 new MacroDef { Id = "meeting", Name = "Toplantı modu", ColorRole = "active", Steps =
                     [new MacroStep { Type = "open_url", Url = "https://www.disneyplus.com/tr-tr/play/0123456789abcdef" }, new MacroStep { Type = "keys", Keys = "f" }, new MacroStep { Type = "audio", Volume = 30 }, new MacroStep { Type = "launch", AppId = "notepad" }, new MacroStep { Type = "keys", Keys = "win+up" }] },
                 new MacroDef { Id = "focus", Name = "Odak", ColorRole = "warn", Steps = [new MacroStep { Type = "media", Key = "play_pause" }, new MacroStep { Type = "wait", Ms = 500 }] },
+                new MacroDef { Id = "game", Name = "Oyun", ColorRole = "purple", Steps = [new MacroStep { Type = "keys", Keys = "win+g" }] },
+                new MacroDef { Id = "stop", Name = "Hepsini kapat", ColorRole = "critical", Steps = [new MacroStep { Type = "media", Key = "stop" }] },
+                new MacroDef { Id = "plain", Name = "Nötr örnek", ColorRole = "neutral", Steps = [new MacroStep { Type = "wait", Ms = 100 }] },
             ],
         };
         File.WriteAllText(Path.Combine(root, "config.json"), JsonSerializer.Serialize(cfg, ProtocolJson.Pretty));
@@ -93,6 +96,24 @@ public static class SnapshotMode
                 await Task.Delay(600);
             }
         }
+        // Renk temaları: her biri gece ve gündüz.
+        foreach (var pal in ThemePalettes.All)
+        {
+            foreach (var mode in new[] { "dark", "light" })
+            {
+                ThemePalettes.Apply(window, pal.Id, mode);
+                if (root is Microsoft.UI.Xaml.Controls.Panel bg)
+                    bg.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(mode == "dark" ? Windows.UI.Color.FromArgb(255, 0x20, 0x20, 0x20) : Windows.UI.Color.FromArgb(255, 0xF3, 0xF3, 0xF3));
+                foreach (var page in new[] { "overview", "apps" })
+                {
+                    window.Navigate(page);
+                    await Task.Delay(page == "overview" ? 1500 : 900);
+                    await SaveAsync(root, Path.Combine(outDir, $"palette-{pal.Id}-{page}-{mode}.png"));
+                }
+            }
+        }
+        ThemePalettes.Apply(window, "brand", "dark");
+
         // Geniş pencere: içerik menünün yanında kalmalı, sağa kayıp kırpılmamalı.
         root.RequestedTheme = ElementTheme.Dark;
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1900, 1000));

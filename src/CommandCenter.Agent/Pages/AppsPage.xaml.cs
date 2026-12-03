@@ -5,6 +5,7 @@ using CommandCenter.Core.Macros;
 using CommandCenter.Core.Transfers;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using Windows.Storage.Pickers;
 
@@ -19,8 +20,8 @@ public sealed partial class AppsPage : Page
         ("open_folder", "Klasör aç"), ("command", "Komut çalıştır (gelişmiş)"),
     ];
 
-    private static readonly (string Role, string Label)[] ColorRoles =
-        [("neutral", "Nötr"), ("active", "Mavi"), ("ok", "Yeşil"), ("warn", "Turuncu")];
+    /// <summary>Makro kartı renkleri (temadan bağımsız sabit tonlar; telefon da aynısını kullanır).</summary>
+    private static readonly (string Role, string Label)[] ColorRoles = MacroColors.Roles;
 
     private bool _loading;
 
@@ -181,6 +182,22 @@ public sealed partial class AppsPage : Page
     }
 
     // ── Makrolar ──────────────────────────────────────────────────────
+    /// <summary>Renk seçicide: renk dairesi + ad (renk yalnızca renkle anlatılmasın diye ad da yazılı).</summary>
+    private FrameworkElement ColorItem(string role, string label)
+    {
+        var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var c = MacroColors.Of(role, ActualTheme == ElementTheme.Dark);
+        sp.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
+        {
+            Width = 14, Height = 14, VerticalAlignment = VerticalAlignment.Center,
+            Fill = c is { } col ? new SolidColorBrush(col) : null,
+            Stroke = (Brush)Application.Current.Resources["ControlStrokeColorDefaultBrush"], StrokeThickness = c is null ? 1.5 : 0,
+        });
+        sp.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(sp, label);
+        return sp;
+    }
+
     private Grid MacroRow(MacroDef m)
     {
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -205,7 +222,16 @@ public sealed partial class AppsPage : Page
             }
         }));
         var cmd = m.Steps.Any(s => s.Type == "command") ? " · komut adımı içerir" : "";
-        return Ui.Row("macro", m.Name, $"{m.Steps.Count} adım: {string.Join(" → ", m.Steps.Take(4).Select(Describe))}{(m.Steps.Count > 4 ? " …" : "")}{cmd}", actions);
+        // Kartın rengi telefondaki gibi burada da görünsün: renkli şerit + simge.
+        var tone = MacroColors.Of(m.ColorRole, ActualTheme == ElementTheme.Dark);
+        var lead = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+        lead.Children.Add(new Border
+        {
+            Width = 4, Height = 28, CornerRadius = new CornerRadius(2),
+            Background = tone is { } t ? new SolidColorBrush(t) : (Brush)Application.Current.Resources["ControlStrokeColorDefaultBrush"],
+        });
+        lead.Children.Add(new BrandIcon { Icon = "macro", Size = 20, VerticalAlignment = VerticalAlignment.Center });
+        return Ui.RowWithLead(lead, m.Name, $"{m.Steps.Count} adım: {string.Join(" → ", m.Steps.Take(4).Select(Describe))}{(m.Steps.Count > 4 ? " …" : "")}{cmd} · {ColorRoles.FirstOrDefault(c => c.Role == m.ColorRole).Label ?? "Nötr"}", actions);
     }
 
     private static string Describe(MacroStep s) => s.Type switch
@@ -233,7 +259,9 @@ public sealed partial class AppsPage : Page
     {
         var steps = source.Steps.Select(Clone).ToList();
         var name = new TextBox { Header = "Kart adı", Text = source.Name, PlaceholderText = "örn. Toplantı modu" };
-        var color = new ComboBox { Header = "Kart rengi", ItemsSource = ColorRoles.Select(c => c.Label).ToList(), SelectedIndex = Math.Max(0, Array.FindIndex(ColorRoles, c => c.Role == source.ColorRole)) };
+        var color = new ComboBox { Header = "Kart rengi", MinWidth = 160 };
+        foreach (var (role, label) in ColorRoles) color.Items.Add(ColorItem(role, label));
+        color.SelectedIndex = Math.Max(0, Array.FindIndex(ColorRoles, c => c.Role == source.ColorRole));
         var stepsPanel = new StackPanel { Spacing = 8 };
         var error = new TextBlock { Foreground = ThemeBrushes.Get(this, "StatusCriticalBrush"), TextWrapping = TextWrapping.Wrap };
 

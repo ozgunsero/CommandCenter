@@ -74,6 +74,9 @@ public sealed partial class SettingsPage : Page
         _loading = true;
         var c = App.Runtime.Config;
         ThemeChoice.SelectedIndex = c.Theme switch { "light" => 1, "dark" => 2, _ => 0 };
+        if (PaletteChoice.Items.Count == 0)
+            foreach (var p in ThemePalettes.All) PaletteChoice.Items.Add(PaletteItem(p));
+        PaletteChoice.SelectedIndex = Math.Max(0, ThemePalettes.All.ToList().FindIndex(p => p.Id == c.Palette));
         StartMinimized.IsOn = c.StartMinimized;
         PcName.Text = c.PcName;
         Port.Value = c.Port;
@@ -221,6 +224,28 @@ public sealed partial class SettingsPage : Page
     {
         if (_loading) return;
         App.Runtime.ConfigStore.Update(f);
+    }
+
+    private void OnPaletteChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || PaletteChoice.SelectedIndex < 0) return;
+        var id = ThemePalettes.All[PaletteChoice.SelectedIndex].Id;
+        Save(c => c.Palette = id);
+        if (App.Current?.Window is { } w) ThemeService.Apply(w, App.Runtime.Config.Theme);
+    }
+
+    /// <summary>Seçicide tema adı ve o anki gündüz/gece çeşidinin iki rengi.</summary>
+    private FrameworkElement PaletteItem(ThemePalettes.Palette p)
+    {
+        var dark = ActualTheme == ElementTheme.Dark;
+        var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var dots = new Grid { Width = 26, Height = 18, VerticalAlignment = VerticalAlignment.Center };
+        dots.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 18, Height = 18, HorizontalAlignment = HorizontalAlignment.Left, Fill = new Microsoft.UI.Xaml.Media.SolidColorBrush(dark ? p.DarkPrimary : p.LightPrimary) });
+        dots.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 10, Height = 10, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Fill = new Microsoft.UI.Xaml.Media.SolidColorBrush(dark ? p.DarkAccent : p.LightAccent) });
+        sp.Children.Add(dots);
+        sp.Children.Add(new TextBlock { Text = p.Name, VerticalAlignment = VerticalAlignment.Center });
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(sp, p.Name);
+        return sp;
     }
 
     private void OnThemeChanged(object sender, SelectionChangedEventArgs e)

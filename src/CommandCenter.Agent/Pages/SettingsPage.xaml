@@ -35,8 +35,11 @@
                 <!-- ===== Genel ===== -->
                 <StackPanel x:Name="PanelGeneral" Spacing="4">
                     <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Görünüm" />
-                    <controls:SettingRow Icon="window" Header="Tema" Description="Uygulamanın açık ya da koyu görünümü">
-                        <ComboBox x:Name="ThemeChoice" SelectionChanged="OnThemeChanged" MinWidth="160" AutomationProperties.Name="Tema">
+                    <controls:SettingRow Icon="window" Header="Renk teması" Description="Vurgu renkleri; her tema gündüz ve gece görünümüne uyar">
+                        <ComboBox x:Name="PaletteChoice" SelectionChanged="OnPaletteChanged" MinWidth="200" AutomationProperties.Name="Renk teması" />
+                    </controls:SettingRow>
+                    <controls:SettingRow Icon="sleep" Header="Gündüz / gece" Description="Açık ya da koyu görünüm; 'Sistem ayarı' Windows'u izler">
+                        <ComboBox x:Name="ThemeChoice" SelectionChanged="OnThemeChanged" MinWidth="200" AutomationProperties.Name="Gündüz / gece">
                             <x:String>Sistem ayarı</x:String>
                             <x:String>Açık</x:String>
                             <x:String>Koyu</x:String>
