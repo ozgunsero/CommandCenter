@@ -11,7 +11,9 @@
         </Grid.RowDefinitions>
 
         <!-- Başlık + sekmeler (kaydırmada sabit kalır) -->
-        <StackPanel Padding="24,16,24,0" MaxWidth="980" HorizontalAlignment="Stretch">
+        <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="980" /></Grid.ColumnDefinitions>
+        <StackPanel Padding="24,16,24,0">
             <TextBlock Text="Ayarlar" Style="{StaticResource PageTitleStyle}" />
             <SelectorBar x:Name="Tabs" SelectionChanged="OnTabChanged" Margin="-8,4,0,0">
                 <SelectorBarItem x:Name="TabGeneral" Text="Genel" Tag="general" />
@@ -22,11 +24,13 @@
                 <SelectorBarItem x:Name="TabSecurity" Text="Güvenlik" Tag="security" />
             </SelectorBar>
         </StackPanel>
+        </Grid>
 
         <ScrollViewer x:Name="Scroller" Grid.Row="1" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
-            <!-- Dış kapsayıcı görünüm alanını doldurur; içerik en çok 980 px, ortada -->
+            <!-- Dış kapsayıcı görünüm alanını doldurur; içerik en çok 980 px, sola hizalı (diğer sayfalarla aynı) -->
             <Grid>
-            <Grid Padding="24,4,24,24" MaxWidth="980" HorizontalAlignment="Stretch">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="980" /></Grid.ColumnDefinitions>
+            <Grid Padding="24,4,24,24">
 
                 <!-- ===== Genel ===== -->
                 <StackPanel x:Name="PanelGeneral" Spacing="4">

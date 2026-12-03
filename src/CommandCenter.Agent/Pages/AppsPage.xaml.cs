@@ -223,6 +223,9 @@ public sealed partial class AppsPage : Page
         _ => s.Type,
     };
 
+    /// <summary>Snapshot modu: ilk makronun düzenleme penceresini açar (kapatılmayı beklemez).</summary>
+    internal void OpenFirstMacroEditorForSnapshot() { if (Cfg.Macros.FirstOrDefault() is { } m) _ = EditMacroAsync(m); }
+
     private async void OnAddMacroClick(object sender, RoutedEventArgs e) =>
         await EditMacroAsync(new MacroDef { Id = MakeId("makro", Cfg.Macros.Select(x => x.Id)), Name = "", ColorRole = "active" }, isNew: true);
 
@@ -253,19 +256,22 @@ public sealed partial class AppsPage : Page
         }
         add.Flyout = flyout;
 
-        var panel = new StackPanel { Spacing = 12, MinWidth = 520 };
+        // Sağda dikey kaydırma çubuğu için boşluk; genişlik iletişim kutusunun içine sığacak şekilde sabit.
+        var panel = new StackPanel { Spacing = 12, Width = 640, Padding = new Thickness(0, 0, 16, 0) };
         panel.Children.Add(name); panel.Children.Add(color);
         panel.Children.Add(new TextBlock { Text = "Adımlar (sırayla çalışır)", Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] });
         panel.Children.Add(stepsPanel);
         panel.Children.Add(add);
-        if (!Cfg.AllowCommandSteps) panel.Children.Add(Ui.Label("Komut adımları güvenlik nedeniyle kapalı; Ayarlar → Gelişmiş'ten açılabilir."));
+        if (!Cfg.AllowCommandSteps) panel.Children.Add(Ui.Label("Komut adımları güvenlik nedeniyle kapalı; Ayarlar → Güvenlik'ten açılabilir."));
         panel.Children.Add(error);
 
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = isNew ? "Yeni makro" : "Makroyu düzenle", Content = new ScrollViewer { Content = panel, MaxHeight = 560 },
+            XamlRoot = XamlRoot, Title = isNew ? "Yeni makro" : "Makroyu düzenle", Content = new ScrollViewer { Content = panel, MaxHeight = 560, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
             PrimaryButtonText = "Kaydet", CloseButtonText = "Vazgeç", DefaultButton = ContentDialogButton.Primary,
         };
+        // Varsayılan en çok 548 px; adım satırları (tür, değer, düğmeler) sığmıyor ve sağdaki düğmeler taşıyordu.
+        dialog.Resources["ContentDialogMaxWidth"] = 720.0;
         dialog.PrimaryButtonClick += (_, ev) =>
         {
             error.Text = Validate(name.Text, steps) ?? "";
@@ -323,9 +329,10 @@ public sealed partial class AppsPage : Page
         var s = steps[index];
         var g = new Grid { ColumnSpacing = 8 };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(170) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        // Düğme sütunu sabit: ilk satırda "yukarı" olmasa da değer kutuları hizalı kalsın.
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(76) });
 
         g.Children.Add(new TextBlock { Text = $"{index + 1}.", VerticalAlignment = VerticalAlignment.Center, Style = (Style)Application.Current.Resources["LabelStyle"] });
         var type = new TextBlock { Text = StepTypes.First(t => t.Type == s.Type).Label, VerticalAlignment = VerticalAlignment.Center };
@@ -346,7 +353,7 @@ public sealed partial class AppsPage : Page
         };
         Grid.SetColumn(editor, 2); g.Children.Add(editor);
 
-        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right };
         if (index > 0) tools.Children.Add(Ui.IconButton("", "Yukarı taşı", (_, _) => { (steps[index - 1], steps[index]) = (steps[index], steps[index - 1]); rerender(); }));
         tools.Children.Add(Ui.IconButton("", "Adımı sil", (_, _) => { steps.RemoveAt(index); rerender(); }));
         Grid.SetColumn(tools, 3); g.Children.Add(tools);

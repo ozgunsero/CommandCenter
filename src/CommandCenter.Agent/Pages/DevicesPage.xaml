@@ -4,8 +4,11 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:CommandCenter.Agent.Controls">
-    <ScrollViewer>
-        <StackPanel Padding="{StaticResource PagePadding}" MaxWidth="1100" HorizontalAlignment="Stretch">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
+        <!-- Dış Grid kaydırma alanının tam genişliğini alır; içerik en çok sütunun MaxWidth'i kadar, sola hizalı (menünün yanında boşluk kalmaz). -->
+        <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="1100" /></Grid.ColumnDefinitions>
+        <StackPanel Padding="{StaticResource PagePadding}" HorizontalAlignment="Stretch">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -70,5 +73,6 @@
                 <StackPanel x:Name="DeviceList" />
             </Border>
         </StackPanel>
+        </Grid>
     </ScrollViewer>
 </Page>

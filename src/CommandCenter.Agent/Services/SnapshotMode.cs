@@ -33,7 +33,7 @@ public static class SnapshotMode
             Macros =
             [
                 new MacroDef { Id = "meeting", Name = "Toplantı modu", ColorRole = "active", Steps =
-                    [new MacroStep { Type = "audio", Volume = 30 }, new MacroStep { Type = "launch", AppId = "notepad" }, new MacroStep { Type = "keys", Keys = "win+up" }] },
+                    [new MacroStep { Type = "open_url", Url = "https://www.disneyplus.com/tr-tr/play/0123456789abcdef" }, new MacroStep { Type = "keys", Keys = "f" }, new MacroStep { Type = "audio", Volume = 30 }, new MacroStep { Type = "launch", AppId = "notepad" }, new MacroStep { Type = "keys", Keys = "win+up" }] },
                 new MacroDef { Id = "focus", Name = "Odak", ColorRole = "warn", Steps = [new MacroStep { Type = "media", Key = "play_pause" }, new MacroStep { Type = "wait", Ms = 500 }] },
             ],
         };
@@ -75,6 +75,32 @@ public static class SnapshotMode
                 await Task.Delay(900);
                 await SaveAsync(root, Path.Combine(outDir, $"settings-{tab}-{(theme == ElementTheme.Dark ? "dark" : "light")}.png"));
             }
+            // Makro düzenleme penceresi (ContentDialog açılır katmanda olduğu için ayrıca yakalanır).
+            window.Navigate("apps");
+            await Task.Delay(1200);
+            if (window.CurrentPage is Pages.AppsPage apps)
+            {
+                apps.OpenFirstMacroEditorForSnapshot();
+                await Task.Delay(1200);
+                foreach (var popup in Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(root.XamlRoot))
+                {
+                    if (popup.Child is Microsoft.UI.Xaml.Controls.ContentDialog dlg)
+                    {
+                        await SaveAsync(dlg, Path.Combine(outDir, $"macro-editor-{(theme == ElementTheme.Dark ? "dark" : "light")}.png"));
+                        dlg.Hide();
+                    }
+                }
+                await Task.Delay(600);
+            }
+        }
+        // Geniş pencere: içerik menünün yanında kalmalı, sağa kayıp kırpılmamalı.
+        root.RequestedTheme = ElementTheme.Dark;
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1900, 1000));
+        foreach (var page in new[] { "apps", "overview", "settings" })
+        {
+            window.Navigate(page);
+            await Task.Delay(1500);
+            await SaveAsync(root, Path.Combine(outDir, $"wide-{page}.png"));
         }
     }
 

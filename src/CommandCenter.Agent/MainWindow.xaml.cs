@@ -68,6 +68,9 @@ public sealed partial class MainWindow : Window
         if (item is not null && !ReferenceEquals(Nav.SelectedItem, item)) Nav.SelectedItem = item;
     }
 
+    /// <summary>Şu an gösterilen sayfa (snapshot modu için).</summary>
+    internal object? CurrentPage => ContentFrame.Content;
+
     public void Navigate(string tag, bool startPairing = false, string? param = null)
     {
         var s = Sections.First(x => x.Tag == tag);
