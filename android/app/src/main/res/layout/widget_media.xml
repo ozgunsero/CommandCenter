@@ -9,10 +9,10 @@
     <LinearLayout android:id="@+id/w_open" android:layout_width="0dp" android:layout_height="match_parent"
         android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical">
         <TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textColor="@color/widget_text" android:textSize="15sp" android:textStyle="bold"
+            android:textColor="@color/widget_text" android:shadowColor="@color/widget_text_shadow" android:shadowRadius="3" android:shadowDy="1" android:textSize="15sp" android:textStyle="bold"
             android:maxLines="1" android:ellipsize="end" android:text="PC medya"/>
         <TextView android:id="@+id/w_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textColor="@color/widget_text2" android:textSize="13sp"
+            android:textColor="@color/widget_text2" android:shadowColor="@color/widget_text_shadow" android:shadowRadius="3" android:shadowDy="1" android:textSize="13sp"
             android:maxLines="1" android:ellipsize="end" android:text="PC'deki oynatıcıyı yönetir"/>
     </LinearLayout>
     <ImageButton android:id="@+id/w_prev" android:layout_width="44dp" android:layout_height="44dp"

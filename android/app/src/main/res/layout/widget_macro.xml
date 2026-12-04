@@ -9,6 +9,6 @@
     <ImageView android:id="@+id/w_macro_icon" android:layout_width="28dp" android:layout_height="28dp"
         android:src="@drawable/ic_w_macro" android:importantForAccessibility="no"/>
     <TextView android:id="@+id/w_macro_name" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:layout_marginTop="4dp" android:textColor="@color/widget_text" android:textSize="12sp"
+        android:layout_marginTop="4dp" android:textColor="@color/widget_text" android:shadowColor="@color/widget_text_shadow" android:shadowRadius="3" android:shadowDy="1" android:textSize="12sp"
         android:maxLines="2" android:ellipsize="end" android:gravity="center" android:text="Makro"/>
 </LinearLayout>

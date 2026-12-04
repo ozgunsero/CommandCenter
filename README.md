@@ -2,6 +2,10 @@
 
 Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlanıp uygulama başlatma, telemetri izleme ve dosya aktarımı yapan iki parçalı sistem.
 
+## Sürüm 1.0.1
+
+- Ana ekran widget'ları sıvı cam görünümünde (MagicOS Dinamik Sıvı Cam'a uygun): yuvarlak köşeler, duvar kâğıdını gösteren hafif koyu tonlu cam ve kenardan içe sönen ışık (üstte parlak, altta orta, yanlarda sönük). Arka plan `tools/widget-glass/glass9.py` ile üretilen 9-patch görseldir. Yazılar beyaz ve hafif gölgeli; önceki/sonraki düğmeleri yalnızca simgedir.
+
 ## Sürüm 1.0.0
 
 Telefon uygulamasını açmadan PC'yi ana ekrandan yönetmek için:

@@ -9,5 +9,5 @@
     <ImageView android:layout_width="28dp" android:layout_height="28dp" android:src="@drawable/ic_w_lock"
         android:importantForAccessibility="no"/>
     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp"
-        android:textColor="@color/widget_text" android:textSize="12sp" android:maxLines="1" android:text="Kilitle"/>
+        android:textColor="@color/widget_text" android:shadowColor="@color/widget_text_shadow" android:shadowRadius="3" android:shadowDy="1" android:textSize="12sp" android:maxLines="1" android:text="Kilitle"/>
 </LinearLayout>

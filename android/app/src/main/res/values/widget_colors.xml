@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Widget renkleri: berrak sıvı cam. Dolgu neredeyse şeffaf; duvar kâğıdı ve başlatıcı bulanıklığı (ör. MagicOS Dinamik Sıvı Cam)
+     içinden görünür. Her duvar kâğıdında okunsun diye yazılar beyaz ve koyu gölgeli. -->
 <resources>
-    <color name="widget_bg">#FFFFFFFF</color>
-    <color name="widget_text">#FF1B1D21</color>
-    <color name="widget_text2">#FF5B616B</color>
-    <color name="widget_brand">#FF1570DB</color>
-    <color name="widget_accent">#FFD9650B</color>
-    <color name="widget_button">#FFEEF1F5</color>
+    <color name="widget_bg">#14FFFFFF</color>
+    <color name="widget_glass_top">#38FFFFFF</color>
+    <color name="widget_glass_bottom">#14FFFFFF</color>
+    <color name="widget_glass_shine">#59FFFFFF</color>
+    <color name="widget_text">#FFFFFFFF</color>
+    <color name="widget_text2">#E6FFFFFF</color>
+    <color name="widget_text_shadow">#8C000000</color>
+    <color name="widget_brand">#FF2E9BFF</color>
+    <color name="widget_accent">#FFFF8A1F</color>
+    <color name="widget_button">#33FFFFFF</color>
 </resources>

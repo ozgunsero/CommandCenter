@@ -11,7 +11,7 @@
         <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/ic_w_power"
             android:importantForAccessibility="no"/>
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp"
-            android:textColor="@color/widget_text" android:textSize="12sp" android:maxLines="1" android:text="PC'yi aç"/>
+            android:textColor="@color/widget_text" android:shadowColor="@color/widget_text_shadow" android:shadowRadius="3" android:shadowDy="1" android:textSize="12sp" android:maxLines="1" android:text="PC'yi aç"/>
     </LinearLayout>
     <LinearLayout android:id="@+id/w_s_lock" android:layout_width="0dp" android:layout_height="match_parent"
         android:layout_weight="1" android:orientation="vertical" android:gravity="center"
@@ -19,7 +19,7 @@
         <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/ic_w_lock"
             android:importantForAccessibility="no"/>
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp"
-            android:textColor="@color/widget_text" android:textSize="12sp" android:maxLines="1" android:text="Kilitle"/>
+            android:textColor="@color/widget_text" android:shadowColor="@color/widget_text_shadow" android:shadowRadius="3" android:shadowDy="1" android:textSize="12sp" android:maxLines="1" android:text="Kilitle"/>
     </LinearLayout>
     <LinearLayout android:id="@+id/w_s_unlock" android:layout_width="0dp" android:layout_height="match_parent"
         android:layout_weight="1" android:orientation="vertical" android:gravity="center"
@@ -27,7 +27,7 @@
         <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/ic_w_unlock"
             android:importantForAccessibility="no"/>
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp"
-            android:textColor="@color/widget_text" android:textSize="12sp" android:maxLines="1" android:text="Kilit aç"/>
+            android:textColor="@color/widget_text" android:shadowColor="@color/widget_text_shadow" android:shadowRadius="3" android:shadowDy="1" android:textSize="12sp" android:maxLines="1" android:text="Kilit aç"/>
     </LinearLayout>
     <LinearLayout android:id="@+id/w_s_signin" android:layout_width="0dp" android:layout_height="match_parent"
         android:layout_weight="1" android:orientation="vertical" android:gravity="center"
@@ -35,6 +35,6 @@
         <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/ic_w_signin"
             android:importantForAccessibility="no"/>
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp"
-            android:textColor="@color/widget_text" android:textSize="12sp" android:maxLines="1" android:text="Giriş yap"/>
+            android:textColor="@color/widget_text" android:shadowColor="@color/widget_text_shadow" android:shadowRadius="3" android:shadowDy="1" android:textSize="12sp" android:maxLines="1" android:text="Giriş yap"/>
     </LinearLayout>
 </LinearLayout>

@@ -1,4 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-    <solid android:color="@color/widget_brand"/>
-</shape>
+<!-- Oynat düğmesi: mavi tonlu cam daire (yarı saydam dolgu, üstte ışık yansıması) -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <gradient android:angle="270" android:startColor="#992E9BFF" android:endColor="#661570DB"/>
+        </shape>
+    </item>
+    <item android:bottom="24dp">
+        <shape android:shape="oval">
+            <gradient android:angle="270" android:startColor="#59FFFFFF" android:endColor="#00FFFFFF"/>
+        </shape>
+    </item>
+</layer-list>
