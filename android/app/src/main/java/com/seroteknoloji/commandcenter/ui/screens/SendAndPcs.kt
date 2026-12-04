@@ -255,6 +255,7 @@ private fun SettingsSection(graph: AppGraph) {
     val theme by graph.settings.theme.collectAsState(initial = "system")
     val palette by graph.settings.palette.collectAsState(initial = "brand")
     val monitor by graph.settings.monitor.collectAsState(initial = false)
+    val mediaPanel by graph.settings.mediaPanel.collectAsState(initial = false)
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     UpdateCard(graph)
@@ -287,6 +288,23 @@ private fun SettingsSection(graph: AppGraph) {
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Switch(monitor, onCheckedChange = null)
+        }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(mediaPanel, role = Role.Switch) { on ->
+            scope.launch {
+                graph.settings.setMediaPanel(on)
+                if (on) {
+                    if (Build.VERSION.SDK_INT >= 33) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    com.seroteknoloji.commandcenter.notify.PcMediaService.start(context)
+                } else com.seroteknoloji.commandcenter.notify.PcMediaService.stop(context)
+            }
+        }, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Medya kontrolü bildirim panelinde", style = MaterialTheme.typography.bodyLarge)
+                Text("PC'de çalan, bildirim panelindeki medya oynatıcısında görünür. Telefonun ses tuşları PC'nin sesini değiştirir. Bağlantı açık kalır, bu yüzden pil kullanımı biraz artar.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(mediaPanel, onCheckedChange = null)
         }
         HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
         Text("Bu cihaz: ${graph.deviceName} · sürüm ${graph.updater.currentVersion} · protokol v1", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

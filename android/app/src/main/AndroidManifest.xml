@@ -70,6 +70,32 @@
                 android:value="Eşleşmiş PC'den sıcaklık/yük eşik uyarılarını almak için yerel ağ bağlantısını açık tutar" />
         </service>
 
+        <service
+            android:name=".notify.PcMediaService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Eşleşmiş PC'de çalan medyayı bildirim panelinde göstermek ve telefonun ses tuşlarıyla PC sesini değiştirmek için yerel ağ bağlantısını açık tutar" />
+        </service>
+
+        <service
+            android:name=".notify.PlayPauseTile"
+            android:exported="true"
+            android:icon="@drawable/ic_cc_media"
+            android:label="PC: Oynat/Duraklat"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+
+        <service
+            android:name=".notify.LockPcTile"
+            android:exported="true"
+            android:icon="@drawable/ic_cc_lock"
+            android:label="PC'yi kilitle"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+
         <receiver android:name=".update.InstallResultReceiver" android:exported="false" />
 
         <service

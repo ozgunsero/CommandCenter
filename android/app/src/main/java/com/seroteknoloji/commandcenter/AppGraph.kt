@@ -49,6 +49,9 @@ class SettingsRepository(private val context: Context) {
     private val themeKey = stringPreferencesKey("theme")
     private val monitorKey = booleanPreferencesKey("monitor")
     private val paletteKey = stringPreferencesKey("palette")
+    private val mediaPanelKey = booleanPreferencesKey("media_panel")
+    val mediaPanel: Flow<Boolean> = context.settingsStore.data.map { it[mediaPanelKey] ?: false }
+    suspend fun setMediaPanel(v: Boolean) = context.settingsStore.edit { it[mediaPanelKey] = v }
     val palette: Flow<String> = context.settingsStore.data.map { it[paletteKey] ?: "brand" }
     suspend fun setPalette(v: String) = context.settingsStore.edit { it[paletteKey] = v }
     val theme: Flow<String> = context.settingsStore.data.map { it[themeKey] ?: "system" }
@@ -80,6 +83,7 @@ class AppGraph private constructor(val context: Context) {
     fun start() {
         scope.launch {
             if (settings.monitor.first()) MonitorService.start(context)
+            if (settings.mediaPanel.first()) com.seroteknoloji.commandcenter.notify.PcMediaService.start(context)
             if (transfers.all().any { it.status.name in setOf("QUEUED", "SENDING") }) TransferWorker.kick(context)
         }
         // PC yeni bir APK sunuyorsa güncelleme önerisi.
