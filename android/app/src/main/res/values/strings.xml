@@ -2,4 +2,18 @@
 <resources>
     <string name="app_name">CommandCenter</string>
     <string name="share_to_pc">PC\'ye gönder</string>
+    <string name="widget_media">PC medya</string>
+    <string name="widget_media_desc">PC\'de çalanı gösterir; önceki, oynat/duraklat ve sonraki düğmeleri</string>
+    <string name="widget_lock">PC\'yi kilitle</string>
+    <string name="widget_lock_desc">Tek dokunuşla PC\'yi kilitler</string>
+    <string name="widget_wake">PC\'yi aç</string>
+    <string name="widget_wake_desc">Kapalı PC\'yi uyandırır</string>
+    <string name="widget_unlock">PC kilidini aç</string>
+    <string name="widget_unlock_desc">Parmak izinle PC\'nin kilidini açar</string>
+    <string name="widget_signin">PC\'de giriş yap</string>
+    <string name="widget_signin_desc">PC açılış ekranındaysa telefondan oturum açar</string>
+    <string name="widget_shortcuts">PC kısayolları</string>
+    <string name="widget_shortcuts_desc">PC\'yi aç, kilitle, kilidini aç ve giriş yap</string>
+    <string name="widget_macro">PC makrosu</string>
+    <string name="widget_macro_desc">Seçtiğin makroyu tek dokunuşla PC\'de çalıştırır</string>
 </resources>

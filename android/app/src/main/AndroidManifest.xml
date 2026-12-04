@@ -96,6 +96,50 @@
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
 
+        <receiver android:name=".notify.MediaWidget" android:exported="false" android:label="@string/widget_media">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_media_info" />
+        </receiver>
+
+        <receiver android:name=".notify.LockWidget" android:exported="false" android:label="@string/widget_lock">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_lock_info" />
+        </receiver>
+
+        <receiver android:name=".notify.ShortcutsWidget" android:exported="false" android:label="@string/widget_shortcuts">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_shortcuts_info" />
+        </receiver>
+
+        <receiver android:name=".notify.WakeWidget" android:exported="false" android:label="@string/widget_wake">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_wake_info" />
+        </receiver>
+
+        <receiver android:name=".notify.UnlockWidget" android:exported="false" android:label="@string/widget_unlock">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_unlock_info" />
+        </receiver>
+
+        <receiver android:name=".notify.SignInWidget" android:exported="false" android:label="@string/widget_signin">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_signin_info" />
+        </receiver>
+
+        <receiver android:name=".notify.MacroWidget" android:exported="false" android:label="@string/widget_macro">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_macro_info" />
+        </receiver>
+
+        <activity
+            android:name=".notify.MacroWidgetConfigActivity"
+            android:exported="true"
+            android:label="Makro seç"
+            android:excludeFromRecents="true"
+            android:taskAffinity="">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
+
         <receiver android:name=".update.InstallResultReceiver" android:exported="false" />
 
         <service

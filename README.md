@@ -2,6 +2,18 @@
 
 Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlanıp uygulama başlatma, telemetri izleme ve dosya aktarımı yapan iki parçalı sistem.
 
+## Sürüm 1.0.0
+
+Telefon uygulamasını açmadan PC'yi ana ekrandan yönetmek için:
+
+- **Ana ekran widget'ları:**
+  - *PC medya* (4×1): şu an çalan ve oynatıcı düğmeleri; panel denetimi açıkken canlı güncellenir.
+  - *PC kısayolları* (4×1): PC'yi aç, Kilitle, Kilit aç, Giriş yap.
+  - Ayrı 1×1'ler: *PC'yi aç*, *PC'yi kilitle*, *PC kilidini aç*, *PC'de giriş yap*.
+  - *PC makrosu* (1×1, büyütülebilir): eklerken PC'deki makrolardan biri seçilir, rengi PC'deki makro rengidir; dokununca uygulama açılmadan çalışır. Uzun basıp makro değiştirilebilir.
+  - Kilitle, medya ve makro arka planda çalışır; PC'yi aç, Kilit aç ve Giriş yap parmak izi için uygulamayı açıp işlemi başlatır.
+- **Düzeltme:** Uygulama kapalıyken kutucuğa ya da widget'a dokunulduğunda, arka plan hizmetleri açıksa oluşan çökme giderildi.
+
 ## Faz durumu
 
 | Faz | Kapsam | Durum |

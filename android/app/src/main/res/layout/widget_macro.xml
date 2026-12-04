@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ana ekran: seçilen PC makrosunu çalıştırır (1x1, yatay büyütülebilir) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_bg" android:clipToOutline="true"
+    android:orientation="vertical" android:gravity="center" android:padding="6dp"
+    android:contentDescription="Makro">
+    <ImageView android:id="@+id/w_macro_icon" android:layout_width="28dp" android:layout_height="28dp"
+        android:src="@drawable/ic_w_macro" android:importantForAccessibility="no"/>
+    <TextView android:id="@+id/w_macro_name" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:textColor="@color/widget_text" android:textSize="12sp"
+        android:maxLines="2" android:ellipsize="end" android:gravity="center" android:text="Makro"/>
+</LinearLayout>

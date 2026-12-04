@@ -17,6 +17,13 @@ import kotlinx.coroutines.launch
 /** Kutucuk işleri uygulama ömrü boyunca sürer (kutucuk hizmeti panel kapanınca bağlantıdan kopar). */
 private val tileScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+/** Bağlantıyı kısa süre tutar, [block]'u çalıştırır. Başarıda null, aksi halde kullanıcıya gösterilecek hata. */
+internal suspend fun runOnPc(graph: AppGraph, connectTimeoutMs: Long, block: suspend AppGraph.() -> Unit): String? =
+    graph.connections.hold {
+        if (graph.connections.awaitConnected(connectTimeoutMs) == null) "PC'ye bağlanılamadı"
+        else runCatching { graph.block() }.fold({ null }, { "PC'ye ulaşılamadı: ${it.message ?: "bilinmeyen hata"}" })
+    }
+
 /**
  * Hızlı Ayarlar kutucuğu: kısa süre bağlantı kurar, tek bir isteği gönderir, sonucu toast ile bildirir.
  * Kilit ekranında çalışmaz (PC'ye komut göndermek için telefonun açık olması gerekir).
@@ -36,13 +43,7 @@ abstract class PcActionTile : TileService() {
         val graph = AppGraph.get(app)
         qsTile?.apply { state = Tile.STATE_ACTIVE; updateTile() }
         tileScope.launch {
-            val msg = graph.connections.hold {
-                val c = graph.connections.awaitConnected(10_000)
-                when {
-                    c == null -> "PC'ye bağlanılamadı"
-                    else -> runCatching { graph.run() }.fold({ doneText }, { "PC'ye ulaşılamadı: ${it.message ?: "bilinmeyen hata"}" })
-                }
-            }
+            val msg = runOnPc(graph, 10_000) { run() } ?: doneText
             msg?.let { Toast.makeText(app, it, Toast.LENGTH_SHORT).show() }
             qsTile?.apply { state = Tile.STATE_INACTIVE; updateTile() }
         }

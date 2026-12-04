@@ -35,7 +35,10 @@ class CommandCenterApp : Application() {
         Notifier.createChannels(this)
         val graph = AppGraph.get(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) = graph.connections.setForeground(true)
+            override fun onStart(owner: LifecycleOwner) {
+                graph.connections.setForeground(true)
+                graph.startServicesOnce()
+            }
             override fun onStop(owner: LifecycleOwner) = graph.connections.setForeground(false)
         })
         graph.start()
@@ -80,10 +83,23 @@ class AppGraph private constructor(val context: Context) {
     val deviceName: String get() = android.provider.Settings.Global.getString(context.contentResolver, "device_name") ?: "${Build.MANUFACTURER} ${Build.MODEL}"
     val deviceModel: String get() = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 
+    private var servicesStarted = false
+
+    /**
+     * Ayarlarda açık olan ön plan hizmetlerini başlatır. Yalnızca uygulama görünürken çağrılır: süreç
+     * arka planda (widget, kutucuk) başladığında Android ön plan hizmetine izin vermez ve uygulama çöker.
+     */
+    fun startServicesOnce() {
+        if (servicesStarted) return
+        servicesStarted = true
+        scope.launch {
+            if (settings.monitor.first()) runCatching { MonitorService.start(context) }
+            if (settings.mediaPanel.first()) runCatching { com.seroteknoloji.commandcenter.notify.PcMediaService.start(context) }
+        }
+    }
+
     fun start() {
         scope.launch {
-            if (settings.monitor.first()) MonitorService.start(context)
-            if (settings.mediaPanel.first()) com.seroteknoloji.commandcenter.notify.PcMediaService.start(context)
             if (transfers.all().any { it.status.name in setOf("QUEUED", "SENDING") }) TransferWorker.kick(context)
         }
         // PC yeni bir APK sunuyorsa güncelleme önerisi.

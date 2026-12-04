@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ana ekran: PC kısayolları (4x1) — aç, kilitle, kilit aç, giriş yap -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_bg" android:clipToOutline="true"
+    android:orientation="horizontal" android:padding="6dp">
+    <LinearLayout android:id="@+id/w_s_wake" android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="1" android:orientation="vertical" android:gravity="center"
+        android:background="@drawable/widget_cell" android:contentDescription="PC'yi aç">
+        <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/ic_w_power"
+            android:importantForAccessibility="no"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp"
+            android:textColor="@color/widget_text" android:textSize="12sp" android:maxLines="1" android:text="PC'yi aç"/>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/w_s_lock" android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="1" android:orientation="vertical" android:gravity="center"
+        android:background="@drawable/widget_cell" android:contentDescription="Kilitle">
+        <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/ic_w_lock"
+            android:importantForAccessibility="no"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp"
+            android:textColor="@color/widget_text" android:textSize="12sp" android:maxLines="1" android:text="Kilitle"/>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/w_s_unlock" android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="1" android:orientation="vertical" android:gravity="center"
+        android:background="@drawable/widget_cell" android:contentDescription="Kilit aç">
+        <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/ic_w_unlock"
+            android:importantForAccessibility="no"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp"
+            android:textColor="@color/widget_text" android:textSize="12sp" android:maxLines="1" android:text="Kilit aç"/>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/w_s_signin" android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="1" android:orientation="vertical" android:gravity="center"
+        android:background="@drawable/widget_cell" android:contentDescription="Giriş yap">
+        <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/ic_w_signin"
+            android:importantForAccessibility="no"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp"
+            android:textColor="@color/widget_text" android:textSize="12sp" android:maxLines="1" android:text="Giriş yap"/>
+    </LinearLayout>
+</LinearLayout>

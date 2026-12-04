@@ -179,6 +179,7 @@ class PcMediaService : Service() {
             .build())
         if (s != null && System.currentTimeMillis() - volumeTouchedAt > 1_500) volume.currentVolume = stepsOf(volumeTarget(s).second)
         runCatching { NotificationManagerCompat.from(this).notify(ID_MEDIA, buildNotification(title, artist, app, playing)) }
+        runCatching { MediaWidget.push(this, if (connected) s else null, pcName) }
     }
 
     private fun buildNotification(title: String = "PC medya denetimi", text: String = "", sub: String = "", playing: Boolean = false) =

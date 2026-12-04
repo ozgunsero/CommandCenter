@@ -17,6 +17,7 @@ import com.seroteknoloji.commandcenter.ui.screens.HomeScreen
 import com.seroteknoloji.commandcenter.ui.screens.PairingScreen
 import com.seroteknoloji.commandcenter.ui.screens.ScannerScreen
 import com.seroteknoloji.commandcenter.ui.screens.WelcomeScreen
+import com.seroteknoloji.commandcenter.ui.screens.rememberWidgetActions
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.serialization.Serializable
 
@@ -37,11 +38,13 @@ fun AppRoot(graph: AppGraph, incoming: SharedFlow<Incoming>) {
     // Profil yükleninceye kadar bekle; ilk açılışta profil yoksa karşılama ekranı.
     val list = profiles ?: return
 
+    val widgetActions = rememberWidgetActions(graph, snackbar)
     LaunchedEffect(Unit) {
         incoming.collect { item ->
             when (item) {
                 is Incoming.Link -> nav.navigate(Route.Pair(item.uri)) { launchSingleTop = true }
                 is Incoming.Unlock -> graph.unlockRequest.value = item.pcId
+                is Incoming.WidgetAction -> widgetActions.run(item.kind)
                 is Incoming.Share -> {
                     val active = graph.connections.state.value.let { (it as? com.seroteknoloji.commandcenter.net.ConnState.Connected)?.profile }
                         ?: graph.profiles.all().firstOrNull()

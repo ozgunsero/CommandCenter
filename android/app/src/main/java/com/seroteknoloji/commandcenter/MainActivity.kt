@@ -22,6 +22,8 @@ sealed interface Incoming {
     data class Share(val uris: List<Uri>) : Incoming
     /** "PC kilitlendi" bildiriminden: o PC için kilit açma akışını başlat. */
     data class Unlock(val pcId: String) : Incoming
+    /** Ana ekran widget'ından: "wake" (PC'yi aç), "unlock" (kilit aç) ya da "signin" (açılış ekranında giriş). */
+    data class WidgetAction(val kind: String) : Incoming
 }
 
 /** FragmentActivity: BiometricPrompt (kilit açma şifresini parmak iziyle açmak) bunu gerektirir. */
@@ -62,6 +64,11 @@ class MainActivity : FragmentActivity() {
             lifecycleScope.launch { incoming.emit(Incoming.Unlock(pcId)) }
             return
         }
+        intent.getStringExtra(EXTRA_WIDGET)?.let { kind ->
+            intent.removeExtra(EXTRA_WIDGET)
+            lifecycleScope.launch { incoming.emit(Incoming.WidgetAction(kind)) }
+            return
+        }
         val item = when (intent.action) {
             Intent.ACTION_VIEW -> intent.dataString?.let { Incoming.Link(it) }
             Intent.ACTION_SEND -> (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else intent.getParcelableExtra(Intent.EXTRA_STREAM))
@@ -75,5 +82,6 @@ class MainActivity : FragmentActivity() {
 
     companion object {
         const val EXTRA_UNLOCK = "com.seroteknoloji.commandcenter.UNLOCK"
+        const val EXTRA_WIDGET = "com.seroteknoloji.commandcenter.WIDGET_ACTION"
     }
 }

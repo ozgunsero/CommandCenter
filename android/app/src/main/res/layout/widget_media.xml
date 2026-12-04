@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ana ekran: PC medya (şu an çalan + önceki / oynat-duraklat / sonraki) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_bg" android:clipToOutline="true"
+    android:orientation="horizontal" android:gravity="center_vertical"
+    android:paddingStart="16dp" android:paddingEnd="10dp">
+    <LinearLayout android:id="@+id/w_open" android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical">
+        <TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="@color/widget_text" android:textSize="15sp" android:textStyle="bold"
+            android:maxLines="1" android:ellipsize="end" android:text="PC medya"/>
+        <TextView android:id="@+id/w_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="@color/widget_text2" android:textSize="13sp"
+            android:maxLines="1" android:ellipsize="end" android:text="PC'deki oynatıcıyı yönetir"/>
+    </LinearLayout>
+    <ImageButton android:id="@+id/w_prev" android:layout_width="44dp" android:layout_height="44dp"
+        android:background="@drawable/widget_btn" android:src="@drawable/ic_w_prev" android:padding="11dp"
+        android:scaleType="fitCenter" android:contentDescription="Önceki parça"/>
+    <ImageButton android:id="@+id/w_play" android:layout_width="52dp" android:layout_height="52dp"
+        android:layout_marginStart="6dp" android:layout_marginEnd="6dp"
+        android:background="@drawable/widget_btn_primary" android:src="@drawable/ic_cc_play" android:padding="14dp"
+        android:scaleType="fitCenter" android:contentDescription="Oynat / duraklat"/>
+    <ImageButton android:id="@+id/w_next" android:layout_width="44dp" android:layout_height="44dp"
+        android:background="@drawable/widget_btn" android:src="@drawable/ic_w_next" android:padding="11dp"
+        android:scaleType="fitCenter" android:contentDescription="Sonraki parça"/>
+</LinearLayout>
