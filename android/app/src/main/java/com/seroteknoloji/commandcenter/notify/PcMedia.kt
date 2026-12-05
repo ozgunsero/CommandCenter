@@ -47,6 +47,9 @@ internal const val PcVolumeStep = 5
 internal fun volumeTarget(s: MediaStatus): Pair<Boolean, Int> =
     if (s.player != null) true to s.player.volume else false to s.system.volume
 
+/** Çalan parçanın kimliği (oynatıcı + başlık); kapatılan oynatıcı parça değişince geri gelir. */
+internal fun trackKey(s: MediaStatus?): String? = s?.now?.let { "${it.app}|${it.title}|${it.artist}" }
+
 internal fun stepsOf(volume: Int) = ((volume.coerceIn(0, 100) + PcVolumeStep / 2) / PcVolumeStep)
 
 /**
@@ -61,6 +64,9 @@ class PcMediaService : Service() {
     private var pcName: String? = null
     private var connected = false
     private var volumeJob: Job? = null
+    /** Kullanıcı oynatıcıyı kapattığında çalan parçanın anahtarı; parça değişince oynatıcı geri gelir. */
+    private var dismissedKey: String? = null
+    private var dismissedWhilePlaying = false
     /** Kullanıcı ses tuşuna bastıktan sonra kısa süre yoklamadaki eski değeri yok say. */
     private var volumeTouchedAt = 0L
 
@@ -84,13 +90,14 @@ class PcMediaService : Service() {
                 override fun onPause() = key("play_pause")
                 override fun onSkipToNext() = key("next")
                 override fun onSkipToPrevious() = key("prev")
-                override fun onStop() = key("play_pause")
+                // Bildirimdeki oynatıcı kapatılınca (kaydırma / X) yalnızca gizle; PC'de çalan sürsün.
+                override fun onStop() = dismiss()
             })
             setSessionActivity(openApp(this@PcMediaService))
             setPlaybackToRemote(volume)
-            isActive = true
+            isActive = false
         }
-        ServiceCompat.startForeground(this, ID_MEDIA, buildNotification(),
+        ServiceCompat.startForeground(this, ID_MEDIA, idleNotification(),
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
         // Hizmet açık kaldıkça bağlantıyı tut.
         scope.launch { graph.connections.hold { awaitCancellation() } }
@@ -111,6 +118,7 @@ class PcMediaService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_KEY -> intent.getStringExtra(EXTRA_KEY)?.let(::key)
+            ACTION_DISMISS -> dismiss()
         }
         return START_STICKY
     }
@@ -137,6 +145,12 @@ class PcMediaService : Service() {
         }
     }
 
+    private fun dismiss() {
+        dismissedKey = trackKey(last) ?: ""
+        dismissedWhilePlaying = last?.now?.status == "playing"
+        render()
+    }
+
     private fun sendVolume(steps: Int) {
         val s = last ?: return
         volume.currentVolume = steps
@@ -157,30 +171,46 @@ class PcMediaService : Service() {
         val s = last
         val now = s?.now
         val playing = now?.status == "playing"
-        val title = when {
-            !connected -> "Bağlantı bekleniyor"
-            now?.title != null -> now.title
-            else -> "Şu an çalan bir şey yok"
+        val key = trackKey(s)
+        // Yeni parça başladıysa ya da duraklatılmışken kapatılan parça yeniden çalıyorsa oynatıcı geri gelir.
+        if (dismissedKey != null && ((key != null && key != dismissedKey) || (playing && !dismissedWhilePlaying))) dismissedKey = null
+        val showPlayer = connected && now != null && dismissedKey == null
+        runCatching { MediaWidget.push(this, if (connected) s else null, pcName) }
+        if (!showPlayer) {
+            // Çalan yok ya da kullanıcı kapattı: medya kartı gizlenir, bağlantı için küçük sessiz bildirim kalır.
+            session.isActive = false
+            session.setPlaybackState(PlaybackStateCompat.Builder().setState(PlaybackStateCompat.STATE_NONE, 0, 0f).build())
+            runCatching { NotificationManagerCompat.from(this).notify(ID_MEDIA, idleNotification()) }
+            return
         }
-        val artist = if (connected) now?.artist.orEmpty() else ""
-        val app = listOfNotNull(pcName, if (connected) (now?.app ?: s?.player?.app) else null).joinToString(" · ")
+        session.isActive = true
+        val title = now?.title ?: "Bilinmeyen parça"
+        val artist = now?.artist.orEmpty()
+        val app = listOfNotNull(pcName, now?.app ?: s?.player?.app).joinToString(" · ")
         session.setMetadata(MediaMetadataCompat.Builder()
             .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
             .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, artist)
             .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, app)
             .build())
-        val actions = if (connected) PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or
-            PlaybackStateCompat.ACTION_PLAY_PAUSE or PlaybackStateCompat.ACTION_SKIP_TO_NEXT or
-            PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS else 0L
         session.setPlaybackState(PlaybackStateCompat.Builder()
-            .setActions(actions)
+            .setActions(PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or PlaybackStateCompat.ACTION_PLAY_PAUSE or
+                PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS or PlaybackStateCompat.ACTION_STOP)
             .setState(if (playing) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
                 PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, if (playing) 1f else 0f)
             .build())
         if (s != null && System.currentTimeMillis() - volumeTouchedAt > 1_500) volume.currentVolume = stepsOf(volumeTarget(s).second)
         runCatching { NotificationManagerCompat.from(this).notify(ID_MEDIA, buildNotification(title, artist, app, playing)) }
-        runCatching { MediaWidget.push(this, if (connected) s else null, pcName) }
     }
+
+    /** Medya kartı gizliyken hizmetin ön plan bildirimi: en düşük önem, durum çubuğunda simge yok. */
+    private fun idleNotification() = NotificationCompat.Builder(this, CHANNEL_IDLE)
+        .setSmallIcon(R.drawable.ic_cc_media)
+        .setContentTitle("PC medya denetimi hazır")
+        .setContentText(if (connected) "PC'de bir şey çalınca oynatıcı burada görünür" else "${pcName ?: "PC"} · bağlantı bekleniyor")
+        .setContentIntent(openApp(this))
+        .setSilent(true).setShowWhen(false)
+        .setPriority(NotificationCompat.PRIORITY_MIN)
+        .build()
 
     private fun buildNotification(title: String = "PC medya denetimi", text: String = "", sub: String = "", playing: Boolean = false) =
         NotificationCompat.Builder(this, CHANNEL_MEDIA)
@@ -189,7 +219,9 @@ class PcMediaService : Service() {
             .setContentText(text.ifEmpty { sub })
             .setSubText(if (text.isEmpty()) null else sub)
             .setContentIntent(openApp(this))
-            .setOngoing(true).setSilent(true).setShowWhen(false)
+            .setOngoing(playing).setSilent(true).setShowWhen(false)
+            .setDeleteIntent(PendingIntent.getService(this, 4, Intent(this, PcMediaService::class.java).setAction(ACTION_DISMISS),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
             .addAction(R.drawable.ic_cc_prev, "Önceki parça", keyIntent("prev", 1))
@@ -214,13 +246,20 @@ class PcMediaService : Service() {
 
     companion object {
         const val CHANNEL_MEDIA = "pc.media"
+        const val CHANNEL_IDLE = "pc.media.idle"
         const val ID_MEDIA = 12
+        private const val ACTION_DISMISS = "com.seroteknoloji.commandcenter.MEDIA_DISMISS"
         private const val ACTION_KEY = "com.seroteknoloji.commandcenter.MEDIA_KEY"
         private const val EXTRA_KEY = "key"
 
         fun createChannel(context: Context) = context.getSystemService(NotificationManager::class.java)
             .createNotificationChannel(NotificationChannel(CHANNEL_MEDIA, "PC medya denetimi", NotificationManager.IMPORTANCE_LOW)
                 .apply { description = "Bildirim panelinde PC'de çalanı ve oynatıcı düğmelerini gösterir"; setShowBadge(false) })
+            .also {
+                context.getSystemService(NotificationManager::class.java).createNotificationChannel(
+                    NotificationChannel(CHANNEL_IDLE, "PC medya denetimi (beklemede)", NotificationManager.IMPORTANCE_MIN)
+                        .apply { description = "Çalan bir şey yokken bağlantıyı açık tutan sessiz bildirim"; setShowBadge(false) })
+            }
 
         private fun openApp(context: Context) = PendingIntent.getActivity(context, 0,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)

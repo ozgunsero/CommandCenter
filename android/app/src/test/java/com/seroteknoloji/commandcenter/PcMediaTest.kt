@@ -25,6 +25,14 @@ class PcMediaTest {
         assertEquals("Şu an çalan bir şey yok" to "DEV", com.seroteknoloji.commandcenter.notify.widgetLines(MediaStatus(system = AudioState(50, false)), "DEV"))
     }
 
+    @Test fun trackKeyChangesWithTrack() {
+        val a = MediaStatus(now = com.seroteknoloji.commandcenter.protocol.NowPlaying("A", "X", "Spotify", "playing"), system = AudioState(50, false))
+        val b = a.copy(now = a.now!!.copy(title = "B"))
+        assertEquals(null, com.seroteknoloji.commandcenter.notify.trackKey(MediaStatus(system = AudioState(50, false))))
+        assertEquals(com.seroteknoloji.commandcenter.notify.trackKey(a), com.seroteknoloji.commandcenter.notify.trackKey(a.copy(now = a.now!!.copy(status = "paused"))))
+        assert(com.seroteknoloji.commandcenter.notify.trackKey(a) != com.seroteknoloji.commandcenter.notify.trackKey(b))
+    }
+
     @Test fun volumeRoundsToFiveSteps() {
         assertEquals(0, stepsOf(0)); assertEquals(8, stepsOf(41)); assertEquals(9, stepsOf(43)); assertEquals(20, stepsOf(100)); assertEquals(20, stepsOf(130))
     }
