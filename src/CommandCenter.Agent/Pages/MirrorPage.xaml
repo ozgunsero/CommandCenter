@@ -10,7 +10,7 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="1100" /></Grid.ColumnDefinitions>
         <StackPanel Padding="{StaticResource PagePadding}" HorizontalAlignment="Stretch">
             <TextBlock Text="Ekran yansıtma" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="Android telefonunuzun ekranını bu PC'de canlı izleyin. Telefonda uygulama ya da eşleştirme gerekmez." Style="{StaticResource LabelStyle}" TextWrapping="Wrap" />
+            <TextBlock Text="Android telefonunuzu bu PC'de canlı görün ve yönetin. Telefonda uygulama ya da eşleştirme gerekmez." Style="{StaticResource LabelStyle}" TextWrapping="Wrap" />
 
             <InfoBar x:Name="Problem" IsClosable="False" Margin="0,16,0,0">
                 <InfoBar.ActionButton>
@@ -56,13 +56,26 @@
                 </Border>
             </StackPanel>
 
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Yansıtırken" />
+            <StackPanel Spacing="4">
+                <controls:SettingRow Icon="touchpad" Header="Fare ve klavyeyle yönet" Description="Tıklama dokunmadır, klavye telefona yazar. Yansıtma sürerken telefonun ekranı açık kalır.">
+                    <ToggleSwitch x:Name="ControlSwitch" Toggled="OnSettingToggled" OnContent="Açık" OffContent="Kapalı" AutomationProperties.Name="Fare ve klavyeyle yönet" />
+                </controls:SettingRow>
+                <controls:SettingRow Icon="speaker" Header="Telefonun sesini bu PC'den çal" Description="Yansıtma sürerken telefonun hoparlörü susar; bildirim ve alarm sesleri de PC'den gelir. Android 11 ve üstü.">
+                    <ToggleSwitch x:Name="SoundSwitch" Toggled="OnSettingToggled" OnContent="Açık" OffContent="Kapalı" AutomationProperties.Name="Telefonun sesini bu PC'den çal" />
+                </controls:SettingRow>
+                <controls:SettingRow Icon="clipboard" Header="Metin panosunu paylaş" Description="Telefonda kopyalanan metin PC panosuna gelir. PC'deki metin telefona yalnızca pencerede Ctrl+V'ye basınca gider.">
+                    <ToggleSwitch x:Name="ClipboardSwitch" Toggled="OnSettingToggled" OnContent="Açık" OffContent="Kapalı" AutomationProperties.Name="Metin panosunu paylaş" />
+                </controls:SettingRow>
+            </StackPanel>
+
             <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Bilmeniz gerekenler" />
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel Spacing="6">
-                    <TextBlock TextWrapping="Wrap" Text="Yalnızca görüntü gelir: telefon bu PC'den yönetilmez, sesi aktarılmaz." />
-                    <TextBlock TextWrapping="Wrap" Text="Görüntü bu PC'de kalır ve kaydedilmez." />
-                    <TextBlock TextWrapping="Wrap" Text="Telefonun ekranı açık olmalı. Bankacılık ve parola ekranları gibi korumalı ekranlar siyah görünür." />
-                    <TextBlock TextWrapping="Wrap" Text="Pencerede F11 tam ekranı açar ve kapatır; Esc tam ekrandan çıkar." />
+                    <TextBlock TextWrapping="Wrap" Text="Sağ tık geri gider ve kapalı ekranı açar, orta tık ana ekrana döner, tekerlek kaydırır. Ctrl basılıyken sürüklemek iki parmakla yakınlaştırır." />
+                    <TextBlock TextWrapping="Wrap" Text="Klavyede yanlış harf çıkarsa penceredeki Diğer (…) menüsünden telefonda klavye düzenini seçin. Türkçe Android 14 ve üstü telefonlar düzeni kendisi bulur." />
+                    <TextBlock TextWrapping="Wrap" Text="Pencerede F11 tam ekranı açar ve kapatır, F6 klavyeyi telefondan pencerenin düğmelerine geçirir." />
+                    <TextBlock TextWrapping="Wrap" Text="Bankacılık ve parola ekranları gibi korumalı ekranlar siyah görünür. Görüntü ve ses bu PC'de kalır, kaydedilmez." />
                 </StackPanel>
             </Border>
         </StackPanel>

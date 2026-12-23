@@ -11,6 +11,11 @@ public static class MirrorGeometry
         return (videoWidth * scale, videoHeight * scale);
     }
 
+    /// <summary>Görüntü içindeki konum → telefonun görüntü noktası; dışarı taşan (sürüklerken) kenara sabitlenir.</summary>
+    public static MirrorPoint ToPhone(double x, double y, double shownWidth, double shownHeight, int videoWidth, int videoHeight) => new(
+        Math.Clamp((int)(x / shownWidth * videoWidth), 0, videoWidth - 1),
+        Math.Clamp((int)(y / shownHeight * videoHeight), 0, videoHeight - 1), videoWidth, videoHeight);
+
     /// <summary>Pencere ilk açılınca: çalışma alanının yüksekliğinin %80'i ya da genişliğinin %70'i.</summary>
     public static (int Width, int Height) InitialClient(int videoWidth, int videoHeight, int workWidth, int workHeight, int barHeight)
     {

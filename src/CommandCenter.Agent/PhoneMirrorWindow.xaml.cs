@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using CommandCenter.Agent.Host.Network;
 using CommandCenter.Agent.Services;
 using CommandCenter.PhoneMirror;
+using CommandCenter.PhoneMirror.Audio;
 using CommandCenter.PhoneMirror.Video;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -23,7 +24,7 @@ public sealed partial class PhoneMirrorWindow : Window
     private MirrorVideo? _video;
     private MirrorSession? _session;
     private (int W, int H) _size = (9, 20), _shaped = (9, 20);   // ilk kareye kadar sıradan bir telefon oranı
-    private bool _hasPicture, _closed;
+    private bool _hasPicture, _closed, _again;
     private DateTime _liveSince;
     private AdbBridge? _seenBy;
 
@@ -52,7 +53,9 @@ public sealed partial class PhoneMirrorWindow : Window
             FullBar.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(150) };
 
         _tick.Tick += (_, _) => OnTick();
-        _fullBarTimer.Tick += (_, _) => HideFullBar();
+        _fullBarTimer.Tick += (_, _) => { if (!FocusIsIn(FullBar)) HideFullBar(); };   // klavyeyle gezilirken çubuk kaybolmaz
+        _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); Toast.Visibility = Visibility.Collapsed; };
+        Activated += (_, e) => { if (e.WindowActivationState == WindowActivationState.Deactivated) _session?.Control?.ReleaseKeys(); };
         AppWindow.Changed += (_, e) => { if (e.DidPresenterChange || e.DidSizeChange) DispatcherQueue.TryEnqueue(Shape); };
         Root.ActualThemeChanged += (_, _) => UpdateCaptionTheme();
         Closed += OnClosed;
@@ -64,6 +67,7 @@ public sealed partial class PhoneMirrorWindow : Window
     {
         var work = DisplayArea.GetFromWindowId(owner.Id, DisplayAreaFallback.Nearest).WorkArea;
         AppWindow.Move(new PointInt32(work.X, work.Y));   // ölçek hedef ekranınki olsun
+        ReadSettings();
         var (w, h) = MirrorGeometry.InitialClient(_size.W, _size.H, work.Width, work.Height, BarPixels);
         var frame = Frame();
         (w, h) = (w + frame.Width, h + frame.Height);
@@ -75,20 +79,35 @@ public sealed partial class PhoneMirrorWindow : Window
 
     // ── Oturum ──────────────────────────────────────────────────────
 
-    private void Start()
+    private void Start() { if (Running.IsCompleted) Running = RunAsync(); }
+
+    /// <summary>Ayar değişti: süren yansıtma yeni ayarlarla yeniden kurulur. Kopuk pencere yeni ayarı "Yeniden bağlan"da alır.</summary>
+    public void Reconnect()
     {
-        if (!Running.IsCompleted) return;
-        _stop.Dispose();
-        _stop = new CancellationTokenSource();
-        _hasPicture = false;
-        Running = RunAsync(_stop.Token);
+        if (Running.IsCompleted) return;
+        _again = true;
+        _stop.Cancel();
     }
 
-    private async Task RunAsync(CancellationToken stop)
+    private async Task RunAsync()
+    {
+        do
+        {
+            _again = false;
+            _stop.Dispose();
+            _stop = new CancellationTokenSource();
+            _hasPicture = false;
+            await RunOnceAsync(_stop.Token);
+        } while (_again && !_closed);
+    }
+
+    private async Task RunOnceAsync(CancellationToken stop)
     {
         MirrorVideo? video = null;
+        MirrorAudio? audio = null;
         try
         {
+            ReadSettings();
             SetState(MirrorState.Preparing);
             App.Runtime.Audit.Write("mirror.start", null, PhoneName);
             var adb = App.Runtime.Adb?.AdbPath ?? throw new MirrorException(MirrorFailure.AdbMissing);
@@ -99,7 +118,14 @@ public sealed partial class PhoneMirrorWindow : Window
             SetSwapChain(video.SwapChain);
             ResizePicture();
 
-            var session = _session = new MirrorSession(new MirrorAdb(adb), Serial, MirrorOptions.For(Phones.Link(Serial)), video);
+            var link = Phones.Link(Serial);
+            if (_sound)
+            {
+                _audio = audio = new MirrorAudio(link) { Muted = _muted };
+                audio.Refused += () => DispatcherQueue.TryEnqueue(() => { if (ReferenceEquals(_audio, audio)) OnSoundRefused(); });
+            }
+            var session = _session = new MirrorSession(new MirrorAdb(adb), Serial, MirrorOptions.For(link) with { Control = _control, Clipboard = _clipboard }, video, audio);
+            session.Copied += OnCopied;
             session.StateChanged += s => DispatcherQueue.TryEnqueue(() => { if (ReferenceEquals(_session, session)) SetState(s); });
             await Task.Run(() => session.RunAsync(stop));
         }
@@ -112,9 +138,11 @@ public sealed partial class PhoneMirrorWindow : Window
         }
         finally
         {
-            (_session, _video) = (null, null);
+            (_session, _video, _audio) = (null, null, null);
+            _touching.Clear();
             if (!_closed) SetSwapChain(0);
             video?.Dispose();
+            audio?.Dispose();
         }
     }
 
@@ -123,6 +151,7 @@ public sealed partial class PhoneMirrorWindow : Window
         _closed = true;
         _tick.Stop();
         _fullBarTimer.Stop();
+        _toastTimer.Stop();
         SetSwapChain(0);
         _stop.Cancel();
     }
@@ -174,6 +203,7 @@ public sealed partial class PhoneMirrorWindow : Window
         };
         Failure.Visibility = State == MirrorState.Failed ? Visibility.Visible : Visibility.Collapsed;
         Picture.Visibility = picture ? Visibility.Visible : Visibility.Collapsed;
+        RenderPhoneBar();
     }
 
     private void ShowFailure(MirrorException e)
@@ -188,8 +218,10 @@ public sealed partial class PhoneMirrorWindow : Window
     private void OnPicture(int width, int height)
     {
         _size = (width, height);
+        var first = !_hasPicture;
         _hasPicture = true;
         Render();
+        if (first && _control && !FocusIsIn(PhoneButtons)) Stage.Focus(FocusState.Programmatic);   // hemen yazılabilsin
         Shape();
         FitPicture();
         StateChanged?.Invoke();
@@ -211,7 +243,8 @@ public sealed partial class PhoneMirrorWindow : Window
             Math.Max(work.X, Math.Min(x, work.X + work.Width - w)), Math.Max(work.Y, Math.Min(y, work.Y + work.Height - h)), w, h));
     }
 
-    private int BarPixels => (int)Math.Round(BarHeight * Scale);
+    /// <summary>Başlık çubuğu ve varsa alttaki telefon düğmeleri.</summary>
+    private int BarPixels => (int)Math.Round((HasPhoneBar ? 2 : 1) * BarHeight * Scale);
     private SizeInt32 Frame() => new(AppWindow.Size.Width - AppWindow.ClientSize.Width, AppWindow.Size.Height - AppWindow.ClientSize.Height);
 
     private void OnStageSizeChanged(object sender, SizeChangedEventArgs e) => FitPicture();
@@ -242,19 +275,14 @@ public sealed partial class PhoneMirrorWindow : Window
         AppWindow.SetPresenter(on ? AppWindowPresenterKind.FullScreen : AppWindowPresenterKind.Default);
         Bar.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         FullBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        if (on)
-        {
-            // Başlık çubuğu gizlenince odak boşta kalmasın; yoksa F11 ve Esc çalışmaz.
-            ShowFullBar();
-            Stage.IsTabStop = true;
-            Stage.Focus(FocusState.Programmatic);
-        }
-        else
-        {
-            HideFullBar();
-            FullScreenButton.Focus(FocusState.Programmatic);
-            Stage.IsTabStop = false;
-        }
+        if (on) ShowFullBar(); else HideFullBar();
+        var (from, to) = on ? (PhoneBar, FullBarSlot) : (FullBarSlot, PhoneBar);
+        from.Children.Remove(PhoneButtons);
+        to.Children.Add(PhoneButtons);
+        // Başlık çubuğu gizlenince odak boşta kalmasın; yoksa F11 ve Esc çalışmaz.
+        if (!on && !_control) FullScreenButton.Focus(FocusState.Programmatic);
+        RenderPhoneBar();
+        if (on || _control) Stage.Focus(FocusState.Programmatic);
     }
 
     private void ShowFullBar()
@@ -272,7 +300,15 @@ public sealed partial class PhoneMirrorWindow : Window
         FullBar.IsHitTestVisible = false;
     }
 
-    private void OnStagePointerMoved(object sender, PointerRoutedEventArgs e) { if (IsFullScreen) ShowFullBar(); }
+    private void OnStagePointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (!IsFullScreen) return;
+        // Telefon yönetilirken çubuk görüntünün önüne geçmesin: yalnızca üst kenarda ya da görüntünün dışında çıkar.
+        var overPicture = ReferenceEquals(e.OriginalSource, Picture) && e.GetCurrentPoint(Stage).Position.Y > 4;
+        if (!_control || !overPicture) ShowFullBar();
+    }
+
+    private void OnFullBarPointerMoved(object sender, PointerRoutedEventArgs e) { e.Handled = true; ShowFullBar(); }
     private void OnFullBarFocus(object sender, RoutedEventArgs e) { if (IsFullScreen) ShowFullBar(); }
     private void OnFullScreenClick(object sender, RoutedEventArgs e) => SetFullScreen(!IsFullScreen);
     private void OnFullScreenKey(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs e) { e.Handled = true; SetFullScreen(!IsFullScreen); }
@@ -286,6 +322,16 @@ public sealed partial class PhoneMirrorWindow : Window
     internal bool HasPicture => State == MirrorState.Live && _hasPicture;
     internal bool IsLandscape => _size.W > _size.H;
     internal void Retry() => Start();
+    internal MirrorPoint PointOf(double x, double y) => MirrorGeometry.ToPhone(x, y, 1, 1, _size.W, _size.H);
+
+    /// <summary>Görüntüdeki oransal noktanın ekrandaki yeri (fiziksel piksel).</summary>
+    internal PointInt32 OnScreen(double x, double y)
+    {
+        var p = Picture.TransformToVisual(null).TransformPoint(new(Picture.ActualWidth * x, Picture.ActualHeight * y));
+        var at = new PointInt32((int)(p.X * Scale), (int)(p.Y * Scale));
+        ClientToScreen(WinRT.Interop.WindowNative.GetWindowHandle(this), ref at);
+        return at;
+    }
 
     internal string Measure() =>
         $"{State}, telefon {_size.W}x{_size.H}, pencere {AppWindow.ClientSize.Width}x{AppWindow.ClientSize.Height}, alan {Stage.ActualWidth:0.#}x{Stage.ActualHeight:0.#}, görüntü {Picture.ActualWidth:0.#}x{Picture.ActualHeight:0.#} dip, ölçek {Scale}";
@@ -302,6 +348,8 @@ public sealed partial class PhoneMirrorWindow : Window
     }
 
     // ── Win32 ───────────────────────────────────────────────────────
+
+    [DllImport("user32.dll")] private static extern bool ClientToScreen(nint window, ref PointInt32 p);
 
     /// <summary>ISwapChainPanelNative (WinUI 3) XAML'e takas zincirini verir; 0 bağı koparır.</summary>
     private unsafe void SetSwapChain(nint swapChain)

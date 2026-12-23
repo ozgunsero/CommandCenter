@@ -21,10 +21,14 @@ public sealed partial class MirrorPage : Page
     // Ayar değişince AdbBridge yenisiyle değiştiği için olayına abone olunmaz, saniyede bir bakılır.
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private string _drawn = "";
+    private readonly bool _ready;
 
     public MirrorPage()
     {
         InitializeComponent();
+        var m = App.Runtime.Config.Mirror;
+        (ControlSwitch.IsOn, SoundSwitch.IsOn, ClipboardSwitch.IsOn) = (m.Control, m.Sound, m.Clipboard);
+        _ready = true;
         _timer.Tick += (_, _) => Refresh();
     }
 
@@ -39,6 +43,14 @@ public sealed partial class MirrorPage : Page
     {
         PhoneMirrors.Changed -= Refresh;
         _timer.Stop();
+    }
+
+    /// <summary>Açık yansıtmalar yeni ayarla kendiliğinden yeniden bağlanır.</summary>
+    private void OnSettingToggled(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        App.Runtime.ConfigStore.Update(c => (c.Mirror.Control, c.Mirror.Sound, c.Mirror.Clipboard) = (ControlSwitch.IsOn, SoundSwitch.IsOn, ClipboardSwitch.IsOn));
+        foreach (var w in PhoneMirrors.Windows) w.Reconnect();
     }
 
     private void Refresh() => Render(AdbView.Now());

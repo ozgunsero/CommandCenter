@@ -38,7 +38,7 @@ public partial class App : Application
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         Ui = DispatcherQueue.GetForCurrentThread();
-        Runtime = _snapshotDir is null ? new AgentRuntime() : SnapshotMode.CreateRuntime(_snapshotDir, usb: _snapshotPart == "mirror");
+        Runtime = _snapshotDir is null ? new AgentRuntime() : SnapshotMode.CreateRuntime(_snapshotDir, usb: _snapshotPart is "mirror" or "mirror-input");
         ActivityFeed.Attach(Runtime);
         Pages.TransfersPage.Attach(Runtime);
         if (_snapshotDir is null) Notifications.Initialize(ShowMainWindow);   // snapshot, kurulu uygulamanın bildirim kaydına dokunmasın
@@ -81,6 +81,7 @@ public partial class App : Application
             {
                 "phone" => SnapshotMode.CapturePhoneAsync(_window, _snapshotDir),
                 "mirror" => SnapshotMode.CaptureMirrorAsync(_window, _snapshotDir),
+                "mirror-input" => SnapshotMode.TryMirrorInputAsync(_snapshotDir),
                 _ => SnapshotMode.CaptureAsync(_window, _snapshotDir),
             });
             await ExitAsync();

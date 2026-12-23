@@ -4,7 +4,7 @@ Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlan�
 
 ## Sıradaki sürüm (yayımlanmadı)
 
-- **Ekran yansıtma (PC, sol menü):** Android telefonun canlı ekranı PC'de ayrı bir pencerede açılır; telefonla birlikte döner, boyutlandırılır, F11 ile tam ekran olur. Telefonda yalnızca USB hata ayıklama gerekir; uygulama ya da eşleştirme gerekmez. Şimdilik yalnızca görüntü: telefon PC'den yönetilmez, ses gelmez. (scrcpy sunucusu, Apache-2.0; bkz. [tasarım notu](docs/ekran-yansitma/tasarim.md) ve THIRD-PARTY-NOTICES.md.)
+- **Ekran yansıtma (PC, sol menü):** Android telefonun canlı ekranı PC'de ayrı bir pencerede açılır; telefonla birlikte döner, boyutlandırılır, F11 ile tam ekran olur. Telefonda yalnızca USB hata ayıklama gerekir; uygulama ya da eşleştirme gerekmez. Telefon PC'nin fare ve klavyesiyle yönetilir (Türkçe harfler dahil), sesi PC'den çalar (Android 11+), kopyalanan metin iki yönde taşınır; üçü de sayfadan ayrı ayrı kapatılabilir. (scrcpy sunucusu, Apache-2.0; bkz. [tasarım notu](docs/ekran-yansitma/tasarim.md) ve THIRD-PARTY-NOTICES.md.)
 
 ## Sürüm 1.5.1
 

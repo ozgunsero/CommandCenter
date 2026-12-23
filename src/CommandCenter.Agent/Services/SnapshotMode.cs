@@ -16,9 +16,10 @@ namespace CommandCenter.Agent.Services;
 /// <summary>
 /// Geliştirici modu: <c>CommandCenter.exe --snapshot &lt;klasör&gt;</c>. Geçici veri klasörü ve örnek verilerle
 /// her sayfayı açık/koyu temada PNG olarak kaydeder ve çıkar. Gerçek yapılandırmaya dokunmaz.
-/// Üçüncü değer <c>phone</c> ise yalnızca telefon düzeni sayfası, <c>mirror</c> ise ekran yansıtma (açık bir Android emülatörüyle) denenir.
+/// Üçüncü değer <c>phone</c> ise yalnızca telefon düzeni sayfası, <c>mirror</c> ise ekran yansıtma (açık bir Android emülatörüyle) denenir;
+/// <c>mirror-input</c> onu bir de gerçek fare ve klavye olaylarıyla dener.
 /// </summary>
-public static class SnapshotMode
+public static partial class SnapshotMode
 {
     public static AgentRuntime CreateRuntime(string outDir, bool usb = false)
     {
@@ -27,7 +28,8 @@ public static class SnapshotMode
         CommandCenter.Agent.Host.Logon.LogonRegistry.Dir = Path.Combine(root, "logon");   // gerçek "telefondan giriş" kaydı silinmesin
         var cfg = new AgentConfig
         {
-            PcName = "OZGUN-WS", Port = 47899, MdnsEnabled = false, UsbEnabled = usb, IncludeStartMenu = false,
+            PcName = "OZGUN-WS", Port = usb ? 47897 : 47899,   // yansıtma denemesi, aynı anda çalışan başka bir snapshot'la çakışmasın
+            MdnsEnabled = false, UsbEnabled = usb, IncludeStartMenu = false,
             Apps =
             [
                 new AppEntry { Id = "notepad", Name = "Not Defteri", Kind = "exe", Target = @"C:\Windows\System32\notepad.exe" },
@@ -112,6 +114,7 @@ public static class SnapshotMode
             return done();
         }
 
+        FakeClipboard();
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1240, 820));
         window.Navigate("mirror");
         await Task.Delay(1500);
@@ -146,7 +149,7 @@ public static class SnapshotMode
         string? serial = null;
         if (!await Until(() => (serial = App.Runtime.Adb?.Devices.FirstOrDefault(d => d.State == "device" && Phones.Link(d.Serial) == PhoneLink.Emulator)?.Serial) is not null, 20))
         {
-            Note("emülatör yok; yansıtma denenmedi");
+            Note($"emülatör yok; yansıtma denenmedi {App.Runtime.StartError}");
             return;
         }
         var adb = new MirrorAdb(App.Runtime.Adb!.AdbPath!);
@@ -181,6 +184,8 @@ public static class SnapshotMode
         Note(await Until(() => mirror.HasPicture, 30) ? $"ilk kare: {Environment.TickCount64 - started} ms" : "ilk kare 30 saniyede gelmedi");
         await Shot("02-canli");
         await SaveAsync(root, Path.Combine(outDir, "sayfa-canli.png"));
+        await ExerciseControlAsync(mirror, c => Shell(c), Note, Shot, outDir);
+        await Shell("am start -a android.settings.SETTINGS");
         await Shell("settings put system user_rotation 1");
         Note(await Until(() => mirror.IsLandscape, 10) ? "yatay: döndü" : "yatay: DÖNMEDİ");
         await Shot("03-yatay");

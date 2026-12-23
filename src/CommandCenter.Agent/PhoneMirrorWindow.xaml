@@ -12,10 +12,25 @@
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="F11" Invoked="OnFullScreenKey" />
             <KeyboardAccelerator Key="Escape" Invoked="OnEscapeKey" />
+            <KeyboardAccelerator Key="F6" Invoked="OnSwitchFocusKey" />
+            <KeyboardAccelerator Key="Up" Modifiers="Menu" Invoked="OnVolumeUpKey" />
+            <KeyboardAccelerator Key="Down" Modifiers="Menu" Invoked="OnVolumeDownKey" />
         </Grid.KeyboardAccelerators>
+        <Grid.Resources>
+            <!-- Tıklayınca klavye odağı telefonda kalır; klavyeyle (F6) yine ulaşılır. -->
+            <Style x:Key="PhoneButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Width" Value="44" />
+                <Setter Property="Height" Value="36" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="AllowFocusOnInteraction" Value="False" />
+            </Style>
+        </Grid.Resources>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- Başlık çubuğu: sürükleme alanı + tam ekran; sağdaki boşluk Windows'un pencere düğmeleri içindir. -->
@@ -44,9 +59,12 @@
 
         <!-- Görüntü alanı iki temada da koyudur; üstündeki yazılar bu yüzden hep koyu tema renklerini kullanır. -->
         <Grid x:Name="Stage" Grid.Row="1" RequestedTheme="Dark" Background="{ThemeResource MirrorStageBrush}"
-              PointerMoved="OnStagePointerMoved" SizeChanged="OnStageSizeChanged"
+              PointerMoved="OnStagePointerMoved" SizeChanged="OnStageSizeChanged" LostFocus="OnStageLostFocus"
+              PreviewKeyDown="OnStageKeyDown" PreviewKeyUp="OnStageKeyUp" UseSystemFocusVisuals="True"
               AutomationProperties.Name="Telefon ekranı">
-            <SwapChainPanel x:Name="Picture" HorizontalAlignment="Center" VerticalAlignment="Center" CompositionScaleChanged="OnPictureScaleChanged" />
+            <SwapChainPanel x:Name="Picture" HorizontalAlignment="Center" VerticalAlignment="Center" CompositionScaleChanged="OnPictureScaleChanged"
+                            PointerPressed="OnPicturePressed" PointerMoved="OnPictureMoved" PointerReleased="OnPictureReleased"
+                            PointerCanceled="OnPictureReleased" PointerCaptureLost="OnPictureReleased" PointerWheelChanged="OnPictureWheel" />
 
             <StackPanel x:Name="Waiting" MaxWidth="320" Margin="24" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <ProgressRing x:Name="WaitingRing" Width="32" Height="32" HorizontalAlignment="Center" />
@@ -68,17 +86,60 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- Tam ekranda fare kıpırdayınca görünür. -->
+            <!-- Kısa bilgi: kendiliğinden kaybolur. -->
+            <Border x:Name="Toast" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="16" Padding="12,8" CornerRadius="{StaticResource CardCornerRadius}"
+                    Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                    IsHitTestVisible="False" Visibility="Collapsed">
+                <TextBlock x:Name="ToastText" MaxWidth="320" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            </Border>
+
+            <!-- Tam ekranda fare kıpırdayınca, telefon yönetilirken üst kenara ya da görüntünün dışına gidince görünür. -->
             <Border x:Name="FullBar" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,16,0,0" Padding="16,6,8,6" CornerRadius="{StaticResource CardCornerRadius}"
                     Background="{ThemeResource SolidBackgroundFillColorBaseBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                    Opacity="0" IsHitTestVisible="False" Visibility="Collapsed">
+                    Opacity="0" IsHitTestVisible="False" Visibility="Collapsed" GotFocus="OnFullBarFocus" PointerMoved="OnFullBarPointerMoved">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <TextBlock x:Name="FullBarName" VerticalAlignment="Center" MaxWidth="280" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
-                    <Button x:Name="ExitFullScreenButton" Content="Tam ekrandan çık" Click="OnFullScreenClick" ToolTipService.ToolTip="F11 ya da Esc"
-                            GotFocus="OnFullBarFocus" />
-                    <Button Content="Durdur" Click="OnCloseClick" ToolTipService.ToolTip="Yansıtmayı durdur ve pencereyi kapat" GotFocus="OnFullBarFocus" />
+                    <Grid x:Name="FullBarSlot" />
+                    <Button x:Name="ExitFullScreenButton" Content="Tam ekrandan çık" Click="OnFullScreenClick" ToolTipService.ToolTip="F11 ya da Esc" />
+                    <Button Content="Durdur" Click="OnCloseClick" ToolTipService.ToolTip="Yansıtmayı durdur ve pencereyi kapat" />
                 </StackPanel>
             </Border>
+        </Grid>
+
+        <!-- Telefonun düğmeleri; tam ekranda FullBarSlot'a taşınır. -->
+        <Grid x:Name="PhoneBar" Grid.Row="2" Height="48" Visibility="Collapsed">
+            <StackPanel x:Name="PhoneButtons" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel.Resources>
+                    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+                </StackPanel.Resources>
+                <Button x:Name="BackButton" Style="{StaticResource PhoneButtonStyle}" Click="OnBackClick" ToolTipService.ToolTip="Geri (sağ tık)" AutomationProperties.Name="Geri">
+                    <FontIcon Glyph="&#xE72B;" FontSize="16" />
+                </Button>
+                <Button x:Name="HomeButton" Style="{StaticResource PhoneButtonStyle}" Click="OnHomeClick" ToolTipService.ToolTip="Ana ekran (orta tık)" AutomationProperties.Name="Ana ekran">
+                    <FontIcon Glyph="&#xE80F;" FontSize="16" />
+                </Button>
+                <Button x:Name="RecentButton" Style="{StaticResource PhoneButtonStyle}" Click="OnRecentClick" ToolTipService.ToolTip="Son uygulamalar" AutomationProperties.Name="Son uygulamalar">
+                    <FontIcon Glyph="&#xE7C4;" FontSize="16" />
+                </Button>
+                <Button x:Name="SoundButton" Style="{StaticResource PhoneButtonStyle}" Click="OnSoundClick">
+                    <FontIcon x:Name="SoundIcon" Glyph="&#xE767;" FontSize="16" />
+                </Button>
+                <Button x:Name="MoreButton" Style="{StaticResource PhoneButtonStyle}" ToolTipService.ToolTip="Diğer" AutomationProperties.Name="Diğer">
+                    <FontIcon Glyph="&#xE712;" FontSize="16" />
+                    <Button.Flyout>
+                        <MenuFlyout Placement="Top" Opening="OnMoreOpening">
+                            <MenuFlyoutItem Text="Bildirimleri aç" Click="OnNotificationsClick" />
+                            <MenuFlyoutItem Text="Ekranı döndür" Click="OnRotateClick" />
+                            <MenuFlyoutItem x:Name="ScreenPowerItem" Click="OnScreenPowerClick" />
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Text="Telefonun sesini yükselt" KeyboardAcceleratorTextOverride="Alt+↑" Click="OnVolumeUpClick" />
+                            <MenuFlyoutItem Text="Telefonun sesini azalt" KeyboardAcceleratorTextOverride="Alt+↓" Click="OnVolumeDownClick" />
+                            <MenuFlyoutSeparator x:Name="KeyboardSeparator" />
+                            <MenuFlyoutItem x:Name="KeyboardItem" Text="Telefonda klavye düzenini seç" Click="OnKeyboardSettingsClick" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
         </Grid>
     </Grid>
 </Window>

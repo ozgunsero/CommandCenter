@@ -13,6 +13,14 @@ public interface IMirrorSink
     void Packet(ReadOnlySpan<byte> h264, long ptsMicroseconds);
 }
 
+/// <summary>Telefonun sesi: 48 kHz, stereo, 16 bit PCM. Çağrılar tek sıradan gelir ve beklememelidir.</summary>
+public interface IMirrorAudio
+{
+    void Samples(ReadOnlySpan<byte> pcm);
+    /// <summary>Telefon sesini veremiyor (Android 10 ve öncesi ya da yakalama reddedildi); görüntü sürer.</summary>
+    void Unavailable();
+}
+
 internal readonly record struct ScrcpyHeader(bool IsSession, int Width, int Height, bool IsConfig, bool IsKeyFrame, long Pts, uint Size)
 {
     public const int Length = 12;
@@ -27,10 +35,11 @@ internal readonly record struct ScrcpyHeader(bool IsSession, int Width, int Heig
     }
 }
 
-/// <summary>scrcpy görüntü soketinin okuyucusu.</summary>
+/// <summary>scrcpy görüntü ve ses soketlerinin okuyucusu.</summary>
 internal static class ScrcpyStream
 {
     private const uint H264 = 0x68323634;      // "h264"
+    private const uint Raw = 0x00726177;       // "raw"
     private const uint MaxPacket = 64 << 20;   // scrcpy istemcisindeki sınır
     private const int MaxSide = 8192;
     private const int NameLength = 64;
@@ -87,7 +96,26 @@ internal static class ScrcpyStream
             }
         }
         finally { pool.Return(buf); }
-
-        static MirrorException Bad(string what) => new(MirrorFailure.ServerFailed, $"Beklenmeyen akış: {what}");
     }
+
+    /// <summary>Ses akışını bitene kadar okur. Telefon sesi veremiyorsa bunu bildirip normal döner.</summary>
+    public static async Task PumpAudioAsync(Stream s, IMirrorAudio audio, CancellationToken ct)
+    {
+        var header = new byte[ScrcpyHeader.Length];
+        await s.ReadExactlyAsync(header.AsMemory(0, 4), ct);
+        var codec = BinaryPrimitives.ReadUInt32BigEndian(header);
+        if (codec is 0 or 1) { audio.Unavailable(); return; }
+        if (codec != Raw) throw Bad($"ses codec 0x{codec:x8}");
+        var buf = new byte[64 << 10];   // sunucu en çok 4096 baytlık paket yollar
+        while (true)
+        {
+            await s.ReadExactlyAsync(header, ct);
+            var h = ScrcpyHeader.Parse(header);
+            if (h.IsSession || h.Size is 0 || h.Size > buf.Length) throw Bad($"ses paketi {h.Size}");
+            await s.ReadExactlyAsync(buf.AsMemory(0, (int)h.Size), ct);
+            if (!h.IsConfig) audio.Samples(buf.AsSpan(0, (int)h.Size));
+        }
+    }
+
+    internal static MirrorException Bad(string what) => new(MirrorFailure.ServerFailed, $"Beklenmeyen akış: {what}");
 }

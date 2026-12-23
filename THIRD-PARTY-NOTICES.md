@@ -55,3 +55,8 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 ```
+
+## NAudio — PC'de ses
+
+Ses düzeyi, ses çıkışı seçimi ve ekran yansıtmada telefonun sesinin çalınması NAudio (`NAudio.Wasapi` 3.3.0) ile yapılır.
+<https://naudio.github.io/NAudio/> — Copyright © Mark Heath 2026. MIT License: metni yukarıda, PhoneBox bölümündekiyle aynıdır.

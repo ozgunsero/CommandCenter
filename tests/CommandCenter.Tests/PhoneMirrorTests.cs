@@ -36,6 +36,16 @@ internal static class Wire
         return b;
     }
 
+    /// <summary>Telefonda kopyalanan metin (DeviceMessageWriter: tür 0, uzunluk, UTF-8).</summary>
+    public static byte[] Copied(string text)
+    {
+        var utf8 = System.Text.Encoding.UTF8.GetBytes(text);
+        var b = new byte[5 + utf8.Length];
+        BinaryPrimitives.WriteInt32BigEndian(b.AsSpan(1), utf8.Length);
+        utf8.CopyTo(b, 5);
+        return b;
+    }
+
     public static MemoryStream Stream(params byte[][] parts) => new(parts.SelectMany(p => p).ToArray());
 }
 
@@ -45,6 +55,13 @@ internal sealed class RecordingSink : IMirrorSink
     public readonly TaskCompletionSource FirstPacket = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public void Session(int width, int height) => Log.Add($"{width}x{height}");
     public void Packet(ReadOnlySpan<byte> h264, long pts) { Log.Add($"{pts}:{Convert.ToHexString(h264)}"); FirstPacket.TrySetResult(); }
+}
+
+internal sealed class RecordingAudio : IMirrorAudio
+{
+    public readonly List<string> Log = [];
+    public void Samples(ReadOnlySpan<byte> pcm) { lock (Log) Log.Add(Convert.ToHexString(pcm)); }
+    public void Unavailable() { lock (Log) Log.Add("yok"); }
 }
 
 public class PhoneMirrorProtocolTests
@@ -109,15 +126,49 @@ public class PhoneMirrorProtocolTests
     }
 
     [Fact]
-    public void ServerIsStartedForViewingOnly()
+    public async Task SoundIsPassedOnUntilTheStreamEnds()
     {
-        var c = ScrcpyServer.Command(0xAB, MirrorOptions.For(PhoneLink.Usb));
+        var audio = new RecordingAudio();
+        byte[] bytes = [.. "\0raw"u8, .. Wire.Packet([1, 2, 3, 4], 5), .. Wire.Packet([5, 6, 7, 8], 6)];
+        await Assert.ThrowsAsync<EndOfStreamException>(() => ScrcpyStream.PumpAudioAsync(new MemoryStream(bytes), audio, default));
+        Assert.Equal(["01020304", "05060708"], audio.Log);
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0, 0, 0, 0 })]
+    [InlineData(new byte[] { 0, 0, 0, 1 })]
+    public async Task PhoneWithoutSoundIsReportedAndNotAnError(byte[] bytes)
+    {
+        var audio = new RecordingAudio();
+        await ScrcpyStream.PumpAudioAsync(new MemoryStream(bytes), audio, default);
+        Assert.Equal(["yok"], audio.Log);
+    }
+
+    [Fact]
+    public async Task BrokenSoundStreamsAreRefused()
+    {
+        foreach (var bytes in new byte[][] { [.. "opus"u8], [.. "\0raw"u8, .. Wire.Session(8, 8)], [.. "\0raw"u8, .. Wire.Packet(new byte[70_000])] })
+            Assert.Equal(MirrorFailure.ServerFailed,
+                (await Assert.ThrowsAsync<MirrorException>(() => ScrcpyStream.PumpAudioAsync(new MemoryStream(bytes), new RecordingAudio(), default))).Failure);
+    }
+
+    [Fact]
+    public void ServerIsAskedOnlyForWhatIsSwitchedOn()
+    {
+        var o = MirrorOptions.For(PhoneLink.Usb);
+        var c = ScrcpyServer.Command(0xAB, o, audio: false);
         Assert.Equal(["shell", "CLASSPATH=/data/local/tmp/commandcenter-mirror-000000ab.jar", "app_process", "/", "com.genymobile.scrcpy.Server", ScrcpyServer.Version], c[..6]);
         Assert.Contains("scid=000000ab", c);
         Assert.Contains("control=false", c);
         Assert.Contains("audio=false", c);
         Assert.Contains("max_size=1920", c);
-        Assert.Contains("max_size=1280", ScrcpyServer.Command(1, MirrorOptions.For(PhoneLink.Wifi)));
+        Assert.Contains("max_size=1280", ScrcpyServer.Command(1, MirrorOptions.For(PhoneLink.Wifi), false));
+        foreach (var off in new[] { "keep_active=false", "power_on=false", "clipboard_autosync=false" }) Assert.Contains(off, c);
+
+        c = ScrcpyServer.Command(1, o with { Control = true }, audio: true);
+        foreach (var on in new[] { "control=true", "keep_active=true", "audio=true", "audio_codec=raw", "clipboard_autosync=false" }) Assert.Contains(on, c);
+        c = ScrcpyServer.Command(1, o with { Clipboard = true }, audio: false);   // pano kontrol kanalından geçer, telefonu uyandırmaz
+        foreach (var on in new[] { "control=true", "keep_active=false", "power_on=false", "clipboard_autosync=true" }) Assert.Contains(on, c);
         Assert.DoesNotContain(c, a => a.IndexOfAny([' ', ';', '\'', '"', '$', '&', '|']) >= 0);   // telefonun kabuğundan geçer
     }
 }
@@ -180,6 +231,15 @@ public class PhoneMirrorGeometryTests
     }
 
     [Fact]
+    public void ClickLandsOnTheSamePlaceOfThePhone()
+    {
+        Assert.Equal(new MirrorPoint(540, 1200, 1080, 2400), MirrorGeometry.ToPhone(200, 400, 400, 800, 1080, 2400));
+        Assert.Equal(new MirrorPoint(0, 0, 1080, 2400), MirrorGeometry.ToPhone(-30, -5, 400, 800, 1080, 2400));      // sürüklerken dışarı taştı
+        Assert.Equal(new MirrorPoint(1079, 2399, 1080, 2400), MirrorGeometry.ToPhone(400, 900, 400, 800, 1080, 2400));
+        Assert.Equal(new MirrorPoint(1079, 2399, 1080, 2400), new MirrorPoint(0, 0, 1080, 2400).Opposite);
+    }
+
+    [Fact]
     public void WindowOpensInsideTheWorkArea()
     {
         var (w, h) = MirrorGeometry.InitialClient(864, 1920, 2560, 1400, 40);
@@ -213,6 +273,11 @@ internal sealed class FakeAdb : IMirrorAdb
     public bool CloseAfterBytes;
     /// <summary>Doluysa sunucu bu satırı yazıp hemen çıkar.</summary>
     public string? Crash;
+    /// <summary>Görüntüden sonra beklenen soketler (ses, kontrol) ve ilk gönderilecekleri.</summary>
+    public byte[][] More = [];
+    public readonly MemoryStream Received = new();
+    /// <summary>/dev/uhid'e yazılabiliyor.</summary>
+    public bool Keyboard = true;
     private TcpListener? _listener;
 
     public Task<(int Code, string Output)> RunAsync(string serial, IReadOnlyList<string> args, CancellationToken ct)
@@ -227,6 +292,7 @@ internal sealed class FakeAdb : IMirrorAdb
                 _listener.Start();
                 return Task.FromResult((0, $"{((IPEndPoint)_listener.LocalEndpoint).Port}\r\n"));
             case "forward": _listener?.Stop(); break;
+            case "shell" when args[1].Contains("/dev/uhid"): return Task.FromResult(Keyboard ? (0, "yes\n") : (1, ""));
         }
         return Task.FromResult((0, ""));
     }
@@ -246,9 +312,22 @@ internal sealed class FakeAdb : IMirrorAdb
             for (var i = 0; Crash is not null || i < EarlyConnections; i++) (await _listener!.AcceptSocketAsync()).Dispose();
             using var s = await _listener!.AcceptSocketAsync();
             await s.SendAsync(new byte[] { 0 });
+            // Gerçek sunucu gibi: bütün soketler bağlanmadan görüntü başlamaz.
+            var more = new List<Socket>();
+            foreach (var _ in More) more.Add(await _listener!.AcceptSocketAsync());
+            for (var i = 0; i < More.Length; i++) await more[i].SendAsync(More[i]);
             await s.SendAsync(Bytes);
+            if (more.Count > 0) _ = ReceiveAsync(more[^1]);
             if (!CloseAfterBytes) await ServerStopped.Task;
+            more.ForEach(m => m.Dispose());
         }
+        catch (Exception ex) when (ex is SocketException or ObjectDisposedException) { }
+    }
+
+    private async Task ReceiveAsync(Socket s)
+    {
+        var buf = new byte[4096];
+        try { while (await s.ReceiveAsync(buf) is > 0 and var n) lock (Received) Received.Write(buf, 0, n); }
         catch (Exception ex) when (ex is SocketException or ObjectDisposedException) { }
     }
 
@@ -305,6 +384,57 @@ public class PhoneMirrorSessionTests
         s.PhoneGone();
         Assert.Equal(MirrorFailure.ConnectionLost, (await Assert.ThrowsAsync<MirrorException>(() => run.WaitAsync(TimeSpan.FromSeconds(10)))).Failure);
         Assert.Equal(MirrorState.Failed, states[^1]);
+    }
+
+    [Fact]
+    public async Task SoundControlAndClipboardRunBesideThePicture()
+    {
+        var adb = new FakeAdb { Bytes = Live, More = [[.. "\0raw"u8, .. Wire.Packet([1, 2, 3, 4])], Wire.Copied("ağ")] };
+        var (sink, audio) = (new RecordingSink(), new RecordingAudio());
+        var s = new MirrorSession(adb, "SERI", MirrorOptions.For(PhoneLink.Usb) with { Control = true, Clipboard = true }, sink, audio);
+        var copied = new TaskCompletionSource<string>();
+        s.Copied += t => copied.TrySetResult(t);
+        using var stop = new CancellationTokenSource();
+        var run = s.RunAsync(stop.Token);
+        Assert.Equal("ağ", await copied.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+        await sink.FirstPacket.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(s.Control!.HasKeyboard);
+        s.Control.Back();
+
+        byte[] expected = [.. ControlMessage.AddKeyboard(), 4, 0, 4, 1];
+        await Until(() => { lock (adb.Received) return adb.Received.Length >= expected.Length; });
+        Assert.Equal(expected, adb.Received.ToArray());
+        await Until(() => { lock (audio.Log) return audio.Log.Count == 1; });
+
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(TimeSpan.FromSeconds(10)));
+        s.Control.Back();   // oturum bitti: sessizce yok sayılır
+    }
+
+    [Fact]
+    public async Task PictureGoesOnWithoutSoundAndWithoutKeyboard()
+    {
+        var adb = new FakeAdb { Bytes = Live, More = [[0, 0, 0, 0], []], Keyboard = false };
+        var (sink, audio) = (new RecordingSink(), new RecordingAudio());
+        var s = new MirrorSession(adb, "SERI", MirrorOptions.For(PhoneLink.Usb) with { Control = true }, sink, audio);
+        using var stop = new CancellationTokenSource();
+        var run = s.RunAsync(stop.Token);
+        await sink.FirstPacket.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await Until(() => { lock (audio.Log) return audio.Log.Count == 1; });
+        Assert.False(s.Control!.HasKeyboard);
+        s.Control.KeyDown(0x1E, false, false, false);
+        s.Control.Back();
+        await Until(() => { lock (adb.Received) return adb.Received.Length >= 4; });
+        Assert.Equal([4, 0, 4, 1], adb.Received.ToArray());   // tuş gitmedi
+        Assert.False(run.IsCompleted);
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    private static async Task Until(Func<bool> done)
+    {
+        for (var i = 0; i < 500 && !done(); i++) await Task.Delay(20);
+        Assert.True(done());
     }
 
     [Fact]
