@@ -59,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -358,7 +359,8 @@ private fun WidgetScope.SendFiles() {
                         PickLabel(BrandIconData.folder, "Dosya", labels)
                     }
                 }
-                Note(buildString {
+                // Satır tam sığmıyorsa yarım görünmesin.
+                if (this@BoxWithConstraints.maxHeight >= 52.dp + 17.dp * LocalDensity.current.fontScale) Note(buildString {
                     append(if (target == null) "Önce bir PC ekleyin" else if (connected == null) "${target.pcName} bağlanınca gönderilir" else "Hedef: ${target.pcName}")
                     if (roomy) append(". Kesilen gönderim kaldığı yerden sürer. Fotoğraf ve videolar PC'de çekim tarihine göre klasörlenir. Galeriden 'Paylaş → PC'ye gönder' de kullanılabilir.")
                 }, Modifier.weight(1f, fill = false), maxLines = if (roomy) 6 else 1)

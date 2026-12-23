@@ -39,7 +39,8 @@ class MainActivity : FragmentActivity() {
             val palette by graph.settings.palette.collectAsState(initial = "brand")
             // Durum/gezinme çubuğu simgeleri uygulamanın gündüz/gece seçimine uysun (sistem koyu, uygulama açıksa okunmuyordu).
             val dark = when (theme) { "light" -> false; "dark" -> true; else -> androidx.compose.foundation.isSystemInDarkTheme() }
-            androidx.compose.runtime.LaunchedEffect(dark) {
+            // Döndürünce etkinlik yeniden kurulmaz ama çubuk simgeleri sistemin temasına döner; bu yüzden yönle birlikte yinelenir.
+            androidx.compose.runtime.LaunchedEffect(dark, androidx.compose.ui.platform.LocalConfiguration.current.orientation) {
                 val t = android.graphics.Color.TRANSPARENT
                 enableEdgeToEdge(
                     statusBarStyle = if (dark) androidx.activity.SystemBarStyle.dark(t) else androidx.activity.SystemBarStyle.light(t, t),
