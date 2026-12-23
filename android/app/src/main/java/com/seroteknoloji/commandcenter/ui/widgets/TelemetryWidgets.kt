@@ -252,8 +252,9 @@ private fun WidgetScope.NetworkWidget() {
         val scale = LocalDensity.current.fontScale
         val side = maxWidth >= 260.dp && maxHeight < 150.dp   // kısa ve geniş: çizgi değerlerin yanında
         val big = (maxHeight - pad * 2) / scale >= if (side) 68.dp else 100.dp
+        val titled = !side || (maxHeight - pad * 2) / scale >= 60.dp   // büyük yazıda başlık değil hızlar kalsın
         val values: @Composable () -> Unit = {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (titled || stale) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 BrandIcon(def.icon, size = 18.dp)
                 Text(def.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, modifier = Modifier.weight(1f))
                 if (stale) StatusPill("neutral", StaleText)
@@ -366,7 +367,7 @@ private fun WidgetScope.AlertsWidget() {
             }) {
             if (items.isEmpty()) {
                 StatusPill("ok", "Uyarı yok")
-                Text(none, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (room >= 36.dp * scale) Text(none, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else items.take(fit).forEach { (a, detail) -> AlertRow(a, detail.takeIf { room >= rowHeight }, Modifier.alpha(if (stale) StaleAlpha else 1f)) }
         }
         sheet?.let { withRules ->
