@@ -15,7 +15,6 @@ public sealed class AdbBridge : IDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly Lock _gate = new();
     private Dictionary<string, UsbDevice> _devices = [];
-    private Process? _tracker;
 
     public string? AdbPath { get; private set; }
     /// <summary>"ok" | "missing" | "error"</summary>
@@ -93,19 +92,23 @@ public sealed class AdbBridge : IDisposable
             RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
         };
         using var p = Process.Start(psi) ?? throw new InvalidOperationException("adb başlatılamadı");
-        _tracker = p;
-        SetStatus("ok", null);
-        await using var reg = ct.Register(() => { try { p.Kill(); } catch (Exception) { } });
-        var reader = p.StandardOutput;
-        var lenBuf = new char[4];
-        while (!ct.IsCancellationRequested)
+        try
         {
-            if (await ReadExactAsync(reader, lenBuf, ct) < 4) break;
-            var len = Convert.ToInt32(new string(lenBuf), 16);
-            var payload = new char[len];
-            if (len > 0 && await ReadExactAsync(reader, payload, ct) < len) break;
-            await OnDevicesAsync(adb, new string(payload), ct);
+            ExitJob.Add(p);
+            await using var reg = ct.Register(() => Kill(p)); // Dispose: iptal, süreci beklemeden kapatır
+            SetStatus("ok", null);
+            var reader = p.StandardOutput;
+            var lenBuf = new char[4];
+            while (!ct.IsCancellationRequested)
+            {
+                if (await ReadExactAsync(reader, lenBuf, ct) < 4) break;
+                var len = Convert.ToInt32(new string(lenBuf), 16);
+                var payload = new char[len];
+                if (len > 0 && await ReadExactAsync(reader, payload, ct) < len) break;
+                await OnDevicesAsync(adb, new string(payload), ct);
+            }
         }
+        finally { Kill(p); } // using yalnızca tutamacı bırakır; süreç kendiliğinden kapanmaz
         lock (_gate) _devices = [];
         Changed?.Invoke();
     }
@@ -144,14 +147,25 @@ public sealed class AdbBridge : IDisposable
         Changed?.Invoke();
     }
 
+    /// <summary>Yalnızca süreci kapatır, altındakileri değil: adb sunucusunu o başlatmış olabilir.</summary>
+    private static void Kill(Process p)
+    {
+        try { p.Kill(); } catch (Exception) { } // zaten kapanmış
+    }
+
+    /// <summary>
+    /// '\r' atlanır: adb.exe çıktıyı metin kipinde yazar ("\n" yerine "\r\n"), uzunluk öneki ise "\n" ile sayılmıştır.
+    /// Atlanmazsa listede telefon varken gelen her değişiklikte okuma kayar.
+    /// </summary>
     private static async Task<int> ReadExactAsync(StreamReader r, char[] buf, CancellationToken ct)
     {
         var read = 0;
         while (read < buf.Length)
         {
-            var n = await r.ReadAsync(buf.AsMemory(read), ct);
-            if (n == 0) break;
-            read += n;
+            var end = read + await r.ReadAsync(buf.AsMemory(read), ct);
+            if (end == read) break;
+            for (var i = read; i < end; i++)
+                if (buf[i] != '\r') buf[read++] = buf[i];
         }
         return read;
     }
@@ -176,9 +190,5 @@ public sealed class AdbBridge : IDisposable
         Changed?.Invoke();
     }
 
-    public void Dispose()
-    {
-        _cts.Cancel();
-        try { _tracker?.Kill(); } catch (Exception) { }
-    }
+    public void Dispose() => _cts.Cancel();
 }
