@@ -2,6 +2,10 @@
 
 Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlanıp uygulama başlatma, telemetri izleme ve dosya aktarımı yapan iki parçalı sistem.
 
+## Sıradaki sürüm (yayımlanmadı)
+
+- **Ekran yansıtma (PC, sol menü):** Android telefonun canlı ekranı PC'de ayrı bir pencerede açılır; telefonla birlikte döner, boyutlandırılır, F11 ile tam ekran olur. Telefonda yalnızca USB hata ayıklama gerekir; uygulama ya da eşleştirme gerekmez. Şimdilik yalnızca görüntü: telefon PC'den yönetilmez, ses gelmez. (scrcpy sunucusu, Apache-2.0; bkz. [tasarım notu](docs/ekran-yansitma/tasarim.md) ve THIRD-PARTY-NOTICES.md.)
+
 ## Sürüm 1.5.1
 
 Telefonun sayfaları artık PC'den diziliyor.

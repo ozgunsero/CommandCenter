@@ -10,7 +10,7 @@ public partial class App : Application
 {
     private readonly bool _startHidden;
     private readonly string? _snapshotDir;
-    private readonly bool _snapshotPhoneOnly;
+    private readonly string? _snapshotPart;
     private MainWindow? _window;
     private TrayService? _tray;
 
@@ -26,7 +26,7 @@ public partial class App : Application
         _startHidden = args.Contains("--background");
         var i = Array.IndexOf(args, "--snapshot");
         if (i >= 0 && i + 1 < args.Length) _snapshotDir = args[i + 1];
-        _snapshotPhoneOnly = i >= 0 && args.ElementAtOrDefault(i + 2) == "phone";
+        if (i >= 0) _snapshotPart = args.ElementAtOrDefault(i + 2);
         InitializeComponent();
         UnhandledException += (_, e) =>
         {
@@ -38,7 +38,7 @@ public partial class App : Application
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         Ui = DispatcherQueue.GetForCurrentThread();
-        Runtime = _snapshotDir is null ? new AgentRuntime() : SnapshotMode.CreateRuntime(_snapshotDir);
+        Runtime = _snapshotDir is null ? new AgentRuntime() : SnapshotMode.CreateRuntime(_snapshotDir, usb: _snapshotPart == "mirror");
         ActivityFeed.Attach(Runtime);
         Pages.TransfersPage.Attach(Runtime);
         if (_snapshotDir is null) Notifications.Initialize(ShowMainWindow);   // snapshot, kurulu uygulamanın bildirim kaydına dokunmasın
@@ -77,7 +77,12 @@ public partial class App : Application
         if (_snapshotDir is not null)
         {
             _window.Activate();
-            if (_snapshotPhoneOnly) await SnapshotMode.CapturePhoneAsync(_window, _snapshotDir); else await SnapshotMode.CaptureAsync(_window, _snapshotDir);
+            await (_snapshotPart switch
+            {
+                "phone" => SnapshotMode.CapturePhoneAsync(_window, _snapshotDir),
+                "mirror" => SnapshotMode.CaptureMirrorAsync(_window, _snapshotDir),
+                _ => SnapshotMode.CaptureAsync(_window, _snapshotDir),
+            });
             await ExitAsync();
             return;
         }
@@ -108,6 +113,7 @@ public partial class App : Application
         IsExiting = true;
         _tray?.Dispose();
         Notifications.Shutdown();
+        await PhoneMirrors.CloseAllAsync();
         await Runtime.DisposeAsync();
         _window?.Close();
         Exit();
