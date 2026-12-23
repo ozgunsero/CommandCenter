@@ -2,6 +2,20 @@
 
 Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlanıp uygulama başlatma, telemetri izleme ve dosya aktarımı yapan iki parçalı sistem.
 
+## Sürüm 1.5.0
+
+Telefon uygulaması baştan düzenlendi: bütün sayfalar widget'lardan oluşuyor ve uygulama yatayda da rahat kullanılıyor.
+
+- **Widget'lı sayfalar:** Panel, Kontrol, Ekran ve Gönder sayfaları kaydırmadan ekrana sığan bir ızgaradır. Dikey ve yatayın kendi yerleşimi vardır; döndürünce yazılan metin, canlı önizleme ve süren makro kaybolmaz.
+- **Güç her zaman elinizin altında:** Güç, kilit açma, Windows'ta giriş ve PC'yi açma widget'lardan bağımsızdır; her sayfanın üstündeki **Güç** düğmesindedir.
+- **Yatay kullanım:** Sekmeler yatayda yana geçer, göstergeler tek sırada görünür. Yazarken metin alanı klavyenin üstündeki bütün yeri kaplar.
+- **Ekran önizleme** tam sayfa büyütülebilir; iki parmakla yakınlaştırılır, çift dokunarak sıfırlanır.
+- **Makrolar** çalışırken adımını gösterir ("Adım 3/6"); bağlantı koparsa sonucun alınamadığını söyler.
+- **Uygulamalar** basılı tutup sürükleyerek ya da oklarla sıralanır.
+- **Düzeltmeler:** PC yanıt vermezse ekran donuk kalmaz, hata görünür ve denemeye devam edilir. Canlı pano izlerken uzun metnin yalnızca başı kopyalanmıyor. Ses ve kural kaydetme hataları artık görünüyor.
+
+Widget'ların PC ana ekranından dizilmesi sonraki sürümlerde gelecek; altyapısı bu sürümde hazır.
+
 ## Sürüm 1.0.2
 
 - Bildirim panelindeki PC oynatıcısını kapatmak artık PC'de çalan videoyu/müziği durdurmuyor; yalnızca oynatıcı gizlenir ve yeni parça başlayınca geri gelir.
