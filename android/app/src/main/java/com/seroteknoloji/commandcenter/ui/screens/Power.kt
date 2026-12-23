@@ -5,25 +5,19 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -43,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -65,6 +58,7 @@ import com.seroteknoloji.commandcenter.ui.components.StatusPill
 import com.seroteknoloji.commandcenter.ui.icons.BrandIcon
 import com.seroteknoloji.commandcenter.ui.icons.BrandIconData
 import com.seroteknoloji.commandcenter.ui.icons.BrandIconDef
+import com.seroteknoloji.commandcenter.ui.shell.MenuSheetHeader
 import com.seroteknoloji.commandcenter.ui.theme.LocalStatus
 
 /** Güç komutları: widget düzeninden bağımsızdır; kabuktaki sabit Güç düğmesinden açılır. */
@@ -128,7 +122,7 @@ fun powerPanel(connected: Boolean, locked: Boolean?, scopes: List<String>, caps:
 /** Kabuktaki Güç düğmesine basınca alttan kayarak açılan menü. Akışlar [PcActions]'ta yaşar: pencere kapansa da sürer. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PowerSheet(graph: AppGraph, actions: PcActions, state: ConnState, profile: PcProfile?, locked: Boolean?, onOpenPcs: () -> Unit) {
+fun PowerSheet(graph: AppGraph, actions: PcActions, state: ConnState, profile: PcProfile?, locked: Boolean?, onOpenSettings: () -> Unit) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(actions.open) {
@@ -165,11 +159,8 @@ fun PowerSheet(graph: AppGraph, actions: PcActions, state: ConnState, profile: P
             }
         }
 
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Güç · ${profile.pcName}", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).semantics { heading() })
+        MenuSheetHeader("Güç · ${profile.pcName}", "Güç penceresini kapat", actions::close) {
             if (c != null && locked == true) StatusPill("warn", "Kilitli") else stateLabel(state).let { (role, label) -> StatusPill(role, label) }
-            IconButton(onClick = actions::close) { Icon(Icons.Filled.Close, "Güç penceresini kapat") }
         }
         BoxWithConstraints {
             // 2×4 kart: dikeyde iki sütun, yatayda dört. Çiftler dikeyde yan yana, yatayda alt alta durur.
@@ -185,12 +176,12 @@ fun PowerSheet(graph: AppGraph, actions: PcActions, state: ConnState, profile: P
                 if (c == null && results.isEmpty()) {
                     if (profile.wakeMac != null) Text(
                         if (profile.routerUrl != null) "PC kapalıysa modem üzerinden uyandırılır; evde ya da dışarıda çalışır."
-                        else "PC kapalıysa uyandırır (yalnızca aynı ağdayken). Dışarıdan açmak için PC'ler → Ayrıntılar → Uzaktan açma.", style = small, color = muted)
+                        else "PC kapalıysa uyandırır (yalnızca aynı ağdayken). Dışarıdan açmak için Tümü → PC ayarları → Uzaktan açma.", style = small, color = muted)
                     if (usable(PanelAction.SignIn))
                         Text("PC açılış ekranında bekliyorsa (yeniden başladıysa) oturumu buradan açabilirsiniz.", style = small, color = muted)
                 }
                 panel.notes.forEach { Text(it, style = small, color = muted) }
-                if (c == null && profile.wakeMac == null) OutlinedButton(onClick = { actions.close(); onOpenPcs() }, Modifier.heightIn(min = 48.dp)) { Text("PC ayarlarını aç") }
+                if (c == null && profile.wakeMac == null) OutlinedButton(onClick = { actions.close(); onOpenSettings() }, Modifier.heightIn(min = 48.dp)) { Text("PC ayarlarını aç") }
 
                 if (flow.stored) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Windows şifresi bu telefonda parmak izinizle korunuyor.", style = small, color = muted, modifier = Modifier.weight(1f))

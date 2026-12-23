@@ -187,3 +187,7 @@ public sealed record ScreenStreamEnded(int StreamId, string Reason);
 public sealed record UpdateInfo(PcUpdateInfo Pc, AndroidUpdateInfo? Android);
 public sealed record PcUpdateInfo(string Current, string? Latest, bool UpdateAvailable, long? CheckedAt);
 public sealed record AndroidUpdateInfo(string Version, long Size, string Sha256, string Url, string? Notes);
+
+// ── Telefon düzeni ───────────────────────────────────────────────────
+/// <summary>Bu PC'nin telefon düzeni. Değişince telefona gövdesiz <c>layout.changed</c> gider, telefon yeniden ister.</summary>
+public sealed record LayoutState(Layout.LayoutDoc Layout);

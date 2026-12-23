@@ -7,13 +7,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
@@ -30,12 +26,14 @@ private val Gap = 8.dp
  * aynı kompozisyonda kalır (kimliğiyle eşlenir), yalnızca yeri ve boyu değişir: yazılan metin ya da canlı yayın kaybolmaz.
  */
 @Composable
-fun WidgetPage(page: PageSpec, graph: AppGraph, state: ConnState, snackbar: SnackbarHostState, modifier: Modifier = Modifier) {
-    var expandedId by rememberSaveable(page.id) { mutableStateOf<String?>(null) }
-    BackHandler(expandedId != null) { expandedId = null }
+fun WidgetPage(
+    page: PageSpec, graph: AppGraph, state: ConnState, snackbar: SnackbarHostState,
+    expandedId: String?, onExpand: (String?) -> Unit, modifier: Modifier = Modifier,
+) {
+    BackHandler(expandedId != null) { onExpand(null) }
 
     if (page.widgets.isEmpty()) {
-        WidgetMessage(pageIcon(page.icon), "Bu sayfada widget yok", "Bu sayfaya henüz widget eklenmemiş.", modifier.padding(horizontal = 12.dp, vertical = Gap))
+        WidgetMessage(pageIcon(page.icon), "Bu sayfada widget yok", "PC'de Telefon ekranı bölümünden ekleyebilirsiniz.", modifier.padding(horizontal = 12.dp, vertical = Gap))
         return
     }
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -45,7 +43,7 @@ fun WidgetPage(page: PageSpec, graph: AppGraph, state: ConnState, snackbar: Snac
         val expanded = expandedId?.takeIf { id -> placed.any { it.first.id == id } }
         Layout(modifier = Modifier.then(if (expanded != null) Modifier.imePadding() else Modifier).padding(horizontal = 12.dp, vertical = Gap), content = {
             placed.forEach { (w, _) ->
-                key(w.id) { WidgetHost(w, graph, state, snackbar, w.id == expanded) { on -> expandedId = if (on) w.id else null } }
+                key(w.id) { WidgetHost(w, graph, state, snackbar, w.id == expanded) { on -> onExpand(if (on) w.id else null) } }
             }
         }) { measurables, c ->
             val gap = Gap.roundToPx()

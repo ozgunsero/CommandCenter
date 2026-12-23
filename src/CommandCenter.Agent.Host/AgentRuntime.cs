@@ -7,6 +7,7 @@ using CommandCenter.Agent.Host.Telemetry;
 using CommandCenter.Core.Alerts;
 using CommandCenter.Core.Config;
 using CommandCenter.Core.Devices;
+using CommandCenter.Core.Layout;
 using CommandCenter.Core.Macros;
 using CommandCenter.Core.Net;
 using CommandCenter.Core.Pairing;
@@ -34,6 +35,8 @@ public sealed class AgentRuntime : IAsyncDisposable
     public ConfigStore ConfigStore { get; }
     public AgentConfig Config => ConfigStore.Current;
     public DeviceRegistry Devices { get; }
+    /// <summary>Telefonun sayfaları ve widget'ları.</summary>
+    public PhoneLayoutStore Layout { get; }
     public X509Certificate2 Certificate { get; private set; }
     public string CertFingerprint { get; private set; }
     public byte[] CertFpBytes { get; private set; }
@@ -81,6 +84,7 @@ public sealed class AgentRuntime : IAsyncDisposable
         ConfigStore = new ConfigStore(Paths.Config);
         ConfigStore.Load();
         Devices = new DeviceRegistry(Paths.Devices);
+        Layout = new PhoneLayoutStore(Paths.Layout);
         Certificate = IdentityStore.LoadOrCreate(Paths.Tls, Config.PcId);
         CertFpBytes = TlsIdentityFactory.SpkiSha256(Certificate);
         CertFingerprint = Base64Url.Encode(CertFpBytes);
@@ -106,6 +110,10 @@ public sealed class AgentRuntime : IAsyncDisposable
 
         Telemetry.Alert += OnAlert;
         Devices.DeviceUpdated += OnDeviceUpdated;
+        Layout.Changed += () =>
+        {
+            foreach (var s in _sessions.Keys.Where(s => s.IsAuthenticated)) _ = s.SendAsync(Envelope.Evt(Ops.LayoutChanged));
+        };
         ConfigStore.Changed += c =>
         {
             AddressFilter = new AddressFilter(c.AllowRemote, c.ExtraCidrs);
@@ -202,6 +210,9 @@ public sealed class AgentRuntime : IAsyncDisposable
     internal void Unregister(WsSession s) { if (_sessions.TryRemove(s, out _)) { RecomputeSampleInterval(); SessionsChanged?.Invoke(); } }
 
     public int SessionCount => _sessions.Count;
+
+    /// <summary>Düzeni PC'den alan bağlı telefonlar. Bağlı ama burada sayılmayan telefonda uygulamanın eski sürümü vardır.</summary>
+    public int LayoutClients => _sessions.Keys.Count(s => s.UsesLayout);
 
     public IReadOnlyList<ConnectedSession> ConnectedSessions =>
         _sessions.Keys.Where(s => s.IsAuthenticated)
@@ -310,7 +321,7 @@ public sealed class AgentRuntime : IAsyncDisposable
     // ── Bilgi ─────────────────────────────────────────────────────────
     public IReadOnlyList<string> Caps()
     {
-        var caps = new List<string>(Telemetry.Caps()) { "media", "power", "apps", "macros", "files", "clipboard", "screen.capture", "screen.stream", "update" };
+        var caps = new List<string>(Telemetry.Caps()) { "media", "power", "apps", "macros", "files", "clipboard", "screen.capture", "screen.stream", "update", "layout" };
         if (Adb?.Status == "ok") caps.Add("usb.adb");
         if (Unlock.Available) caps.Add("unlock");
         // Açılışta telefondan giriş hazır: telefon bunu hatırlar ve PC'ye ulaşamadığında "Telefondan giriş yap"ı gösterir.

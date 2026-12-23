@@ -14,6 +14,7 @@ public sealed class AgentPaths(string root)
     public string Root { get; } = root;
     public string Config => Path.Combine(Root, "config.json");
     public string Devices => Path.Combine(Root, "devices.json");
+    public string Layout => Path.Combine(Root, "phone-layout.json");
     public string Tls => Path.Combine(Root, "tls.pfx");
     public string Logs => Path.Combine(Root, "logs");
     public string Staging => Path.Combine(Root, "partial");

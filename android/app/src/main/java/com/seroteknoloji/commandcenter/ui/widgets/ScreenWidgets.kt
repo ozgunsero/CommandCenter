@@ -4,8 +4,12 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -58,7 +62,9 @@ import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -308,7 +314,7 @@ private fun ZoomableImage(img: ImageBitmap) {
     Image(img, contentDescription = "PC ekran görüntüsü", contentScale = ContentScale.Fit,
         modifier = Modifier.fillMaxSize()
             .pointerInput(image) {
-                detectTransformGestures { centroid, pan, factor, _ -> zoom = zoom.moved(size.toSize(), image, centroid, pan, factor) }
+                detectZoom(zoomed = { zoom.scale > 1f }) { centroid, pan, factor -> zoom = zoom.moved(size.toSize(), image, centroid, pan, factor) }
             }
             .pointerInput(Unit) { detectTapGestures(onDoubleTap = { zoom = Zoom() }) }
             .graphicsLayer {
@@ -316,4 +322,23 @@ private fun ZoomableImage(img: ImageBitmap) {
                 val z = zoom.within(size, image)
                 scaleX = z.scale; scaleY = z.scale; translationX = z.offset.x; translationY = z.offset.y
             })
+}
+
+/** İki parmakla yakınlaştırma; yakınlaştırılmışken tek parmakla gezinme. Yakınlaştırılmamışken tek parmak sayfayı kaydırmaya kalır. */
+private suspend fun PointerInputScope.detectZoom(zoomed: () -> Boolean, onGesture: (centroid: Offset, pan: Offset, factor: Float) -> Unit) = awaitEachGesture {
+    awaitFirstDown(requireUnconsumed = false)
+    var moved = Offset.Zero
+    do {
+        val e = awaitPointerEvent()
+        val taken = e.changes.any { it.isConsumed }
+        val fingers = e.changes.count { it.pressed }
+        if (!taken && (fingers > 1 || zoomed())) {
+            val pan = e.calculatePan(); val factor = e.calculateZoom()
+            moved += pan
+            if (fingers > 1 || moved.getDistance() > viewConfiguration.touchSlop) {
+                onGesture(e.calculateCentroid(useCurrent = false), pan, factor)
+                e.changes.forEach { if (it.positionChanged()) it.consume() }
+            }
+        }
+    } while (!taken && e.changes.any { it.pressed })
 }

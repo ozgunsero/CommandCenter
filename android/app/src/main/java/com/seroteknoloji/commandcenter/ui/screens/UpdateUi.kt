@@ -1,6 +1,7 @@
 package com.seroteknoloji.commandcenter.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,17 +23,15 @@ import androidx.compose.ui.unit.dp
 import com.seroteknoloji.commandcenter.AppGraph
 import com.seroteknoloji.commandcenter.net.ConnState
 import com.seroteknoloji.commandcenter.ui.Fmt
-import com.seroteknoloji.commandcenter.ui.components.FlatCard
 import com.seroteknoloji.commandcenter.ui.components.InfoBanner
 import com.seroteknoloji.commandcenter.ui.components.ListRow
-import com.seroteknoloji.commandcenter.ui.components.SectionHeader
 import com.seroteknoloji.commandcenter.ui.icons.BrandIconData
 import com.seroteknoloji.commandcenter.ui.shell.ShellStrip
 import com.seroteknoloji.commandcenter.ui.shell.StripButton
 import com.seroteknoloji.commandcenter.update.UpdateUiState
 import kotlinx.coroutines.launch
 
-private val UpdateUiState.version: String? get() = when (this) {
+val UpdateUiState.version: String? get() = when (this) {
     UpdateUiState.None -> null
     is UpdateUiState.Available -> info.version
     is UpdateUiState.Downloading -> info.version
@@ -40,7 +39,7 @@ private val UpdateUiState.version: String? get() = when (this) {
     is UpdateUiState.Failed -> info?.version
 }
 
-/** Sayfanın üstündeki güncelleme şeridi. [hidden] kullanıcının gizlediği sürümdür; güncelleme PC'ler sayfasında durur. */
+/** Sayfanın üstündeki güncelleme şeridi. [hidden] kullanıcının gizlediği sürümdür; güncelleme Tümü → Güncelleme'de durur. */
 @Composable
 fun UpdateStrip(graph: AppGraph, hidden: String?, onHide: (String) -> Unit, onDetails: () -> Unit) {
     val s by graph.updater.state.collectAsState()
@@ -66,8 +65,7 @@ fun UpdateCard(graph: AppGraph) {
     val s by graph.updater.state.collectAsState()
     val pc by graph.connections.updateInfo.collectAsState()
 
-    SectionHeader("Güncelleme")
-    FlatCard(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth()) {
         ListRow(BrandIconData.history, "Bu telefondaki sürüm: ${graph.updater.currentVersion}",
             pc?.let { "PC: ${it.pc.current}" + (it.pc.latest?.let { l -> " · GitHub'daki son sürüm $l" } ?: "") } ?: "PC'ye bağlanınca denetlenir")
         when (val st = s) {

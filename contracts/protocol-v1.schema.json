@@ -405,6 +405,18 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/layoutGet"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/layoutState"
+          }
+        }
+      }
     }
   ],
   "$defs": {
@@ -686,6 +698,16 @@
           },
           "op": {
             "const": "update.info"
+          }
+        }
+      },
+      "layoutGet": {
+        "properties": {
+          "t": {
+            "const": "res"
+          },
+          "op": {
+            "const": "layout.get"
           }
         }
       }
@@ -1593,6 +1615,108 @@
             },
             "notes": {
               "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "cellRect": {
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "w": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "h": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "layoutState": {
+      "type": "object",
+      "required": [
+        "layout"
+      ],
+      "properties": {
+        "layout": {
+          "type": "object",
+          "required": [
+            "version",
+            "pages"
+          ],
+          "properties": {
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "pages": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "title",
+                  "icon",
+                  "widgets"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "icon": {
+                    "type": "string"
+                  },
+                  "widgets": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "type"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "portrait": {
+                          "$ref": "#/$defs/cellRect"
+                        },
+                        "landscape": {
+                          "$ref": "#/$defs/cellRect"
+                        },
+                        "options": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
             }
           }
         }

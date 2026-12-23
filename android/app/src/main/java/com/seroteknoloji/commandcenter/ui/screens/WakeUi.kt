@@ -49,7 +49,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-const val WakeNeedsMac = "PC'nin MAC adresi bilinmiyor. PC'ler → Ayrıntılar → Uzaktan açma."
+const val WakeNeedsMac = "PC'nin MAC adresi bilinmiyor. Tümü → PC ayarları → Uzaktan açma."
 
 /** Modem şifresinin UnlockVault'taki anahtarı (Windows şifresinden ayrı). */
 internal fun routerVaultId(pcId: String) = "router-$pcId"
@@ -89,7 +89,7 @@ class WakeController(private val graph: AppGraph, private val scope: CoroutineSc
             } catch (e: UnlockVault.Cancelled) {
                 message = null
             } catch (e: UnlockVault.Invalidated) {
-                message = "Telefondaki parmak izleri değiştiği için modem şifresi silindi. PC'ler → Ayrıntılar → Uzaktan açma'dan yeniden girin."
+                message = "Telefondaki parmak izleri değiştiği için modem şifresi silindi. Tümü → PC ayarları → Uzaktan açma'dan yeniden girin."
             } catch (e: Exception) {
                 message = e.message ?: "PC açılamadı"
             } finally {

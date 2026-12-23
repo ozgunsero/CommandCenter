@@ -1,7 +1,8 @@
 package com.seroteknoloji.commandcenter
 
-import com.seroteknoloji.commandcenter.ui.screens.twoPanes
-import com.seroteknoloji.commandcenter.ui.shell.navItemExtent
+import com.seroteknoloji.commandcenter.ui.screens.previewColumns
+import com.seroteknoloji.commandcenter.ui.shell.PageBadge
+import com.seroteknoloji.commandcenter.ui.shell.allBadge
 import com.seroteknoloji.commandcenter.ui.shell.pageBadge
 import com.seroteknoloji.commandcenter.ui.shell.usesRail
 import com.seroteknoloji.commandcenter.ui.widgets.PageSpec
@@ -17,18 +18,20 @@ class ShellTest {
         assertFalse(usesRail(366f, 800f))
         assertTrue(usesRail(800f, 366f))
         assertTrue(usesRail(800f, 1280f))
-        assertFalse(twoPanes(366f))
-        assertTrue(twoPanes(800f))
     }
 
-    /** Sığıyorsa eşit bölünür; sığmıyorsa öğe küçülmez ve sondaki yarım görünür. */
-    @Test fun navItemsStayTouchable() {
-        assertEquals(73.5f, navItemExtent(294f, 4, 64f), 0.01f)
-        val many = navItemExtent(294f, 12, 64f)
-        assertTrue(many >= 64f)
-        assertEquals(0.5f, (294f / many) % 1f, 0.01f)
-        assertTrue(navItemExtent(40f, 12, 56f) > 0f)
-        assertTrue(navItemExtent(294f, 0, 64f) > 0f)
+    @Test fun previewsUseTheRoomAvailable() {
+        assertEquals(3, previewColumns(366f, landscape = false))
+        assertEquals(4, previewColumns(728f, landscape = true))
+        assertEquals(5, previewColumns(760f, landscape = false))
+    }
+
+    /** Gezinmede görünmeyen sayfaların rozeti "Tümü"de toplanır; yoksa yeni sürüm sayısız noktadır. */
+    @Test fun allPagesCarriesHiddenBadges() {
+        assertNull(allBadge(listOf(null, null), update = false))
+        assertEquals(PageBadge(0, "güncelleme hazır", false), allBadge(emptyList(), update = true))
+        val b = allBadge(listOf(PageBadge(2, "2 uyarı", true), null, PageBadge(1, "1 aktarım", false)), update = true)
+        assertEquals(PageBadge(3, "2 uyarı, 1 aktarım", true), b)
     }
 
     @Test fun badgesFollowTheWidgetsOnThePage() {

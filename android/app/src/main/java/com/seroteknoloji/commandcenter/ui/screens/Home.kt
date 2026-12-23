@@ -1,5 +1,7 @@
 package com.seroteknoloji.commandcenter.ui.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,6 +16,8 @@ import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -61,21 +65,23 @@ import com.seroteknoloji.commandcenter.ui.icons.BrandIcon
 import com.seroteknoloji.commandcenter.ui.icons.BrandIconData
 import com.seroteknoloji.commandcenter.ui.shell.CompactHeightDp
 import com.seroteknoloji.commandcenter.ui.shell.NavEntry
+import com.seroteknoloji.commandcenter.ui.shell.NavPages
 import com.seroteknoloji.commandcenter.ui.shell.ShellLayout
 import com.seroteknoloji.commandcenter.ui.shell.ShellNav
 import com.seroteknoloji.commandcenter.ui.shell.ShellStrip
 import com.seroteknoloji.commandcenter.ui.shell.StripButton
+import com.seroteknoloji.commandcenter.ui.shell.allBadge
 import com.seroteknoloji.commandcenter.ui.shell.pageBadge
 import com.seroteknoloji.commandcenter.ui.shell.usesRail
-import com.seroteknoloji.commandcenter.ui.widgets.DefaultLayout
 import com.seroteknoloji.commandcenter.ui.widgets.WidgetPage
 import com.seroteknoloji.commandcenter.ui.widgets.pageIcon
+import kotlin.math.abs
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** Widget sayfalarından bağımsız, her zaman bulunan sayfa. */
-private const val PcsPage = "_pcs"
+/** Gezinmenin son öğesi: "Tümü" ekranı. Düzendeki sayfalardan bağımsızdır, her zaman bulunur. */
+private const val AllPages = "_all"
 
 fun stateLabel(s: ConnState): Pair<String, String> = when (s) {
     is ConnState.Connected -> "ok" to "Bağlı · ${Fmt.transport(s.transport)}"
@@ -97,29 +103,35 @@ private val ConnState.pc: PcProfile? get() = when (this) {
 }
 
 /**
- * Sabit kabuk: üst bilgi (PC, durum, Güç), gezinme ve "PC'ler" düzenden bağımsızdır; ortadaki sayfalar widget'lardan oluşur.
- * Düzen boş, PC kapalı ya da erişim kaldırılmış olsa da güç, PC'yi açma, kilit açma ve ayarlara ulaşılır.
+ * Sabit kabuk: üst bilgi (PC, durum, Güç), gezinme ve "Tümü" düzenden bağımsızdır; ortadaki sayfalar PC'de dizilen
+ * widget'lardan oluşur. Düzen boş, PC kapalı ya da erişim kaldırılmış olsa da güç, PC'yi açma, kilit açma ve ayarlara ulaşılır.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(graph: AppGraph, actions: PcActions, snackbar: SnackbarHostState, onAddPc: () -> Unit, onAllRemoved: () -> Unit) {
-    val pages = DefaultLayout.pages
-    var tab by rememberSaveable { mutableStateOf(pages.firstOrNull()?.id ?: PcsPage) }
-    val page = pages.firstOrNull { it.id == tab }
-    var hiddenUpdate by rememberSaveable { mutableStateOf<String?>(null) }   // şeritte değil burada: şerit her bağlantı kopuşunda kalkar
     val state by graph.connections.state.collectAsState()
     val profiles by graph.profiles.profiles.collectAsState(initial = null)
+    LaunchedEffect(state, profiles) { if (state == ConnState.NoProfile && profiles?.isEmpty() == true) onAllRemoved() }
+    val layout by graph.layout.collectAsState()
+    // Saklı düzen okunana kadar (bir iki kare) boş zemin: hazır düzen görünüp sonra değişmesin.
+    val pages = layout?.pages ?: return Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { }
+
+    val pager = rememberPagerState { pages.size }
+    val current = pager.currentPage.coerceIn(pages.indices)
+    var all by rememberSaveable { mutableStateOf(false) }
+    var settings by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
+    var expanded by rememberSaveable { mutableStateOf<String?>(null) }           // "sayfa/widget": sayfayı kaplayan widget
+    var hiddenUpdate by rememberSaveable { mutableStateOf<String?>(null) }   // şeritte değil burada: şerit her bağlantı kopuşunda kalkar
     val alerts by graph.connections.alerts.collectAsState()
     val transfers by remember {   // yalnızca sayı değişince: ilerleme her değiştiğinde kabuk yeniden çizilmesin
         graph.transfers.items.map { all -> all.count { it.status == TransferStatus.SENDING || it.status == TransferStatus.QUEUED } }.distinctUntilChanged()
     }.collectAsState(initial = 0)
+    val update by graph.updater.state.collectAsState()
     val lock by graph.lockState.collectAsState()
     val scope = rememberCoroutineScope()
     val saved = rememberSaveableStateHolder()
     // Bağlantı durumundaki profil, bağlanma başlarken alınmış bir kopyadır; MAC ve modem ayarı sonradan kaydedilmiş olabilir.
     val profile = state.pc?.let { pc -> profiles?.firstOrNull { it.pcId == pc.pcId } ?: pc }
-
-    LaunchedEffect(state, profiles) { if (state == ConnState.NoProfile && profiles?.isEmpty() == true) onAllRemoved() }
 
     // Yeniden denerken (Offline ↔ Connecting) son neden ve düğmeler yerinde kalır; ilk bağlanmada şerit çıkıp sayfayı zıplatmaz.
     var lastReason by remember(profile?.pcId) { mutableStateOf<String?>(null) }
@@ -128,37 +140,54 @@ fun HomeScreen(graph: AppGraph, actions: PcActions, snackbar: SnackbarHostState,
     }
     val problem = when (val s = state) { is ConnState.Offline -> s.reason; is ConnState.Rejected -> s.reason; is ConnState.Connecting -> lastReason; else -> null }
 
-    val entries = pages.map { NavEntry(it.id, it.title, pageIcon(it.icon), pageBadge(it, alerts.size, transfers)) } +
-        NavEntry(PcsPage, "PC'ler", BrandIconData.devices)
+    val selectPc: (String) -> Unit = { scope.launch { graph.profiles.setActive(it) } }
+    fun openPage(i: Int) {
+        // Komşu sayfa kayarak gelir; uzak sayfaya geçerken aradakiler açılıp PC'ye boşuna istek göndermesin.
+        if (!all && abs(i - current) == 1) scope.launch { pager.animateScrollToPage(i, animationSpec = tween(200)) } else pager.requestScrollToPage(i)
+        all = false
+    }
+    BackHandler(all) { all = false }
+
+    val badges = pages.map { pageBadge(it, alerts.size, transfers) }
+    val entries = pages.take(NavPages).mapIndexed { i, p -> NavEntry(p.id, p.title, pageIcon(p.icon), badges[i]) } +
+        NavEntry(AllPages, "Tümü", BrandIconData.pages, allBadge(badges.drop(NavPages), update.version != null))
+    val selected = if (all || current >= NavPages) AllPages else pages[current].id
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         BoxWithConstraints {
             val rail = usesRail(maxWidth.value, maxHeight.value)
             val compact = maxHeight.value < CompactHeightDp
             // Klavye açıkken alt çubuk, kısa pencerede üst bilgi ve ray da gizlenir: kalan yer yazılan alana verilir.
-            val ime = WindowInsets.isImeVisible
+            val ime = WindowInsets.isImeVisible && settings == null
             val chrome = !(ime && compact)
             ShellLayout(
                 rail = rail,
-                switcher = { if (chrome) PcSwitcher(state, profile, profiles.orEmpty(), onSelect = { scope.launch { graph.profiles.setActive(it) } }, onAddPc = onAddPc) },
+                switcher = { if (chrome) PcSwitcher(state, profile, profiles.orEmpty(), onSelect = selectPc, onAddPc = onAddPc) },
                 power = { if (chrome) PowerButton(actions, profile) },
                 strip = {
-                    if (chrome && page != null) {
-                        if (problem != null && profile != null) ConnectionStrip(state, problem, profile, actions, onRetry = graph.connections::retryNow, onOpenPcs = { tab = PcsPage })
-                        else if (state is ConnState.Connected) UpdateStrip(graph, hiddenUpdate, onHide = { hiddenUpdate = it }, onDetails = { tab = PcsPage })
+                    if (chrome) {
+                        if (problem != null && profile != null) ConnectionStrip(state, problem, profile, actions, onRetry = graph.connections::retryNow, onPair = onAddPc)
+                        else if (!all && state is ConnState.Connected) UpdateStrip(graph, hiddenUpdate, onHide = { hiddenUpdate = it }, onDetails = { settings = SettingsSection.Update })
                     }
                 },
-                nav = { if (chrome && (rail || !ime)) ShellNav(rail, entries, page?.id ?: PcsPage) { tab = it } },
+                nav = { if (chrome && (rail || !ime)) ShellNav(rail, entries, selected) { id -> if (id == AllPages) all = true else openPage(pages.indexOfFirst { it.id == id }) } },
                 snackbar = { SnackbarHost(snackbar, Modifier.imePadding()) },
                 page = {
-                    saved.SaveableStateProvider(page?.id ?: PcsPage) {
-                        if (page != null) WidgetPage(page, graph, state, snackbar) else PcsTab(graph, actions, state, snackbar, onAddPc)
+                    saved.SaveableStateProvider(if (all) AllPages else "pages") {
+                        if (all) AllPagesScreen(profiles.orEmpty(), profile?.pcId, pages, current, badges, update.version,
+                            onSelectPc = selectPc, onAddPc = onAddPc, onOpenPage = ::openPage, onOpenSettings = { settings = it })
+                        else HorizontalPager(pager, key = { pages[it].id }, userScrollEnabled = !ime && expanded?.startsWith(pages[current].id + "/") != true) { i ->
+                            val p = pages[i]
+                            WidgetPage(p, graph, state, snackbar, expandedId = expanded?.takeIf { i == current && it.startsWith(p.id + "/") }?.substringAfter('/'),
+                                onExpand = { id -> expanded = id?.let { p.id + "/" + it } })
+                        }
                     }
                 },
             )
         }
     }
-    PowerSheet(graph, actions, state, profile, lock?.locked, onOpenPcs = { tab = PcsPage })
+    PowerSheet(graph, actions, state, profile, lock?.locked, onOpenSettings = { settings = SettingsSection.Pc })
+    SettingsSheet(graph, actions, settings, profile, state, snackbar, onClose = { settings = null })
 }
 
 @Composable
@@ -202,14 +231,14 @@ private fun PowerButton(actions: PcActions, profile: PcProfile?) {
 
 /** Bağlantı yokken: neden (dokununca tamamı), yeniden deneme ve PC'yi açma kısayolu. */
 @Composable
-private fun ConnectionStrip(state: ConnState, reason: String, profile: PcProfile, actions: PcActions, onRetry: () -> Unit, onOpenPcs: () -> Unit) {
+private fun ConnectionStrip(state: ConnState, reason: String, profile: PcProfile, actions: PcActions, onRetry: () -> Unit, onPair: () -> Unit) {
     var details by remember { mutableStateOf(false) }
     val rejected = state is ConnState.Rejected
     val wake = remember(actions, profile.pcId) { actions.waker(profile.pcId) }
     BoxWithConstraints {
         val roomy = maxWidth >= 300.dp * LocalDensity.current.fontScale   // dar üst bilgide ya da büyük yazıda "PC'yi aç" düşer; hemen yanındaki Güç'te durur
         ShellStrip(BrandIconData.alert, warn = true, text = wake.message?.takeIf { wake.busy } ?: reason, onDetails = { details = true }) {
-            if (rejected) StripButton("PC'ler", onClick = onOpenPcs)
+            if (rejected) StripButton("Eşleştir", onClick = onPair)
             else {
                 if (roomy && profile.wakeMac != null) StripButton("PC'yi aç", enabled = !wake.busy) { actions.wake(profile) }
                 StripButton("Tekrar dene", onClick = onRetry)
@@ -225,7 +254,7 @@ private fun ConnectionStrip(state: ConnState, reason: String, profile: PcProfile
                 (state as? ConnState.Connecting)?.detail, wake.message).joinToString("\n\n"))
         },
         confirmButton = {
-            TextButton(onClick = { details = false; if (rejected) onOpenPcs() else onRetry() }) { Text(if (rejected) "PC'ler" else "Tekrar dene") }
+            TextButton(onClick = { details = false; if (rejected) onPair() else onRetry() }) { Text(if (rejected) "Eşleştir" else "Tekrar dene") }
         },
         dismissButton = { TextButton(onClick = { details = false }) { Text("Kapat") } },
     )

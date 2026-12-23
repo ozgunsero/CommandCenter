@@ -4,6 +4,9 @@
     <RootNamespace>CommandCenter.Core</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="..\..\contracts\widgets-v1.json" LogicalName="widgets-v1.json" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="CommandCenter.Tests" />
   </ItemGroup>
 </Project>

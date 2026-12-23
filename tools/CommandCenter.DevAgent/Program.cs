@@ -1,6 +1,6 @@
 // Geliştirme/test sunucusu: arayüzsüz AgentRuntime. Eşleştirme penceresini sürekli açık tutar, URI'yi dosyaya yazar
 // ve gelen eşleştirmeleri varsayılan kapsamlarla OTOMATİK onaylar. Yalnızca test içindir; gerçek kullanımda çalıştırmayın.
-// Kullanım: dotnet run --project tools/CommandCenter.DevAgent -- --port 47830 --uri-file <yol> [--data <klasör>]
+// Kullanım: dotnet run --project tools/CommandCenter.DevAgent -- --port 47830 --uri-file <yol> [--data <klasör>] [--layout-file <yol>]
 using System.Text.Json;
 using CommandCenter.Agent.Host;
 using CommandCenter.Core.Config;
@@ -58,6 +58,24 @@ void Open()
 Open();
 rt.Pairing.TicketChanged += t => { if (t is null) _ = Task.Delay(500).ContinueWith(_ => Open()); };
 _ = Task.Run(async () => { while (true) { await Task.Delay(100_000); Open(); } }); // süresi dolmadan yenile
+// --layout-file: dosya her değiştiğinde telefon düzeni ondan alınır (PC'deki düzenleyici yerine); dosya silinirse hazır düzene dönülür.
+if (Arg("--layout-file", "") is { Length: > 0 } layoutFile)
+    _ = Task.Run(async () =>
+    {
+        for (DateTime last = default; ; await Task.Delay(300))
+        {
+            var at = File.Exists(layoutFile) ? File.GetLastWriteTimeUtc(layoutFile) : default;
+            if (at == last) continue;
+            last = at;
+            try
+            {
+                if (at == default) rt.Layout.Reset();
+                else rt.Layout.Save(JsonSerializer.Deserialize<CommandCenter.Core.Layout.LayoutDoc>(File.ReadAllText(layoutFile), ProtocolJson.Options)!);
+                Console.WriteLine($"[layout] {rt.Layout.Current.Pages.Count} sayfa");
+            }
+            catch (Exception e) when (e is IOException or JsonException) { Console.WriteLine($"[layout] okunamadı: {e.Message}"); }
+        }
+    });
 Console.WriteLine($"DevAgent hazır: port {port}, URI → {uriFile}");
 await Task.Delay(Timeout.Infinite);
 return 0;

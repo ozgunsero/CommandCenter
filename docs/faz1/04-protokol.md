@@ -257,7 +257,21 @@ Ad şablonu (varsayılan): `{date:yyyy-MM-dd_HHmmss}_{device}_{stem}{ext}`
 
 Akış kontrolü: istemci her kareyi `screen.ack {stream_id, seq}` ile onaylar; sunucu onaylanmamış kare sayısı 2'yi geçerse yeni kare üretmez (yavaş ağda birikme olmaz).
 
-## 9. Sürümleme ve uyumluluk
+## 9. Telefon düzeni (1.5.1)
+
+Telefonun sayfaları ve widget'ları PC'de dizilir ve PC'de saklanır (`phone-layout.json`); bu PC'ye bağlanan bütün telefonlarda aynıdır. Destekleyen PC, `session.ready` yeteneklerinde `layout` bildirir.
+
+| op | Gövde | Kapsam |
+|---|---|---|
+| `layout.get` | → `{layout: {version, pages: [{id, title, icon, widgets: [{id, type, portrait?, landscape?, options?}]}]}}` | yok (eşleşmiş cihaz) |
+| `layout.changed` (evt) | gövdesiz; telefon düzeni `layout.get` ile yeniden ister | yok |
+
+- Yerler ızgara hücresidir (`{x, y, w, h}`): dikey 6×12, yatay 12×6. Bir yönün yeri yoksa widget o yönde görünmez.
+- Widget türleri, en küçük boyları, seçenekleri, sayfa ikonları ve hazır düzen `contracts/widgets-v1.json` dosyasındadır; PC ve telefon testleri kendi tanımlarını bu dosyayla karşılaştırır.
+- Telefon son düzeni saklar ve çevrimdışıyken onu gösterir. Tanımadığı bir türün yerinde "güncelleme gerekli" iletisi durur.
+- Güç menüsü ve "Tümü" ekranı düzende yer almaz; telefonda her zaman bulunur.
+
+## 10. Sürümleme ve uyumluluk
 
 - `proto` tamsayıdır. İstemci `auth.response.proto` ile kullanacağı sürümü seçer; `hello.proto` aralığı dışındaysa `4426`.
 - Aynı sürüm içinde: **alan ekleme serbest**, bilinmeyen alanlar yok sayılır; alan silme/anlam değiştirme yeni sürüm gerektirir.

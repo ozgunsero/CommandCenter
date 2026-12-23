@@ -1,0 +1,55 @@
+{
+  "$comment": "Telefon düzeninin ortak sözleşmesi: widget türleri, sayfa ikonları ve hazır düzen. PC bu dosyayı gömülü okur; telefonun WidgetCatalog ve DefaultLayout tanımları WidgetContractTest ile bununla karşılaştırılır. Yeni widget eklerken ikisi birlikte değişir.",
+  "page_icons": ["dashboard", "apps", "monitor", "window", "transfer", "media", "macro", "activity", "keyboard", "clipboard", "photo", "globe"],
+  "widgets": [
+    {"type": "gauge", "title": "Gösterge", "description": "İbreli kullanım ya da sıcaklık göstergesi. Dokununca ikisi arasında geçer.", "icon": "dashboard", "category": "Donanım", "min": {"w": 2, "h": 2}, "size": {"portrait": {"w": 3, "h": 3}, "landscape": {"w": 3, "h": 3}}, "options": [{"key": "source", "label": "Kaynak", "default": "cpu", "choices": [{"value": "cpu", "label": "CPU"}, {"value": "gpu", "label": "GPU"}, {"value": "ram", "label": "RAM"}, {"value": "disk", "label": "Disk"}]}, {"key": "mode", "label": "Açılışta gösterilen", "default": "load", "choices": [{"value": "load", "label": "Kullanım"}, {"value": "temp", "label": "Sıcaklık"}]}]},
+    {"type": "network", "title": "Ağ", "description": "İndirme ve yükleme hızı.", "icon": "network", "category": "Donanım", "min": {"w": 3, "h": 2}, "size": {"portrait": {"w": 6, "h": 2}, "landscape": {"w": 6, "h": 2}}, "options": []},
+    {"type": "chart", "title": "Grafik", "description": "Tek ölçümün son 60 örneği ve varsa eşik çizgisi.", "icon": "activity", "category": "Donanım", "min": {"w": 3, "h": 2}, "size": {"portrait": {"w": 6, "h": 3}, "landscape": {"w": 6, "h": 3}}, "options": [{"key": "metric", "label": "Ölçüm", "default": "cpu.load", "choices": [{"value": "cpu.load", "label": "CPU yükü"}, {"value": "cpu.temp", "label": "CPU sıcaklığı"}, {"value": "gpu.load", "label": "GPU yükü"}, {"value": "gpu.temp", "label": "GPU sıcaklığı"}, {"value": "ram.used_pct", "label": "RAM"}, {"value": "disk.temp", "label": "Disk sıcaklığı"}]}]},
+    {"type": "alerts", "title": "Uyarılar", "description": "Etkin eşik uyarıları. İzin varsa dokununca kurallar düzenlenir.", "icon": "alert", "category": "Donanım", "min": {"w": 3, "h": 2}, "size": {"portrait": {"w": 6, "h": 2}, "landscape": {"w": 6, "h": 2}}, "options": []},
+    {"type": "system", "title": "Sistem", "description": "İşlemci, ekran kartı, RAM, açık kalma süresi ve Windows sürümü.", "icon": "devices", "category": "Donanım", "min": {"w": 3, "h": 2}, "size": {"portrait": {"w": 6, "h": 2}, "landscape": {"w": 6, "h": 2}}, "options": []},
+    {"type": "clock", "title": "Saat", "description": "Telefonun saati ve tarihi.", "icon": "history", "category": "Diğer", "min": {"w": 2, "h": 2}, "size": {"portrait": {"w": 3, "h": 2}, "landscape": {"w": 3, "h": 2}}, "options": []},
+    {"type": "media", "title": "Medya ve ses", "description": "Çalan parça, oynatıcı düğmeleri, oynatıcı ve sistem sesi, çıkış aygıtı", "icon": "media", "category": "Medya ve ses", "min": {"w": 4, "h": 3}, "size": {"portrait": {"w": 6, "h": 5}, "landscape": {"w": 5, "h": 6}}, "options": []},
+    {"type": "nowplaying", "title": "Şu an çalan", "description": "Çalan parça ve oynatıcı düğmeleri", "icon": "play", "category": "Medya ve ses", "min": {"w": 3, "h": 2}, "size": {"portrait": {"w": 6, "h": 2}, "landscape": {"w": 6, "h": 2}}, "options": []},
+    {"type": "volume", "title": "Ses", "description": "Tek ses kaydırıcısı ve sessiz düğmesi", "icon": "volume", "category": "Medya ve ses", "min": {"w": 3, "h": 2}, "size": {"portrait": {"w": 6, "h": 2}, "landscape": {"w": 6, "h": 2}}, "options": [{"key": "target", "label": "Hangi ses", "default": "system", "choices": [{"value": "system", "label": "Sistem sesi"}, {"value": "player", "label": "Oynatıcı sesi"}]}]},
+    {"type": "audiodevice", "title": "Ses çıkışı", "description": "Etkin çıkış aygıtı; dokununca liste", "icon": "speaker", "category": "Medya ve ses", "min": {"w": 3, "h": 2}, "size": {"portrait": {"w": 6, "h": 2}, "landscape": {"w": 6, "h": 2}}, "options": []},
+    {"type": "macros", "title": "Makrolar", "description": "PC'de tanımlı bütün makrolar; dokununca çalışır.", "icon": "macro", "category": "Kontrol", "min": {"w": 3, "h": 2}, "size": {"portrait": {"w": 6, "h": 3}, "landscape": {"w": 6, "h": 3}}, "options": []},
+    {"type": "macro", "title": "Makro", "description": "Tek bir makro için düğme.", "icon": "macro", "category": "Kontrol", "min": {"w": 2, "h": 2}, "size": {"portrait": {"w": 3, "h": 2}, "landscape": {"w": 3, "h": 2}}, "options": [{"key": "id", "label": "Makro", "default": "", "choices": [], "source": "macros"}]},
+    {"type": "apps", "title": "Uygulamalar", "description": "PC'deki uygulamaları açar; basılı tutup sürükleyerek sıralanır.", "icon": "apps", "category": "Kontrol", "min": {"w": 3, "h": 2}, "size": {"portrait": {"w": 6, "h": 4}, "landscape": {"w": 6, "h": 4}}, "options": []},
+    {"type": "app", "title": "Uygulama", "description": "Tek bir uygulama için kısayol.", "icon": "apps", "category": "Kontrol", "min": {"w": 2, "h": 2}, "size": {"portrait": {"w": 2, "h": 2}, "landscape": {"w": 2, "h": 2}}, "options": [{"key": "id", "label": "Uygulama", "default": "", "choices": [], "source": "apps"}]},
+    {"type": "windows", "title": "Açık pencereler", "description": "PC'deki pencereleri öne getirir, küçültür ya da kapatır.", "icon": "window", "category": "Kontrol", "min": {"w": 3, "h": 2}, "size": {"portrait": {"w": 6, "h": 5}, "landscape": {"w": 5, "h": 6}}, "options": []},
+    {"type": "screen", "title": "Ekran önizleme", "description": "PC ekranını ya da bir pencereyi tek kare ya da canlı gösterir.", "icon": "monitor", "category": "Ekran", "min": {"w": 4, "h": 3}, "size": {"portrait": {"w": 6, "h": 7}, "landscape": {"w": 8, "h": 6}}, "options": []},
+    {"type": "text", "title": "Metin gönder", "description": "Yazdığınız metni PC panosuna koyar ya da PC'de odaktaki pencereye yazar.", "icon": "keyboard", "category": "Pano ve dosya", "min": {"w": 4, "h": 3}, "size": {"portrait": {"w": 6, "h": 4}, "landscape": {"w": 6, "h": 4}}, "options": []},
+    {"type": "clipboard", "title": "PC panosu", "description": "PC'de kopyalanan metni gösterir ve telefona kopyalar.", "icon": "clipboard", "category": "Pano ve dosya", "min": {"w": 3, "h": 2}, "size": {"portrait": {"w": 6, "h": 3}, "landscape": {"w": 6, "h": 3}}, "options": []},
+    {"type": "files", "title": "Dosya gönder", "description": "Fotoğraf, video ya da dosya seçip PC'ye gönderir.", "icon": "folder", "category": "Pano ve dosya", "min": {"w": 3, "h": 2}, "size": {"portrait": {"w": 6, "h": 2}, "landscape": {"w": 6, "h": 2}}, "options": []},
+    {"type": "queue", "title": "Gönderme kuyruğu", "description": "Gönderilen dosyaların ilerlemesini gösterir.", "icon": "transfer", "category": "Pano ve dosya", "min": {"w": 3, "h": 2}, "size": {"portrait": {"w": 6, "h": 3}, "landscape": {"w": 6, "h": 3}}, "options": []}
+  ],
+  "default_layout": {
+    "version": 1,
+    "pages": [
+      { "id": "panel", "title": "Panel", "icon": "dashboard", "widgets": [
+        {"id": "cpu", "type": "gauge", "portrait": {"x": 0, "y": 0, "w": 3, "h": 3}, "landscape": {"x": 0, "y": 0, "w": 3, "h": 4}, "options": {"source": "cpu"}},
+        {"id": "gpu", "type": "gauge", "portrait": {"x": 3, "y": 0, "w": 3, "h": 3}, "landscape": {"x": 3, "y": 0, "w": 3, "h": 4}, "options": {"source": "gpu"}},
+        {"id": "ram", "type": "gauge", "portrait": {"x": 0, "y": 3, "w": 3, "h": 3}, "landscape": {"x": 6, "y": 0, "w": 3, "h": 4}, "options": {"source": "ram"}},
+        {"id": "disk", "type": "gauge", "portrait": {"x": 3, "y": 3, "w": 3, "h": 3}, "landscape": {"x": 9, "y": 0, "w": 3, "h": 4}, "options": {"source": "disk"}},
+        {"id": "net", "type": "network", "portrait": {"x": 0, "y": 6, "w": 6, "h": 2}, "landscape": {"x": 0, "y": 4, "w": 6, "h": 2}},
+        {"id": "alerts", "type": "alerts", "portrait": {"x": 0, "y": 8, "w": 6, "h": 2}, "landscape": {"x": 6, "y": 4, "w": 6, "h": 2}},
+        {"id": "system", "type": "system", "portrait": {"x": 0, "y": 10, "w": 6, "h": 2}}
+      ] },
+      { "id": "kontrol", "title": "Kontrol", "icon": "apps", "widgets": [
+        {"id": "macros", "type": "macros", "portrait": {"x": 0, "y": 0, "w": 6, "h": 3}, "landscape": {"x": 5, "y": 0, "w": 7, "h": 2}},
+        {"id": "apps", "type": "apps", "portrait": {"x": 0, "y": 3, "w": 6, "h": 4}, "landscape": {"x": 5, "y": 2, "w": 7, "h": 4}},
+        {"id": "media", "type": "media", "portrait": {"x": 0, "y": 7, "w": 6, "h": 5}, "landscape": {"x": 0, "y": 0, "w": 5, "h": 6}}
+      ] },
+      { "id": "ekran", "title": "Ekran", "icon": "monitor", "widgets": [
+        {"id": "screen", "type": "screen", "portrait": {"x": 0, "y": 0, "w": 6, "h": 7}, "landscape": {"x": 0, "y": 0, "w": 8, "h": 6}},
+        {"id": "windows", "type": "windows", "portrait": {"x": 0, "y": 7, "w": 6, "h": 5}, "landscape": {"x": 8, "y": 0, "w": 4, "h": 6}}
+      ] },
+      { "id": "gonder", "title": "Gönder", "icon": "transfer", "widgets": [
+        {"id": "text", "type": "text", "portrait": {"x": 0, "y": 0, "w": 6, "h": 4}, "landscape": {"x": 0, "y": 0, "w": 6, "h": 4}},
+        {"id": "clipboard", "type": "clipboard", "portrait": {"x": 0, "y": 4, "w": 6, "h": 3}, "landscape": {"x": 0, "y": 4, "w": 6, "h": 2}},
+        {"id": "files", "type": "files", "portrait": {"x": 0, "y": 7, "w": 6, "h": 2}, "landscape": {"x": 6, "y": 0, "w": 6, "h": 2}},
+        {"id": "queue", "type": "queue", "portrait": {"x": 0, "y": 9, "w": 6, "h": 3}, "landscape": {"x": 6, "y": 2, "w": 6, "h": 4}}
+      ] }
+    ]
+  }
+}

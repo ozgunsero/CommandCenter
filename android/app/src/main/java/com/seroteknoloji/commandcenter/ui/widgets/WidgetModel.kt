@@ -29,6 +29,10 @@ data class PageSpec(val id: String, val title: String, val icon: String, val wid
 @Serializable
 data class LayoutDoc(val version: Int = 1, val pages: List<PageSpec>)
 
+/** PC'nin layout.get yanıtı. */
+@Serializable
+data class LayoutState(val layout: LayoutDoc)
+
 object LayoutRules {
     /** Bu yönde çizilecekler. Izgaraya sığmayan ya da öncekinin üstüne binen widget atlanır; sayfa hiçbir zaman bozulmaz. */
     fun placed(page: PageSpec, g: PageGrid): List<Pair<WidgetSpec, CellRect>> {

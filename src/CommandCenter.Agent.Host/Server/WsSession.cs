@@ -54,6 +54,8 @@ public sealed class WsSession
     public DeviceRecord? Device { get; private set; }
     public string? SessionId { get; private set; }
     public bool IsAuthenticated => Device is not null;
+    /// <summary>Telefon bu bağlantıda düzeni istedi.</summary>
+    public bool UsesLayout { get; private set; }
 
     private sealed class Subscription(string id, IReadOnlyList<string> metrics, int intervalMs)
     {
@@ -244,6 +246,7 @@ public sealed class WsSession
                 Ops.ScreenStreamStop => StopStream(env.Body<ScreenStreamStop>().StreamId, "stopped"),
                 Ops.ScreenAck => Ack(env.Body<ScreenAck>()),
                 Ops.UpdateInfo => _rt.Updates.Info(),
+                Ops.LayoutGet => LayoutGet(),
                 _ => throw new ProtocolException(ErrorCodes.Unsupported, $"bilinmeyen işlem: {env.Op}"),
             };
             await SendAsync(Envelope.Res(id, env.Op, result));
@@ -259,6 +262,12 @@ public sealed class WsSession
     }
 
     private static Empty Do(Action a) { a(); return new Empty(); }
+
+    private LayoutState LayoutGet()
+    {
+        UsesLayout = true;
+        return new LayoutState(_rt.Layout.Current);
+    }
 
     private AuthRefreshed Refresh()
     {

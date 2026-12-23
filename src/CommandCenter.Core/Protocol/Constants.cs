@@ -70,6 +70,9 @@ public static class Ops
     public const string ScreenStreamEnded = "screen.stream.ended";
 
     public const string UpdateInfo = "update.info";
+
+    public const string LayoutGet = "layout.get";
+    public const string LayoutChanged = "layout.changed";
 }
 
 public static class Scopes

@@ -98,7 +98,7 @@ fun AlertRulesSection(graph: AppGraph) {
                     }
                 }
             }
-            Text("Kurallar PC'de değerlendirilir; uygulama kapalıyken uyarı almak için PC'ler → 'Arka planda uyarı al'ı açın.",
+            Text("Kurallar PC'de değerlendirilir; uygulama kapalıyken uyarı almak için Tümü → Bildirimler'den 'Arka planda uyarı al'ı açın.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         }
     }

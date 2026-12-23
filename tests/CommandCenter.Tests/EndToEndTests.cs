@@ -457,6 +457,27 @@ public class EndToEndTests : IAsyncLifetime
     }
 
 
+    /// <summary>Telefon düzeni ister; PC'de değişince haber alır ve yenisini ister. İzin gerekmez.</summary>
+    [Fact]
+    public async Task Layout_IsServedAndChangesArePushed()
+    {
+        var (c, deviceId) = await PairAsync([Scopes.TelemetryRead]);
+        await using var _ = c;
+        var session = await AuthAsync(c, deviceId);
+        Assert.Contains("layout", session.Caps);
+        Assert.Equal(0, _rt.LayoutClients);
+        var first = (await c.RequestAsync(Ops.LayoutGet, new { })).Body<LayoutState>().Layout;
+        Assert.Equal(["panel", "kontrol", "ekran", "gonder"], first.Pages.Select(p => p.Id));
+        Assert.Equal(1, _rt.LayoutClients);
+
+        _rt.Layout.Save(first with { Pages = [.. first.Pages.Skip(1)] });
+        Envelope e;
+        do e = await c.ReceiveAsync(); while (e.Op != Ops.LayoutChanged);
+        Assert.Equal(Envelope.Event, e.T);
+        Assert.Equal("kontrol", (await c.RequestAsync(Ops.LayoutGet, new { })).Body<LayoutState>().Layout.Pages[0].Id);
+        AssertMatchesSchema(c.Log);
+    }
+
     [Fact]
     public async Task Update_InfoAndApkDownload_ForAuthenticatedPhone()
     {

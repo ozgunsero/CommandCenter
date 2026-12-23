@@ -2,7 +2,6 @@ package com.seroteknoloji.commandcenter.ui.shell
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,12 +22,8 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.HorizontalDivider
@@ -37,13 +33,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,7 +49,6 @@ import com.seroteknoloji.commandcenter.ui.icons.BrandIcon
 import com.seroteknoloji.commandcenter.ui.icons.BrandIconDef
 import com.seroteknoloji.commandcenter.ui.theme.LocalStatus
 import com.seroteknoloji.commandcenter.ui.widgets.PageSpec
-import kotlin.math.floor
 
 /** Bu yükseklikten kısa pencere yatay telefondur: dikey alan widget'lara bırakılır. */
 const val CompactHeightDp = 480f
@@ -63,11 +56,10 @@ const val CompactHeightDp = 480f
 /** Kısa ya da geniş pencerede gezinme solda (ray), diğerlerinde altta (çubuk) durur. */
 fun usesRail(widthDp: Float, heightDp: Float) = heightDp < CompactHeightDp || widthDp >= 600f
 
-/** Gezinme öğesinin boyu: hepsi sığıyorsa eşit paylaşım, sığmıyorsa sondaki yarım görünür ki kaydırılabildiği anlaşılsın. */
-fun navItemExtent(avail: Float, count: Int, min: Float): Float =
-    if (count * min <= avail) avail / count.coerceAtLeast(1)
-    else avail / (floor(avail / min - 0.5f).coerceAtLeast(1f) + 0.5f)
+/** Gezinmede görünen sayfa sayısı; sonrakilere "Tümü"nden ya da yana kaydırarak geçilir. */
+const val NavPages = 4
 
+/** [count] 0 ise sayısız nokta (örn. yeni sürüm). */
 data class PageBadge(val count: Int, val label: String, val urgent: Boolean)
 
 /** Sayfanın rozeti: uyarı widget'ı varsa etkin uyarılar, kuyruk widget'ı varsa süren aktarımlar. */
@@ -76,6 +68,13 @@ fun pageBadge(page: PageSpec, alerts: Int, transfers: Int): PageBadge? {
     val t = if (page.widgets.any { it.type == "queue" }) transfers else 0
     if (a + t == 0) return null
     return PageBadge(a + t, listOfNotNull("$a uyarı".takeIf { a > 0 }, "$t aktarım".takeIf { t > 0 }).joinToString(", "), urgent = a > 0)
+}
+
+/** "Tümü"nün rozeti: gezinmede görünmeyen sayfaların toplamı, yoksa yeni sürüm noktası. */
+fun allBadge(hidden: List<PageBadge?>, update: Boolean): PageBadge? {
+    val b = hidden.filterNotNull()
+    if (b.isNotEmpty()) return PageBadge(b.sumOf { it.count }, b.joinToString(", ") { it.label }, b.any { it.urgent })
+    return if (update) PageBadge(0, "güncelleme hazır", urgent = false) else null
 }
 
 data class NavEntry(val id: String, val title: String, val icon: BrandIconDef, val badge: PageBadge? = null)
@@ -135,67 +134,43 @@ fun ShellLayout(
     }
 }
 
-/** Gezinme: altta çubuk ya da solda ray. Son öğe (PC'ler) sayfalar ne kadar çoğalırsa çoğalsın kaydırılmadan görünür. */
+/** Gezinme: altta çubuk ya da solda ray. Öğeler yeri eşit paylaşır; kısa rayda (büyük yazı) yalnızca ikon kalır. */
 @Composable
 fun ShellNav(rail: Boolean, entries: List<NavEntry>, selected: String, onSelect: (String) -> Unit) {
-    val pages = entries.dropLast(1)
-    val item: @Composable (NavEntry, Modifier) -> Unit = { e, m -> NavItem(e, e.id == selected, m) { onSelect(e.id) } }
     val line = MaterialTheme.colorScheme.outlineVariant
     if (rail) Row(Modifier.fillMaxHeight()) {
         BoxWithConstraints(Modifier.width(72.dp).fillMaxHeight()) {
-            val extent = navItemExtent(maxHeight.value - RailItem, pages.size, RailItem).coerceAtMost(64f).dp
-            Column(Modifier.fillMaxHeight()) {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    pages.forEach { item(it, Modifier.fillMaxWidth().heightIn(min = extent)) }
-                }
-                item(entries.last(), Modifier.fillMaxWidth().heightIn(min = RailItem.dp))
-            }
+            val extent = (maxHeight / entries.size).coerceAtMost(72.dp)
+            val labels = extent >= 38.dp + 18.dp * LocalDensity.current.fontScale
+            Column { entries.forEach { e -> NavItem(e, e.id == selected, labels, Modifier.fillMaxWidth().height(extent)) { onSelect(e.id) } } }
         }
         VerticalDivider(color = line)
     } else Column {
         HorizontalDivider(color = line)
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val fits = entries.size * BarItem <= maxWidth.value
-            val extent = navItemExtent(maxWidth.value - BarItem, pages.size, BarItem).dp
-            Row {
-                if (fits) entries.forEach { item(it, Modifier.weight(1f).heightIn(min = 64.dp)) }
-                else {
-                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                        pages.forEach { item(it, Modifier.width(extent).heightIn(min = 64.dp)) }
-                    }
-                    item(entries.last(), Modifier.width(BarItem.dp).heightIn(min = 64.dp))
-                }
-            }
-        }
+        Row { entries.forEach { e -> NavItem(e, e.id == selected, true, Modifier.weight(1f).heightIn(min = 64.dp)) { onSelect(e.id) } } }
     }
 }
 
-private const val RailItem = 56f
-private const val BarItem = 64f
-
 @Composable
-private fun NavItem(e: NavEntry, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun NavItem(e: NavEntry, selected: Boolean, label: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val view = remember { BringIntoViewRequester() }
-    // Bir kare bekle: ray/çubuk yeni kurulduğunda öğe henüz yerleşmemiştir.
-    LaunchedEffect(selected) { if (selected) { withFrameNanos { }; view.bringIntoView() } }
     Column(
-        modifier.bringIntoViewRequester(view)
-            .selectable(selected, role = Role.Tab, onClick = onClick)
-            .semantics { e.badge?.let { contentDescription = "${e.title}, ${it.label}" } }
+        modifier.selectable(selected, role = Role.Tab, onClick = onClick)
+            .semantics { if (e.badge != null || !label) contentDescription = listOfNotNull(e.title, e.badge?.label).joinToString(", ") }
             .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
         Box(Modifier.size(width = 56.dp, height = 28.dp).background(if (selected) cs.secondaryContainer else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
             BadgedBox(badge = {
                 e.badge?.let {
-                    Badge(containerColor = if (it.urgent) cs.error else cs.primary, contentColor = if (it.urgent) cs.onError else cs.onPrimary) {
+                    if (it.count == 0) Badge(containerColor = cs.primary)
+                    else Badge(containerColor = if (it.urgent) cs.error else cs.primary, contentColor = if (it.urgent) cs.onError else cs.onPrimary) {
                         Text(if (it.count > 99) "99+" else "${it.count}")
                     }
                 }
             }) { BrandIcon(e.icon, size = 22.dp) }
         }
-        Text(e.title, style = MaterialTheme.typography.labelMedium, color = if (selected) cs.onSurface else cs.onSurfaceVariant,
+        if (label) Text(e.title, style = MaterialTheme.typography.labelMedium, color = if (selected) cs.onSurface else cs.onSurfaceVariant,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

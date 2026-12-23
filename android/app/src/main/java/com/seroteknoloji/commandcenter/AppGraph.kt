@@ -10,6 +10,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.seroteknoloji.commandcenter.data.LayoutStore
 import com.seroteknoloji.commandcenter.data.ProfileRepository
 import com.seroteknoloji.commandcenter.net.ConnState
 import com.seroteknoloji.commandcenter.net.ConnectionManager
@@ -17,16 +18,32 @@ import com.seroteknoloji.commandcenter.net.PairingFlow
 import com.seroteknoloji.commandcenter.notify.MonitorService
 import com.seroteknoloji.commandcenter.notify.Notifier
 import com.seroteknoloji.commandcenter.protocol.AlertRaised
+import com.seroteknoloji.commandcenter.protocol.Empty
+import com.seroteknoloji.commandcenter.protocol.Envelope
 import com.seroteknoloji.commandcenter.protocol.Ops
 import com.seroteknoloji.commandcenter.security.KeystoreSigner
 import com.seroteknoloji.commandcenter.transfer.TransferRepository
 import com.seroteknoloji.commandcenter.transfer.TransferWorker
+import com.seroteknoloji.commandcenter.ui.widgets.LayoutDoc
+import com.seroteknoloji.commandcenter.ui.widgets.LayoutState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class CommandCenterApp : Application() {
@@ -71,6 +88,14 @@ class AppGraph private constructor(val context: Context) {
     val settings = SettingsRepository(context)
     val transfers = TransferRepository(context)
     val appOrder = com.seroteknoloji.commandcenter.data.AppOrderStore(context)
+    val layouts = LayoutStore(context)
+
+    /** Etkin PC'nin telefon düzeni; saklı düzen okunana kadar null. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val layout: StateFlow<LayoutDoc?> by lazy {
+        combine(profiles.profiles, profiles.activePcId) { list, active -> (list.firstOrNull { it.pcId == active } ?: list.firstOrNull())?.pcId }
+            .distinctUntilChanged().flatMapLatest { layouts.layout(it) }.stateIn(scope, SharingStarted.Eagerly, null)
+    }
     val connections by lazy { ConnectionManager(context, profiles, signer) }
     val pairing by lazy { PairingFlow(signer) }
     val updater by lazy { com.seroteknoloji.commandcenter.update.AppUpdater(context).also { com.seroteknoloji.commandcenter.update.AppUpdater.instance = it } }
@@ -109,6 +134,17 @@ class AppGraph private constructor(val context: Context) {
         }
         // PC yeni bir APK sunuyorsa güncelleme önerisi.
         scope.launch { connections.updateInfo.collect { updater.offer(it?.android) } }
+        // PC'de yapılan düzen: bağlanınca ve PC "değişti" dedikçe yeniden istenir; son hâli çevrimdışı kullanım için saklanır.
+        scope.launch {
+            connections.state.map { it as? ConnState.Connected }.distinctUntilChangedBy { it?.conn }.collectLatest { c ->
+                if (c == null || "layout" !in c.caps) return@collectLatest
+                c.conn.events.onSubscription { emit(Envelope(Envelope.EVT, op = Ops.LAYOUT_CHANGED)) }
+                    .filter { it.op == Ops.LAYOUT_CHANGED }.conflate().collect {
+                        runCatching { c.conn.request<Empty, LayoutState>(Ops.LAYOUT_GET, Empty).layout }.getOrNull()
+                            ?.let(LayoutStore::usable)?.let { layouts.save(c.profile.pcId, it) }
+                    }
+            }
+        }
         // Eşik uyarıları: uygulama ön planda değilken sistem bildirimi.
         scope.launch {
             connections.events.collect { e ->

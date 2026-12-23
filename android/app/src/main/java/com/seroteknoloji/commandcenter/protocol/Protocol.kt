@@ -99,6 +99,8 @@ object Ops {
     const val SCREEN_ACK = "screen.ack"
     const val SCREEN_STREAM_ENDED = "screen.stream.ended"
     const val UPDATE_INFO = "update.info"
+    const val LAYOUT_GET = "layout.get"
+    const val LAYOUT_CHANGED = "layout.changed"
 }
 
 object Scopes {
