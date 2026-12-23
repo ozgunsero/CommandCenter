@@ -47,7 +47,6 @@ import com.seroteknoloji.commandcenter.ui.components.trackLines
 import com.seroteknoloji.commandcenter.ui.components.volumeLabelSpace
 import com.seroteknoloji.commandcenter.ui.icons.BrandIcon
 import com.seroteknoloji.commandcenter.ui.icons.BrandIconData
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 
 /** Medya ve ses. */
@@ -79,33 +78,29 @@ private val AppGraph.mediaFeed: PcFeed<MediaView>
         var legacyConn: BridgeConnection? = null   // bağlantı değişince PC güncellenmiş olabilir: media.get yeniden denenir
         PcFeed(g, 2_000) { c ->
             loadMedia(c.conn === legacyConn,
-                { answered { c.conn.request<Empty, MediaStatus>(Ops.MEDIA_GET, Empty) } },
-                { answered { c.conn.request<Empty, AudioState>(Ops.AUDIO_GET, Empty) } },
+                { c.conn.request<Empty, MediaStatus>(Ops.MEDIA_GET, Empty) },
+                { c.conn.request<Empty, AudioState>(Ops.AUDIO_GET, Empty) },
             ).also { legacyConn = if (it.legacy) c.conn else null }
         }
     }
 
-/** withTimeout'un istisnası bir iptal sayılır: çevrilmezse yoklama sessizce durur, eylemin hatası da gösterilmez. */
-private suspend fun <T> answered(request: suspend () -> T): T =
-    try { request() } catch (e: TimeoutCancellationException) { throw ProtocolException(ErrorCodes.UNAVAILABLE, "PC yanıt vermedi") }
-
 private fun WidgetScope.press(key: String) = act {
-    answered { graph.connections.call<MediaKey, Empty>(Ops.MEDIA_KEY, MediaKey(key)) }
+    graph.connections.call<MediaKey, Empty>(Ops.MEDIA_KEY, MediaKey(key))
     delay(400)   // oynatıcı yeni parçayı ve durumu Windows'a biraz gecikmeyle bildirir
     graph.mediaFeed.refresh()
 }
 
 private suspend fun AppGraph.setVolume(player: Boolean, volume: Int?, muted: Boolean?) {
     val body = AudioSet(volume, muted)
-    if (player) mediaFeed.set(MediaView(answered { connections.call<AudioSet, MediaStatus>(Ops.MEDIA_VOLUME, body) }, false))
+    if (player) mediaFeed.set(MediaView(connections.call<AudioSet, MediaStatus>(Ops.MEDIA_VOLUME, body), false))
     else {
-        val system = answered { connections.call<AudioSet, AudioState>(Ops.AUDIO_SET, body) }
+        val system = connections.call<AudioSet, AudioState>(Ops.AUDIO_SET, body)
         mediaFeed.state.value.value?.let { mediaFeed.set(it.copy(status = it.status.copy(system = system))) }
     }
 }
 
 private fun WidgetScope.setDevice(id: String) = act("Ses çıkışı değiştirildi") {
-    graph.mediaFeed.set(MediaView(answered { graph.connections.call<AudioDeviceSet, MediaStatus>(Ops.AUDIO_DEVICE, AudioDeviceSet(id)) }, false))
+    graph.mediaFeed.set(MediaView(graph.connections.call<AudioDeviceSet, MediaStatus>(Ops.AUDIO_DEVICE, AudioDeviceSet(id)), false))
 }
 
 private fun WidgetScope.noDevices(v: MediaView) =
