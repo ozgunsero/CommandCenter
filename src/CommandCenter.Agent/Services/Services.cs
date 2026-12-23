@@ -32,6 +32,16 @@ public static partial class WindowHelper
 
     public static bool IsInFront(Window w) => GetForegroundWindow() == WinRT.Interop.WindowNative.GetWindowHandle(w);
 
+    /// <summary>Snapshot: pencereler odağı almadan en arkada açılır, bu sırada PC kullanılabilir.</summary>
+    public static bool Quiet { get; set; }
+
+    public static void Show(Window w)
+    {
+        if (!Quiet) { w.Activate(); return; }
+        w.AppWindow.Show(activateWindow: false);
+        w.AppWindow.MoveInZOrderAtBottom();
+    }
+
     public static void BringToFront(Window w) => SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(w));
 }
 

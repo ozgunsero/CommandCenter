@@ -38,7 +38,7 @@ public partial class App : Application
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         Ui = DispatcherQueue.GetForCurrentThread();
-        Runtime = _snapshotDir is null ? new AgentRuntime() : SnapshotMode.CreateRuntime(_snapshotDir, usb: _snapshotPart is "mirror" or "mirror-input");
+        Runtime = _snapshotDir is null ? new AgentRuntime() : SnapshotMode.CreateRuntime(_snapshotDir, usb: _snapshotPart is "mirror" or "mirror-app" or "mirror-input");
         ActivityFeed.Attach(Runtime);
         Pages.TransfersPage.Attach(Runtime);
         if (_snapshotDir is null) Notifications.Initialize(ShowMainWindow);   // snapshot, kurulu uygulamanın bildirim kaydına dokunmasın
@@ -47,7 +47,7 @@ public partial class App : Application
         ThemeService.Apply(_window, Runtime.Config.Theme);
         _tray = new TrayService(ShowMainWindow, OpenPairing, ExitAsync);
 
-        Runtime.Pairing.ApprovalRequested += p => Ui.TryEnqueue(() => _ = PairingApproval.ShowAsync(_window, p));
+        if (_snapshotDir is null) Runtime.Pairing.ApprovalRequested += p => Ui.TryEnqueue(() => _ = PairingApproval.ShowAsync(_window, p));
         Runtime.AlertOccurred += e =>
         {
             if (e is AlertRaisedEvent r) Notifications.Alert(r.Alert);
@@ -76,12 +76,14 @@ public partial class App : Application
 
         if (_snapshotDir is not null)
         {
-            _window.Activate();
+            WindowHelper.Quiet = _snapshotPart == "mirror-app";
+            WindowHelper.Show(_window);
             await (_snapshotPart switch
             {
                 "phone" => SnapshotMode.CapturePhoneAsync(_window, _snapshotDir),
                 "mirror" => SnapshotMode.CaptureMirrorAsync(_window, _snapshotDir),
                 "mirror-input" => SnapshotMode.TryMirrorInputAsync(_snapshotDir),
+                "mirror-app" => SnapshotMode.CaptureAppMirrorAsync(_window, _snapshotDir),
                 _ => SnapshotMode.CaptureAsync(_window, _snapshotDir),
             });
             await ExitAsync();

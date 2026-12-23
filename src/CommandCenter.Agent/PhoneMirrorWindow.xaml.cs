@@ -79,7 +79,7 @@ public sealed partial class PhoneMirrorWindow : Window
         var frame = Frame();
         (w, h) = (w + frame.Width, h + frame.Height);
         AppWindow.MoveAndResize(new RectInt32(work.X + (work.Width - w) / 2 + cascade, work.Y + (work.Height - h) / 2 + cascade, w, h));
-        Activate();
+        WindowHelper.Show(this);
         _tick.Start();
         Start();
     }
@@ -210,7 +210,7 @@ public sealed partial class PhoneMirrorWindow : Window
         {
             MirrorState.Failed => ("warn", IsApp ? "Gösterilmiyor" : "Bağlantı yok"),
             _ when picture => ("ok", $"Canlı · {link}"),
-            _ when _askedInNotification is not null => ("active", $"İzin bekleniyor · {link}"),
+            _ when _askedInNotification is not null => ("active", "İzin bekleniyor"),
             _ => ("active", $"Bağlanıyor · {link}"),
         };
         Badge.Set(role, text);

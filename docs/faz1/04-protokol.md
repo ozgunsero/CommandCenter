@@ -278,7 +278,7 @@ Yukarıdakinin tersi: telefon kendi ekranını aynı bağlantıdan PC'ye gönder
 - `state: asking` → telefon kullanıcısına soruyor; `reason: app` (soru ekranda) ya da `notification` (uygulama arka planda, bildirime dokunulması gerekir).
 - `state: live` → izin verildi, kareler geliyor.
 - `state: ended` → `reason: denied` (izin verilmedi) | `stopped` (telefonda durduruldu; Android 15 ve üstü ekran kilitlenince de durdurur) | `hidden` (uygulama arka planda ve bildirim izni yok, soru gösterilemedi) | `failed` (`message` ile).
-- Telefon `start` isteğini 10 saniye içinde hiç yanıtlamazsa PC vazgeçer. Soru göründükten sonra süre işlemez. Paylaşırken telefon 3 saniyede bir `ping` gönderir; PC 10 saniye mesaj almazsa ya da bağlantı koparsa paylaşım biter.
+- Telefon `start` isteğini 10 saniye içinde hiç yanıtlamazsa PC vazgeçer. Soru göründükten sonra süre işlemez. Paylaşırken telefon 3 saniyede bir `ping` gönderir; PC 10 saniye mesaj almazsa ya da bağlantı koparsa paylaşım biter (sessizlikte PC bağlantıyı da kapatır).
 
 İkili WS çerçevesi (telefon → PC, little-endian) §8 ile aynı 24 baytlık başlığı kullanır:
 

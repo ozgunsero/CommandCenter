@@ -210,6 +210,16 @@ public class PhoneMirrorPhoneTests
     [InlineData("remote couldn't create file: No space left on device", MirrorFailure.ServerFailed)]
     public void AdbErrorsBecomeReasons(string output, MirrorFailure f) => Assert.Equal(f, MirrorText.FromAdb(output));
 
+    [Theory]
+    [InlineData("denied", MirrorFailure.AppDenied)]
+    [InlineData("stopped", MirrorFailure.AppStopped)]
+    [InlineData("hidden", MirrorFailure.AppHidden)]
+    [InlineData("no_answer", MirrorFailure.AppSilent)]
+    [InlineData("disconnected", MirrorFailure.AppDisconnected)]
+    [InlineData("failed", MirrorFailure.ServerFailed)]
+    [InlineData(null, MirrorFailure.ServerFailed)]
+    public void AppEndReasonsBecomeFailures(string? reason, MirrorFailure f) => Assert.Equal(f, MirrorText.FromApp(reason));
+
     [Fact]
     public void EveryFailureTellsWhatToDo()
     {

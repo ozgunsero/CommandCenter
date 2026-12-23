@@ -1,7 +1,18 @@
 # Ekran yansıtma (telefon → PC) · tasarım notu
 
-Telefonun canlı ekranını PC'de ayrı bir pencerede gösteren ve telefonu oradan yöneten (fare, klavye, ses, pano), **yalnızca PC'ye ait** modül. Widget/dizilim işinden bağımsızdır: Android uygulamasına,
-`contracts/` klasörüne ve `src/CommandCenter.Core/Layout`'a dokunmaz; eşleştirme ya da telefonda CommandCenter kurulu olması gerekmez.
+Telefonun canlı ekranını PC'de ayrı bir pencerede gösterir. İki yolu vardır:
+
+| | Uygulamanın bağlantısı — **ana yol** | Kablo (adb + scrcpy) |
+|---|---|---|
+| Hazırlık | Yok: PC'ye eşleşmiş telefon yeter | USB hata ayıklama ve bir kez onay |
+| Bağlantı | Wi-Fi, USB ya da VPN; uygulama nasıl bağlıysa | USB |
+| İzin | Her seferinde telefonda sorulur | Bir kez |
+| Görüntü | Var | Var |
+| Fare, klavye, ses, pano | Yok | Var |
+| Telefonda uygulama | Güncel CommandCenter | Gerekmez |
+
+Widget/dizilim işinden bağımsızdır: `src/CommandCenter.Core/Layout`'a dokunmaz. Ana yol için Android uygulamasına (`share/` paketi) ve
+`contracts/`'a yalnızca ekleme yapıldı; eski uygulamalar çalışmayı sürdürür ve sayfada "Güncelleme gerekli" görünür.
 
 Kod: [`src/CommandCenter.PhoneMirror`](../../src/CommandCenter.PhoneMirror) (arayüzsüz) + `src/CommandCenter.Agent` içinde bir sayfa
 (`Pages/MirrorPage`), bir pencere (`PhoneMirrorWindow`) ve açık pencereleri tutan `Services/PhoneMirrors`.
@@ -10,9 +21,27 @@ Kod: [`src/CommandCenter.PhoneMirror`](../../src/CommandCenter.PhoneMirror) (ara
 |---|---|
 | ![Ekran yansıtma sayfası](ekranlar/sayfa-canli.jpg) | ![Yatay yansıtma](ekranlar/pencere-yatay.jpg) |
 
-## Neden scrcpy sunucusu
+## Uygulamanın bağlantısından (faz 3)
 
-| | scrcpy sunucusu (adb) — **seçilen** | Kendi uygulamamızda MediaProjection |
+![İzin sorusu, bekleme, canlı görüntü, telefondaki bildirim, telefondan durdurma](ekranlar/uygulama-akisi.jpg)
+
+PC'nin ekranını telefonda gösteren modülün tersi. Protokol: [`docs/faz1/04-protokol.md` §8.1](../faz1/04-protokol.md).
+
+1. PC `phone.screen.start` gönderir. Uygulama açıksa Android'in "ekran paylaşılsın mı?" sorusu hemen çıkar. Uygulama arka planda yalnızca
+   "Arka planda uyarı al" açıkken bağlı kalır; o zaman soru bildirimle gelir (Android arka plandan pencere açtırmaz). Yoksa başlatmak için uygulama açılmalıdır. PC penceresi ne yapılacağını yazar.
+2. İzin verilince telefon ekranı kendi H.264 kodlayıcısıyla (`MediaProjection` + `MediaCodec`) sıkıştırıp aynı WebSocket'ten yollar. PC, kabloluyla aynı
+   çözücü ve pencereyi kullanır (`Services/AppScreen`).
+3. Yavaş ağda görüntü geride kalmaz: en çok 8 kare ya da 512 KB yoldayken kodlayıcı bekler.
+4. Paylaşırken telefonda "Durdur" düğmeli bir bildirim durur, ekran kendiliğinden kapanmaz ve bağlantı uygulama arka plandayken de açık kalır.
+
+Android izni saklamaya izin vermez; her başlatmada sorulur. Android 15 ve üstünde ekran kilitlenince paylaşım biter. Uzaktan dokunma ve yazma
+erişilebilirlik hizmeti isterdi; bu yüzden kontrol kabloda kaldı. Bluetooth'un hızı canlı görüntüye yetmez.
+
+Görüntü ayarı: USB'de 1920 px / 8 Mb/s, Wi-Fi'da 1280 px / 4 Mb/s, VPN'de 1024 px / 2 Mb/s.
+
+## Kablolu yolda neden scrcpy sunucusu
+
+| | scrcpy sunucusu (adb) — **kabloda seçilen** | Kendi uygulamamızda MediaProjection |
 |---|---|---|
 | Telefonda onay | Bir kez "USB hata ayıklamaya izin ver" | Her oturumda yeniden |
 | Telefonda uygulama | Gerekmez, iz bırakmaz | Gerekir |
@@ -32,7 +61,7 @@ Kullanılan sürüm: **5.2** (22.12.2026, depodaki son sürüm). Lisans: **Apach
 - Protokol sürümden sürüme değişebilir, istemci ve sunucu **birebir aynı** sürüm olmalıdır. Sürüm yükseltilirken `ScrcpyStream.cs`
   yeni etiketin `doc/develop.md` dosyası ve `demuxer.c` ile karşılaştırılmalıdır.
 
-## Bağlantı
+## Kablolu bağlantı
 
 ```
 adb push scrcpy-server  /data/local/tmp/commandcenter-mirror-<scid>.jar
@@ -49,9 +78,8 @@ adb shell CLASSPATH=… app_process / com.genymobile.scrcpy.Server 5.2 scid=… 
 **Var olan cihaz izleme yeniden kullanılır:** adb yolu ve cihaz listesi `AdbBridge`'den gelir (`adb track-devices`); ikinci bir izleyici açılmaz.
 Bu yüzden Ayarlar → USB kapalıysa sayfa bunu söyler ve oraya götürür.
 
-**Wi-Fi üzerinden adb:** Android 11+ "Kablosuz hata ayıklama" ile bir kez eşleştirilmiş telefon (`adb pair`) aynı listede kendiliğinden görünür
-(`192.168.1.5:41235` ya da `adb-…._adb-tls-connect._tcp`); `AdbBridge` ek koda gerek kalmadan onu da izler ve yansıtma aynen çalışır.
-Eksik olan yalnızca eşleştirmenin arayüzüdür: şimdilik komut satırından yapılır, uygulama içi eşleştirme sonraki fazların konusudur.
+**Wi-Fi üzerinden adb** için ayrı bir eşleştirme arayüzü denendi ve bırakıldı: zaten bağlı olan telefonu ikinci kez eşleştirtiyordu.
+Komut satırından (`adb pair`) eşleştirilmiş telefon listede yine görünür ve çalışır.
 
 Görüntü ayarı bağlantı türünden seçilir: USB'de uzun kenar 1920 px / 8 Mb/s, Wi-Fi'da 1280 px / 4 Mb/s; en çok 60 kare/sn.
 
@@ -129,7 +157,7 @@ ayarla kendiliğinden yeniden bağlar. Üçü de kapalıyken faz 1'deki gibi yal
 |---|---|
 | adb yok | Uyarı + "ADB'yi indir ve kur" (var olan kurulum) |
 | USB bağlantısı ayarlardan kapalı | Açıklama + "USB ayarlarını aç" |
-| **USB hata ayıklama kapalı** ya da kablo yok | Telefon adb'de hiç görünmez; ikisi ayırt edilemez. "Telefon bulunamadı" ve üç adımlık açma yönergesi |
+| **USB hata ayıklama kapalı** ya da kablo yok | Telefon adb'de hiç görünmez; ikisi ayırt edilemez. "Kabloyla bağlı telefon yok" ve açılır üç adımlık yönerge |
 | Onay verilmemiş | Telefon listede "İzin bekleniyor"; telefonda ne yapılacağı yazar, onaylanınca satır kendiliğinden "Hazır" olur |
 | Bağlantı koptu | Pencere kapanmaz: "Bağlantı koptu" + "Yeniden bağlan" |
 
@@ -148,10 +176,15 @@ Android 17 emülatöründe (23.12.2026): ilk kare 0,9–2 sn'de geldi, sürekli 
 ortanca 0,7 ms, gecikme birikmedi; renkler telefonun kendi ekran görüntüsünden 1–5/255 ayrıldı; durdurunca telefonda dosya ya da süreç kalmadı.
 Faz 2, aynı emülatörde ve gerçek fare/klavye olaylarıyla: `ağüşiıöç@` doğru yazıldı, Ctrl+C ve Ctrl+V iki yönde `ğ ı İ € 👍` ile çalıştı, sürükleme, tekerlek,
 tıklama, sağ tık, F11 ve Esc çalıştı; ses geldi, kısıldı, açıldı ve susturuldu; durdurunca telefonda klavye, dosya ya da süreç kalmadı.
-**Henüz denenmedi:** gerçek telefon, Android 17 dışındaki sürümler, dokunmatik ekranlı PC, %100 dışında ekran ölçeği.
+
+`… mirror-app`: aynı emülatörde uygulamayı eşleştirip ana yolu dener, sonucu `mirror-app.txt`'ye yazar; pencereleri odağı almadan arkada açar. APK önceden kurulu olmalı.
+24.12.2026: reddetme, izin verme, döndürme, 13 saniye durağan ekran (uygulama arka planda), bildirimden "Durdur", bildirimle gelen istek, ağın kesilmesi
+(PC en geç 10 saniyede anlıyor), yeniden bağlanma ve pencereyi kapatma çalıştı; hem yerel hem Wi-Fi adresinden denendi. Kare hızı ve gecikme ölçülmedi.
+
+**Henüz denenmedi:** gerçek telefon, ekran kilidi olan telefonda kilitlenme, VPN, Android 17 dışındaki sürümler, dokunmatik ekranlı PC, %100 dışında ekran ölçeği.
 
 ## Fazlar
 
 - **Faz 1 (tamam):** yalnızca görüntü. Telefon seçme, başlatma, canlı ekran, döndürme, boyutlandırma, tam ekran, durdurma.
 - **Faz 2 (tamam):** fare ve klavyeyle kontrol, ses, pano, ekranı açık tutma.
-- **Faz 3 (kodu yazıldı, emülatörde ve telefonda henüz denenmedi):** ana yol uygulamanın var olan bağlantısı; telefon ekranını buradan gönderir, ikinci eşleştirme yoktur (`docs/faz1/04-protokol.md` §8.1). Yalnızca görüntü; kontrol, ses ve pano kabloda kalır.
+- **Faz 3 (tamam):** telefonun ekranı, eşleşmiş uygulamanın kendi bağlantısından; yalnızca görüntü.

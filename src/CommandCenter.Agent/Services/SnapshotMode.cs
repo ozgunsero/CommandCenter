@@ -17,7 +17,7 @@ namespace CommandCenter.Agent.Services;
 /// Geliştirici modu: <c>CommandCenter.exe --snapshot &lt;klasör&gt;</c>. Geçici veri klasörü ve örnek verilerle
 /// her sayfayı açık/koyu temada PNG olarak kaydeder ve çıkar. Gerçek yapılandırmaya dokunmaz.
 /// Üçüncü değer <c>phone</c> ise yalnızca telefon düzeni sayfası, <c>mirror</c> ise ekran yansıtma (açık bir Android emülatörüyle) denenir;
-/// <c>mirror-input</c> onu bir de gerçek fare ve klavye olaylarıyla dener.
+/// <c>mirror-input</c> onu bir de gerçek fare ve klavye olaylarıyla, <c>mirror-app</c> uygulamanın kendi bağlantısından dener.
 /// </summary>
 public static partial class SnapshotMode
 {

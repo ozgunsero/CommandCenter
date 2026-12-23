@@ -45,7 +45,10 @@ object Notifier {
             NotificationChannel(CHANNEL_MONITOR, "Arka plan bağlantısı", NotificationManager.IMPORTANCE_MIN),
             NotificationChannel(CHANNEL_LOCK, "PC kilidi", NotificationManager.IMPORTANCE_HIGH).apply { description = "PC kilitlendiğinde telefondan kilidi açmak için" },
             NotificationChannel(CHANNEL_SCREEN_REQUEST, "Ekran gösterme isteği", NotificationManager.IMPORTANCE_HIGH).apply { description = "PC telefonun ekranını görmek istediğinde" },
-            NotificationChannel(CHANNEL_SCREEN, "Ekran paylaşımı", NotificationManager.IMPORTANCE_LOW).apply { description = "Telefonun ekranı PC'de görünürken" },
+            NotificationChannel(CHANNEL_SCREEN, "Ekran paylaşımı", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Telefonun ekranı PC'de görünürken"
+                setSound(null, null)   // ses çıkarmaz ama "Sessiz" bölümünde de kaybolmaz: "Durdur" kolay bulunmalı
+            },
         ))
     }
 
@@ -115,7 +118,7 @@ object Notifier {
         .setContentTitle("Ekranınız $pcName üzerinde görünüyor")
         .setContentText("Bildirimler ve yazdıklarınız da görünür")
         .setColor(0xFF1A66D2.toInt())
-        .setOngoing(true).setSilent(true)
+        .setOngoing(true).setOnlyAlertOnce(true).setGroup("screen")
         .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         .setContentIntent(openApp(context))
         .addAction(0, "Durdur", PendingIntent.getService(context, ID_SCREEN, com.seroteknoloji.commandcenter.share.ScreenShareService.stopIntent(context), PendingIntent.FLAG_IMMUTABLE))

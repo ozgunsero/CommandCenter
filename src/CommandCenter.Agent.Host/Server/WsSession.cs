@@ -575,7 +575,13 @@ public sealed class WsSession
                 return;
             }
 
-            if (_phoneScreen is { IsLive: true } screen && DateTimeOffset.UtcNow - _lastSeen > PhoneScreenSilence) screen.End("disconnected");
+            if (_phoneScreen is { IsLive: true } screen && DateTimeOffset.UtcNow - _lastSeen > PhoneScreenSilence)
+            {
+                // Bağlantı da kapanır; yoksa kopan telefon bağlı görünmeyi sürdürür ve yeniden deneme ona gider.
+                screen.End("disconnected");
+                await CloseAsync(WebSocketCloseStatus.NormalClosure, "idle");
+                return;
+            }
 
             if (!IsAuthenticated || _subs.IsEmpty || _rt.Telemetry.LatestAt == default) continue;
             var now = DateTimeOffset.UtcNow;
