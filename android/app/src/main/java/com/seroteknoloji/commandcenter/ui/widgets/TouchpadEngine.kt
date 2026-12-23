@@ -46,16 +46,14 @@ internal class TouchpadEngine(
     private val samples = ArrayDeque<Triple<Long, Float, Float>>()
     private var coastX = 0f; private var coastY = 0f; private var coastAt: Long? = null
     private var sentAt = 0L
-    private val held = LinkedHashSet<String>()
     private val signX = if (natural) -1 else 1
     private val signY = if (natural) 1 else -1
 
-    /** Basılı tutup sürükleme sürüyor. */
+    /** Basılı tutup sürükleme sürüyor: PC'de sol düğme basılı. */
     var dragging = false; private set
-    val holding: Boolean get() = dragging || held.isNotEmpty()
 
     /** [frame] çağrılması gerekiyor. */
-    val active: Boolean get() = fingers.isNotEmpty() || coastAt != null || holding
+    val active: Boolean get() = fingers.isNotEmpty() || coastAt != null || dragging
 
     fun down(id: Long, x: Float, y: Float, t: Long, bar: Boolean = false) {
         stopCoasting()
@@ -136,9 +134,8 @@ internal class TouchpadEngine(
         }
     }
 
-    /** Widget'ın kendi düğmeleri: basılıyken sol düğme tutulur, öbür parmak touchpad'de gezinirken sürükler. */
-    fun press(button: String, t: Long) { if (held.add(button)) { flush(t); emit(PointerInput("down", button = button), t) } }
-    fun release(button: String, t: Long) { if (held.remove(button)) { flush(t); emit(PointerInput("up", button = button), t) } }
+    /** Parmak hareketi olmadan tıklama (ekran okuyucu eylemi). */
+    fun tap(button: String, t: Long) { flush(t); emit(PointerInput("click", button = button), t) }
 
     /** Her karede bir kez: biriken hareketi gönderir, süreleri ve kaymayı işletir. */
     fun frame(t: Long) {
@@ -158,13 +155,12 @@ internal class TouchpadEngine(
         coast(t)
         flush(t)
         // PC, 3 sn haber alamazsa basılı düğmeyi bırakır.
-        if (holding && t - sentAt >= KeepAliveMs) emit(PointerInput("move"), t)
+        if (dragging && t - sentAt >= KeepAliveMs) emit(PointerInput("move"), t)
     }
 
     /** Widget kapanıyor ya da uygulama arka plana geçiyor: basılı hiçbir şey kalmaz. */
     fun reset(t: Long) {
         endDrag(t)
-        held.toList().forEach { release(it, t) }
         fingers.clear(); stopCoasting()
         holdAt = null; landingAt = null
         landX = 0f; landY = 0f; moveX = 0f; moveY = 0f; wheelX = 0f; wheelY = 0f
@@ -179,8 +175,7 @@ internal class TouchpadEngine(
     }
 
     private fun click(button: String, kind: Feel, t: Long) {
-        flush(t)
-        emit(PointerInput("click", button = button), t)
+        tap(button, t)
         feel(kind)
         done = true
     }

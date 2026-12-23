@@ -2,8 +2,6 @@ package com.seroteknoloji.commandcenter.ui.widgets
 
 import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,8 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,12 +40,12 @@ import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -106,43 +102,42 @@ private fun WidgetScope.Touchpad() {
             })
         }
     }
-    fun wake() { busy = engine.active; holding = engine.holding }
+    fun wake() { busy = engine.active; holding = engine.dragging }
     DisposableEffect(engine) { onDispose { engine.reset(now()) } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { engine.reset(now()); wake() }
     LaunchedEffect(engine) {
         while (true) {
             snapshotFlow { busy }.first { it }
-            while (engine.active) withFrameMillis { engine.frame(now()); holding = engine.holding }
+            while (engine.active) withFrameMillis { engine.frame(now()); holding = engine.dragging }
             wake()
         }
     }
 
     WidgetCard(padding = 8.dp) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val buttons = maxHeight >= 140.dp
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pad(engine, ::wake, holding, error, reply, Modifier.weight(1f))
-                if (buttons) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MouseButton("Sol tık", "left", engine, ::wake, Modifier.weight(1f))
-                    MouseButton("Sağ tık", "right", engine, ::wake, Modifier.weight(1f))
-                    IconButton(onClick = { setExpanded(!expanded) }) {
-                        Icon(if (expanded) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, if (expanded) "Touchpad'i küçült" else "Touchpad'i büyüt")
-                    }
-                }
+        Box(Modifier.fillMaxSize()) {
+            Pad(engine, ::wake, holding, error, reply)
+            // Pad'in çocuğu değil kardeşi: köşeye dokunmak imleci oynatmaz, pad de düğmenin dokunuşunu almaz.
+            IconButton(onClick = { setExpanded(!expanded) }, Modifier.align(Alignment.TopEnd).padding(end = BarWidth)) {
+                Icon(if (expanded) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen, if (expanded) "Touchpad'i küçült" else "Touchpad'i büyüt", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
 @Composable
-private fun Pad(engine: TouchpadEngine, wake: () -> Unit, holding: Boolean, error: String?, reply: PointerState?, modifier: Modifier) {
+private fun Pad(engine: TouchpadEngine, wake: () -> Unit, holding: Boolean, error: String?, reply: PointerState?) {
     val cs = MaterialTheme.colorScheme
     val onWake by rememberUpdatedState(wake)
     val problem = error ?: "Bu pencere yönetici olarak çalışıyor. Windows, telefondan gelen tıklamayı ona iletmez.".takeIf { reply?.blocked == true }
-    Surface(modifier.fillMaxWidth(), shape = PadShape, color = cs.surfaceContainerHighest, border = BorderStroke(if (holding) 2.dp else 1.dp, if (holding) cs.primary else cs.outlineVariant)) {
+    Surface(Modifier.fillMaxSize(), shape = PadShape, color = cs.surfaceContainerHighest, border = BorderStroke(if (holding) 2.dp else 1.dp, if (holding) cs.primary else cs.outlineVariant)) {
         Box(Modifier.fillMaxSize()
             .systemGestureExclusion()
-            .semantics { contentDescription = "Touchpad. Sürükleyince imleç gider, dokununca tıklar, iki parmakla kaydırır." }
+            .semantics {
+                contentDescription = "Touchpad. Sürükleyince imleç gider, dokununca tıklar, iki parmakla kaydırır, iki parmakla dokununca sağ tıklar."
+                // Ekran okuyucu parmak hareketlerini kendisi kullanır; tıklamalar ona eylem olarak verilir.
+                onClick("Sol tıkla") { engine.tap("left", now()); true }
+                customActions = listOf(CustomAccessibilityAction("Sağ tıkla") { engine.tap("right", now()); true })
+            }
             .pointerInput(engine) {
                 val barWidth = BarWidth.toPx()
                 awaitPointerEventScope {
@@ -165,7 +160,7 @@ private fun Pad(engine: TouchpadEngine, wake: () -> Unit, holding: Boolean, erro
                 BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().padding(8.dp)) {
                     val status = listOfNotNull(reply?.takeIf { it.screens > 1 && it.screen > 0 }?.let { "Ekran ${it.screen}" }, "Basılı tutuluyor".takeIf { holding }).joinToString(" · ")
                     if (status.isNotEmpty()) Text(status, Modifier.align(Alignment.TopStart), style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, maxLines = 1)
-                    val hint = if (maxHeight >= 150.dp) "Sürükleyin: imleç · Dokunun: tıklama\nBasılı tutup sürükleyin: taşıma\nİki parmak: kaydırma · İki parmakla dokunun: sağ tık" else null
+                    val hint = if (maxHeight >= 160.dp) "Dokunun: sol tık\nİki parmakla dokunun: sağ tık\nBasılı tutup sürükleyin: taşıma\nİki parmakla sürükleyin: kaydırma" else null
                     Column(Modifier.align(Alignment.Center).padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (problem != null) Text(problem, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium, color = cs.error, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
                         else {
@@ -185,30 +180,3 @@ private fun Pad(engine: TouchpadEngine, wake: () -> Unit, holding: Boolean, erro
 }
 
 private val BarWidth = 48.dp
-
-/** Basılı tutulabilen fare düğmesi: basılıyken öbür parmak touchpad'de gezinirse sürükler. */
-@Composable
-private fun MouseButton(label: String, button: String, engine: TouchpadEngine, wake: () -> Unit, modifier: Modifier) {
-    val cs = MaterialTheme.colorScheme
-    val haptic = LocalHapticFeedback.current
-    val onWake by rememberUpdatedState(wake)
-    var pressed by remember { mutableStateOf(false) }
-    fun set(on: Boolean) {
-        pressed = on
-        if (on) { engine.press(button, now()); haptic.performHapticFeedback(HapticFeedbackType.VirtualKey) } else engine.release(button, now())
-        onWake()
-    }
-    Surface(modifier.height(48.dp).semantics(mergeDescendants = true) { role = Role.Button; onClick { set(true); set(false); true } }
-        .pointerInput(engine) {
-            awaitEachGesture {
-                awaitFirstDown().consume()
-                set(true)
-                try { do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }) }
-                finally { set(false) }
-            }
-        }, shape = PadShape, color = if (pressed) cs.primaryContainer else cs.secondaryContainer) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(label, style = MaterialTheme.typography.labelLarge, color = if (pressed) cs.onPrimaryContainer else cs.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
