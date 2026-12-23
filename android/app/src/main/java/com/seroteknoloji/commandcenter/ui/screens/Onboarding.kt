@@ -13,22 +13,23 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,6 +58,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.semantics.contentDescription
@@ -68,6 +70,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -84,6 +87,8 @@ import com.seroteknoloji.commandcenter.ui.components.FlatCard
 import com.seroteknoloji.commandcenter.ui.components.InfoBanner
 import com.seroteknoloji.commandcenter.ui.icons.BrandIcon
 import com.seroteknoloji.commandcenter.ui.icons.BrandIconData
+import com.seroteknoloji.commandcenter.ui.shell.FormDialog
+import com.seroteknoloji.commandcenter.ui.shell.ScreenInsets
 import com.seroteknoloji.commandcenter.ui.theme.LocalStatus
 import com.seroteknoloji.commandcenter.ui.theme.NumberStyle
 import kotlinx.coroutines.launch
@@ -101,34 +106,47 @@ fun Wordmark(modifier: Modifier = Modifier) {
 @Composable
 fun WelcomeScreen(onScan: () -> Unit, onLink: (String) -> Unit) {
     var manual by remember { mutableStateOf(false) }
-    Scaffold { pad ->
-        Column(
-            Modifier.fillMaxSize().padding(pad).padding(horizontal = 24.dp).verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.height(48.dp))
-            LogoMark(Modifier.size(88.dp))
-            Spacer(Modifier.height(16.dp))
-            Wordmark()
+    val intro: @Composable () -> Unit = {
+        LogoMark(Modifier.size(88.dp))
+        Spacer(Modifier.height(16.dp))
+        Wordmark()
+        Spacer(Modifier.height(8.dp))
+        Text("Bilgisayarınızı telefondan izleyin ve yönetin. Uygulama açın, sıcaklıkları takip edin, fotoğraf ve dosya gönderin.",
+            style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.widthIn(max = 420.dp))
+    }
+    val steps: @Composable () -> Unit = {
+        FlatCard(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
+            Text("Başlamak için", style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(8.dp))
-            Text("Bilgisayarınızı telefondan izleyin ve yönetin. Uygulama açın, sıcaklıkları takip edin, fotoğraf ve dosya gönderin.",
-                style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.widthIn(max = 420.dp))
-            Spacer(Modifier.height(32.dp))
-            FlatCard(Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
-                Text("Başlamak için", style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.height(8.dp))
-                Step(1, "PC'de CommandCenter'ı açın.")
-                Step(2, "Cihazlar → Yeni cihaz eşleştir'e basın.")
-                Step(3, "Ekrandaki QR kodu bu telefonla tarayın.")
+            Step(1, "PC'de CommandCenter'ı açın.")
+            Step(2, "Cihazlar → Yeni cihaz eşleştir'e basın.")
+            Step(3, "Ekrandaki QR kodu bu telefonla tarayın.")
+        }
+    }
+    val start: @Composable () -> Unit = {
+        Button(onClick = onScan, modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(min = 52.dp)) {
+            BrandIcon(BrandIconData.pair, size = 20.dp, tint = MaterialTheme.colorScheme.onPrimary)
+            Spacer(Modifier.size(8.dp)); Text("QR kodu tara")
+        }
+        TextButton(onClick = { manual = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Kodu elle yapıştır") }
+    }
+    Scaffold(contentWindowInsets = ScreenInsets) { pad ->
+        BoxWithConstraints(Modifier.fillMaxSize().padding(pad).padding(horizontal = 24.dp)) {
+            if (maxWidth > maxHeight) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) { intro() }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    steps()
+                    Spacer(Modifier.height(16.dp))
+                    start()
+                }
+            } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 48.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                intro()
+                Spacer(Modifier.height(32.dp))
+                steps()
+                Spacer(Modifier.weight(1f).heightIn(min = 24.dp))
+                start()
             }
-            Spacer(Modifier.weight(1f).heightIn(min = 24.dp))
-            Button(onClick = onScan, modifier = Modifier.fillMaxWidth().widthIn(max = 480.dp).heightIn(min = 52.dp)) {
-                BrandIcon(BrandIconData.pair, size = 20.dp, tint = MaterialTheme.colorScheme.onPrimary)
-                Spacer(Modifier.size(8.dp)); Text("QR kodu tara")
-            }
-            TextButton(onClick = { manual = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Kodu elle yapıştır") }
-            Spacer(Modifier.height(16.dp))
         }
     }
     if (manual) PasteLinkDialog(onDismiss = { manual = false }, onLink = { manual = false; onLink(it) })
@@ -168,20 +186,14 @@ fun LogoMark(modifier: Modifier = Modifier) {
 fun PasteLinkDialog(onDismiss: () -> Unit, onLink: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     val err = text.takeIf { it.isNotBlank() }?.let { PairingLink.parse(it.trim()).exceptionOrNull()?.message }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Kodu yapıştır") },
-        text = {
-            Column {
-                Text("PC'deki QR kodun altındaki bağlantıyı (ccbridge://…) yapıştırın.", style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(text, { text = it }, singleLine = false, minLines = 2, isError = err != null,
-                    supportingText = { err?.let { Text(it) } }, label = { Text("Bağlantı") }, modifier = Modifier.fillMaxWidth())
-            }
-        },
-        confirmButton = { Button(onClick = { onLink(text.trim()) }, enabled = text.isNotBlank() && err == null) { Text("Devam") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
-    )
+    FormDialog("Kodu yapıştır", onDismiss, buttons = {
+        TextButton(onClick = onDismiss) { Text("Vazgeç") }
+        Button(onClick = { onLink(text.trim()) }, enabled = text.isNotBlank() && err == null) { Text("Devam") }
+    }) {
+        Text("PC'deki QR kodun altındaki bağlantıyı (ccbridge://…) yapıştırın.", style = MaterialTheme.typography.bodyMedium)
+        OutlinedTextField(text, { text = it }, singleLine = false, minLines = 2, maxLines = 4, isError = err != null,
+            supportingText = { err?.let { Text(it) } }, label = { Text("Bağlantı") }, modifier = Modifier.fillMaxWidth())
+    }
 }
 
 // ── QR tarayıcı ───────────────────────────────────────────────────────
@@ -196,20 +208,20 @@ fun ScannerScreen(onBack: () -> Unit, onCode: (String) -> Unit) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; denied = !it }
     LaunchedEffect(Unit) { if (!granted) launcher.launch(Manifest.permission.CAMERA) }
 
-    Scaffold(topBar = {
-        TopAppBar(title = { Text("QR kodu tara") }, navigationIcon = {
+    Scaffold(contentWindowInsets = ScreenInsets, topBar = {
+        TopAppBar(windowInsets = ScreenInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top), title = { Text("QR kodu tara") }, navigationIcon = {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri") }
         })
     }) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad)) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        MainAndSide(Modifier.fillMaxSize().padding(pad), main = {
+            Box(contentAlignment = Alignment.Center) {
                 if (granted) {
                     CameraQr(onDetected = { raw ->
                         PairingLink.parse(raw).fold({ onCode(raw) }, { error = it.message })
                     })
                     ScanFrame()
                 } else {
-                    Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Kamera izni gerekli", style = MaterialTheme.typography.titleMedium)
                         Text("QR kodu okumak için kameraya erişim gerekiyor. Görüntü cihazdan çıkmaz; yalnızca kod çözülür.",
                             style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -217,22 +229,41 @@ fun ScannerScreen(onBack: () -> Unit, onCode: (String) -> Unit) {
                     }
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        }, side = {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 error?.let { InfoBanner("warn", "Bu kod kullanılamıyor", it) }
                 Text("PC'de Cihazlar → Yeni cihaz eşleştir ekranındaki kodu çerçeveye getirin.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(onClick = { manual = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Kodu elle yapıştır") }
             }
-        }
+        })
     }
     if (manual) PasteLinkDialog(onDismiss = { manual = false }, onLink = { manual = false; onCode(it) })
 }
 
+/** Dikeyde alt alta, yatayda yan yana. İki parça da tek çağrı noktasındadır: dönünce kamera yeniden başlamaz. */
+@Composable
+private fun MainAndSide(modifier: Modifier, main: @Composable () -> Unit, side: @Composable () -> Unit) =
+    Layout(contents = listOf(main, side), modifier = modifier) { (mains, sides), c ->
+        val wide = c.maxWidth > c.maxHeight
+        val sideP = sides.first().measure(
+            if (wide) minOf(300.dp.roundToPx(), c.maxWidth / 2).let { Constraints(minWidth = it, maxWidth = it, maxHeight = c.maxHeight) }
+            else Constraints(minWidth = c.maxWidth, maxWidth = c.maxWidth, maxHeight = c.maxHeight / 2))
+        val mainP = mains.first().measure(
+            if (wide) Constraints.fixed(c.maxWidth - sideP.width, c.maxHeight) else Constraints.fixed(c.maxWidth, c.maxHeight - sideP.height))
+        layout(c.maxWidth, c.maxHeight) {
+            mainP.placeRelative(0, 0)
+            if (wide) sideP.placeRelative(mainP.width, (c.maxHeight - sideP.height) / 2) else sideP.placeRelative(0, mainP.height)
+        }
+    }
+
 @Composable
 private fun ScanFrame() {
     val c = MaterialTheme.colorScheme.primary
-    Canvas(Modifier.size(240.dp)) {
-        drawRoundRect(c, size = Size(size.width, size.height), cornerRadius = CornerRadius(16.dp.toPx()), style = Stroke(3.dp.toPx()))
+    Canvas(Modifier.fillMaxSize()) {
+        val side = minOf(240.dp.toPx(), size.minDimension * 0.85f)   // yatayda alan kısadır
+        drawRoundRect(c, topLeft = Offset((size.width - side) / 2, (size.height - side) / 2), size = Size(side, side),
+            cornerRadius = CornerRadius(16.dp.toPx()), style = Stroke(3.dp.toPx()))
     }
 }
 
@@ -245,6 +276,7 @@ private fun CameraQr(onDetected: (String) -> Unit) {
     var last by remember { mutableStateOf("") }
     DisposableEffect(Unit) { onDispose { executor.shutdown(); scanner.close() } }
 
+    // Etkinlik dönünce yeniden kurulmaz: PreviewView ekran yönünü kendisi izler, ML Kit de kodu her yönde okur.
     AndroidView(factory = { ctx ->
         val view = PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FILL_CENTER }
         val providerFuture = ProcessCameraProvider.getInstance(ctx)
@@ -306,20 +338,20 @@ fun PairingScreen(graph: AppGraph, link: Result<PairingLink>, onDone: () -> Unit
         }
     }
 
-    Scaffold(topBar = {
-        TopAppBar(title = { Text(if (parsed is PairingLink.EndpointUpdate) "Adres güncelleme" else "Eşleştirme") }, navigationIcon = {
+    Scaffold(contentWindowInsets = ScreenInsets, topBar = {
+        TopAppBar(windowInsets = ScreenInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top), title = { Text(if (parsed is PairingLink.EndpointUpdate) "Adres güncelleme" else "Eşleştirme") }, navigationIcon = {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri") }
         })
     }) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).padding(24.dp).verticalScroll(rememberScrollState()),
+            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             BrandIcon(BrandIconData.devices, size = 48.dp)
             Text(parsed?.pcName ?: "PC", style = MaterialTheme.typography.titleLarge)
             when (val s = step) {
                 null, is PairStep.Connecting -> {
-                    LinearProgressIndicator(Modifier.fillMaxWidth().widthIn(max = 360.dp))
+                    LinearProgressIndicator(Modifier.widthIn(max = 360.dp).fillMaxWidth())
                     Text(when {
                         s == null -> "Hazırlanıyor…"
                         s.host == "127.0.0.1" -> "USB üzerinden deneniyor…"
@@ -342,11 +374,11 @@ fun PairingScreen(graph: AppGraph, link: Result<PairingLink>, onDone: () -> Unit
                 is PairStep.Done -> {
                     InfoBanner("ok", if (parsed is PairingLink.EndpointUpdate) "Adres güncellendi" else "Eşleştirildi",
                         if (parsed is PairingLink.EndpointUpdate) "Yeni adresle bağlanılıyor." else "İzinler: ${s.profile.scopes.joinToString { Fmt.scope(it) }}")
-                    Button(onClick = onDone, modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp).heightIn(min = 52.dp)) { Text("Panele git") }
+                    Button(onClick = onDone, modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 52.dp)) { Text("Panele git") }
                 }
                 is PairStep.Failed -> {
                     InfoBanner("warn", "Eşleştirilemedi", s.message)
-                    Button(onClick = onRescan, modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp).heightIn(min = 52.dp)) { Text("Yeniden tara") }
+                    Button(onClick = onRescan, modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().heightIn(min = 52.dp)) { Text("Yeniden tara") }
                     if (parsed is PairingLink.Pair && parsed.expiresAt > System.currentTimeMillis())
                         OutlinedButton(onClick = { step = null; scope.launch { attempt++ } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Tekrar dene") }
                 }

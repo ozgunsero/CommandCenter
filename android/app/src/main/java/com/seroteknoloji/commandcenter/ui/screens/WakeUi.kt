@@ -2,21 +2,16 @@ package com.seroteknoloji.commandcenter.ui.screens
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,11 +22,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,11 +45,11 @@ import com.seroteknoloji.commandcenter.net.Wake
 import com.seroteknoloji.commandcenter.security.UnlockVault
 import com.seroteknoloji.commandcenter.ui.components.FlatCard
 import com.seroteknoloji.commandcenter.ui.components.SectionHeader
-import com.seroteknoloji.commandcenter.ui.icons.BrandIcon
-import com.seroteknoloji.commandcenter.ui.icons.BrandIconData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+const val WakeNeedsMac = "PC'nin MAC adresi bilinmiyor. PC'ler → Ayrıntılar → Uzaktan açma."
 
 /** Modem şifresinin UnlockVault'taki anahtarı (Windows şifresinden ayrı). */
 internal fun routerVaultId(pcId: String) = "router-$pcId"
@@ -69,7 +64,7 @@ class WakeController(private val graph: AppGraph, private val scope: CoroutineSc
     var message by mutableStateOf<String?>(null)
 
     fun start(p: PcProfile) {
-        val mac = p.wakeMac ?: run { message = "PC'nin MAC adresi bilinmiyor. PC'ler → Ayrıntılar → Uzaktan açma."; return }
+        val mac = p.wakeMac ?: run { message = WakeNeedsMac; return }
         if (busy) return
         busy = true
         message = null
@@ -86,7 +81,11 @@ class WakeController(private val graph: AppGraph, private val scope: CoroutineSc
                 message = (if (viaRouter) "Modem uyandırma komutunu aldı." else "Uyandırma sinyali yerel ağa gönderildi.") +
                     " PC genelde 30–60 saniyede açılır; açılınca bağlantı kendiliğinden kurulur."
                 // Açılış süresince bağlantıyı sık dene (normal geri çekilme 15 sn'ye kadar çıkar).
-                repeat(12) { delay(10_000); graph.connections.retryNow() }
+                repeat(12) {
+                    delay(10_000)
+                    if (graph.connections.connected()?.profile?.pcId == p.pcId) { message = null; return@launch }   // açıldı
+                    graph.connections.retryNow()
+                }
             } catch (e: UnlockVault.Cancelled) {
                 message = null
             } catch (e: UnlockVault.Invalidated) {
@@ -100,46 +99,21 @@ class WakeController(private val graph: AppGraph, private val scope: CoroutineSc
     }
 }
 
-/** Bağlantı yokken, uyarının üstünde: "PC'yi aç". MAC bilinmiyorsa görünmez. */
-@Composable
-fun WakeRow(graph: AppGraph, stateProfile: PcProfile, modifier: Modifier = Modifier) {
-    // Bağlantı durumundaki profil, bağlanma döngüsü başladığında alınmış bir kopyadır; MAC/modem ayarı sonradan
-    // kaydedilmiş olabilir. Bu yüzden güncel kaydı okuruz.
-    val all by graph.profiles.profiles.collectAsState(initial = null)
-    val profile = all?.firstOrNull { it.pcId == stateProfile.pcId } ?: stateProfile
-    if (profile.wakeMac == null) return
-    val activity = LocalActivity.current as? FragmentActivity
-    val scope = rememberCoroutineScope()
-    val wake = remember(profile.pcId, activity) { WakeController(graph, scope, activity) }
-    Column(modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FilledTonalButton(onClick = { wake.start(profile) }, enabled = !wake.busy,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(8.dp)) {
-            if (wake.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            else BrandIcon(BrandIconData.power, size = 20.dp)
-            Spacer(Modifier.width(8.dp))
-            Text("PC'yi aç", maxLines = 1)
-        }
-        val remote = profile.routerUrl != null
-        Text(wake.message ?: if (remote) "PC kapalıysa modem üzerinden uyandırılır; evde ya da dışarıda çalışır."
-                             else "PC kapalıysa uyandırır (yalnızca aynı ağdayken). Dışarıdan açmak için PC'ler → Ayrıntılar → Uzaktan açma.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
 /** PC ayrıntılarında: MAC ve Keenetic modem ayarları. */
 @Composable
-fun WakeSettingsCard(graph: AppGraph, p: PcProfile, snackbar: SnackbarHostState) {
+fun WakeSettingsCard(graph: AppGraph, actions: PcActions, p: PcProfile, snackbar: SnackbarHostState) {
     val activity = LocalActivity.current as? FragmentActivity
     val scope = rememberCoroutineScope()
-    var mac by remember(p.pcId) { mutableStateOf(p.wakeMac.orEmpty()) }
-    var url by remember(p.pcId) { mutableStateOf(p.routerUrl.orEmpty()) }
-    var login by remember(p.pcId) { mutableStateOf(p.routerLogin.orEmpty()) }
+    // MAC'i PC de bildirebilir; saklanan eski (boş) değer onu ezmesin diye rememberSaveable değil.
+    var mac by remember(p.pcId, p.wakeMac) { mutableStateOf(p.wakeMac.orEmpty()) }
+    var url by rememberSaveable(p.pcId) { mutableStateOf(p.routerUrl.orEmpty()) }
+    var login by rememberSaveable(p.pcId) { mutableStateOf(p.routerLogin.orEmpty()) }
     var password by remember(p.pcId) { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
     var stored by remember(p.pcId) { mutableStateOf(UnlockVault.has(graph.context, routerVaultId(p.pcId))) }
     var error by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
-    val wake = remember(p.pcId, activity) { WakeController(graph, scope, activity) }
+    val wake = remember(actions, p.pcId) { actions.waker(p.pcId) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     SectionHeader("Uzaktan açma")
@@ -172,7 +146,7 @@ fun WakeSettingsCard(graph: AppGraph, p: PcProfile, snackbar: SnackbarHostState)
             style = MaterialTheme.typography.bodySmall, color = muted)
         error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 4.dp)) }
 
-        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(enabled = !saving, modifier = Modifier.heightIn(min = 48.dp), onClick = {
                 val m = if (mac.isBlank()) null else Wake.normalizeMac(mac)
                 when {
