@@ -15,9 +15,11 @@ namespace CommandCenter.Agent.Host.Server;
 /// <summary>Tek bir WebSocket bağlantısı: el sıkışma, kimlik doğrulama, istek yönlendirme, olay gönderme.</summary>
 public sealed class WsSession
 {
-    private const int MaxMessageBytes = 1024 * 1024;
+    private const int MaxMessageBytes = 1024 * 1024, MaxFrameBytes = 4 * 1024 * 1024;
     private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(45);
+    /// <summary>Durağan ekranda kare gelmez; paylaşan telefonun koptuğu bu kadar sessizlikten anlaşılır.</summary>
+    private static readonly TimeSpan PhoneScreenSilence = TimeSpan.FromSeconds(10);
 
     private static readonly Dictionary<string, string> OpScopes = new()
     {
@@ -57,6 +59,8 @@ public sealed class WsSession
     /// <summary>Telefona bildirilen izinler.</summary>
     public IReadOnlyList<string> GrantedScopes { get; private set; } = [];
     public bool IsAuthenticated => Device is not null;
+    /// <summary>Telefon uygulaması kendi ekranını gönderebiliyor (<see cref="PhoneCaps.Screen"/>).</summary>
+    public bool SharesScreen { get; private set; }
     /// <summary>Telefon bu bağlantıda düzeni istedi.</summary>
     public bool UsesLayout { get; private set; }
 
@@ -131,6 +135,7 @@ public sealed class WsSession
             try { await pump; } catch (Exception) { }
             if (SessionId is not null) _rt.Sessions.EndSession(SessionId);
             _rt.Pointer.ReleaseAll(this);
+            _phoneScreen?.End("disconnected");
             if (_watchingClipboard) { _rt.Clipboard.RemoveWatcher(); _rt.Clipboard.Changed -= OnClipboardChanged; }
             if (_streamCts is not null) { _streamCts.Cancel(); _streamCts = null; if (Device is not null) _rt.NotifyScreen(Device, "stop"); }
             _rt.Unregister(this);
@@ -172,9 +177,11 @@ public sealed class WsSession
         }
         try
         {
-            var device = _rt.Authenticator.Verify(env.Body<AuthResponse>(), _serverNonce, _rt.CertFpBytes);
+            var auth = env.Body<AuthResponse>();
+            var device = _rt.Authenticator.Verify(auth, _serverNonce, _rt.CertFpBytes);
             _rt.AuthLimiter.Reset(key);
             Device = device;
+            SharesScreen = auth.Caps?.Contains(PhoneCaps.Screen) == true;
             SessionId = Ids.SessionId();
             GrantedScopes = device.Scopes;
             var (token, info) = _rt.Sessions.Issue(SessionId, device.DeviceId);
@@ -251,6 +258,7 @@ public sealed class WsSession
                 Ops.ScreenStreamStart => StartStream(env.Body<ScreenStreamStart>()),
                 Ops.ScreenStreamStop => StopStream(env.Body<ScreenStreamStop>().StreamId, "stopped"),
                 Ops.ScreenAck => Ack(env.Body<ScreenAck>()),
+                Ops.PhoneScreenState => OnPhoneScreen(env.Body<PhoneScreenState>()),
                 Ops.UpdateInfo => _rt.Updates.Info(),
                 Ops.LayoutGet => LayoutGet(),
                 _ => throw new ProtocolException(ErrorCodes.Unsupported, $"bilinmeyen işlem: {env.Op}"),
@@ -520,6 +528,33 @@ public sealed class WsSession
         finally { _sendLock.Release(); }
     }
 
+    // ── Telefonun ekranı PC'de ────────────────────────────────────────
+    private volatile PhoneScreenStream? _phoneScreen;
+
+    internal PhoneScreenStream OpenPhoneScreen(int maxSide, int fps, int bitRate, TimeSpan answerLimit)
+    {
+        var stream = new PhoneScreenStream(Interlocked.Increment(ref _streamCounter) % 65535 + 1, SendAsync, answerLimit);
+        Interlocked.Exchange(ref _phoneScreen, stream)?.End("replaced");   // telefon yeni isteği görünce eskisini kendisi bırakır
+        _ = SendAsync(Envelope.Evt(Ops.PhoneScreenStart, new PhoneScreenStart(stream.StreamId, maxSide, fps, bitRate)));
+        if (_cts.IsCancellationRequested) stream.End("disconnected");      // bağlantı bu arada kapandıysa kapanış bunu görmemiştir
+        return stream;
+    }
+
+    private Empty OnPhoneScreen(PhoneScreenState s)
+    {
+        _phoneScreen?.OnState(s);
+        return new Empty();
+    }
+
+    /// <summary>Durdurulduktan sonra yoldan gelen kareler sessizce atılır.</summary>
+    /// <returns>false: bilinmeyen ikili mesaj.</returns>
+    private bool OnBinary(byte[] data)
+    {
+        if (!SharesScreen || PhoneScreenFrame.Parse(data, out var id) is not { } frame) return false;
+        if (_phoneScreen is { } s && s.StreamId == id) s.Add(frame);
+        return true;
+    }
+
     // ── Telemetri pompası ve canlılık ─────────────────────────────────
 
     private async Task PumpAsync(CancellationToken ct)
@@ -539,6 +574,8 @@ public sealed class WsSession
                 await CloseAsync(WebSocketCloseStatus.NormalClosure, "idle");
                 return;
             }
+
+            if (_phoneScreen is { IsLive: true } screen && DateTimeOffset.UtcNow - _lastSeen > PhoneScreenSilence) screen.End("disconnected");
 
             if (!IsAuthenticated || _subs.IsEmpty || _rt.Telemetry.LatestAt == default) continue;
             var now = DateTimeOffset.UtcNow;
@@ -565,14 +602,18 @@ public sealed class WsSession
         {
             var r = await _ws.ReceiveAsync(buffer, ct);
             if (r.MessageType == WebSocketMessageType.Close) return null;
-            if (r.MessageType == WebSocketMessageType.Binary)
-            {
-                await CloseAsync(CloseCodes.ProtocolError, "binary not expected");
-                return null;
-            }
+            var binary = r.MessageType == WebSocketMessageType.Binary;
             ms.Write(buffer, 0, r.Count);
-            if (ms.Length > MaxMessageBytes) { await CloseAsync(CloseCodes.ProtocolError, "message too large"); return null; }
-            if (r.EndOfMessage) return Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length);
+            if (ms.Length > (binary && SharesScreen ? MaxFrameBytes : MaxMessageBytes)) { await CloseAsync(CloseCodes.ProtocolError, "message too large"); return null; }
+            if (!r.EndOfMessage) continue;
+            if (binary)
+            {
+                if (!OnBinary(ms.ToArray())) { await CloseAsync(CloseCodes.ProtocolError, "binary not expected"); return null; }
+                _lastSeen = DateTimeOffset.UtcNow;
+                ms.SetLength(0);
+                continue;
+            }
+            return Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length);
         }
     }
 

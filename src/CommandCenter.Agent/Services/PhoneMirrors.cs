@@ -2,7 +2,10 @@ using CommandCenter.PhoneMirror;
 
 namespace CommandCenter.Agent.Services;
 
-/// <summary>Açık yansıtma pencereleri (telefon başına bir) ve telefonların adları. Yalnızca arayüz iş parçacığından kullanılır.</summary>
+/// <summary>
+/// Açık yansıtma pencereleri (telefon başına bir) ve telefonların adları. Anahtar adb seri numarası ya da uygulamayla bağlı telefonda
+/// <see cref="AppScreen.Key"/>'dir. Yalnızca arayüz iş parçacığından kullanılır.
+/// </summary>
 public static class PhoneMirrors
 {
     private static readonly Dictionary<string, PhoneMirrorWindow> _windows = [];
@@ -23,7 +26,8 @@ public static class PhoneMirrors
             WindowHelper.BringToFront(open);
             return open;
         }
-        var w = _windows[serial] = new PhoneMirrorWindow(serial, Details(serial)?.Name ?? serial);
+        var name = AppScreen.DeviceOf(serial) is { } device ? App.Runtime.Devices.Get(device)?.Name : Details(serial)?.Name;
+        var w = _windows[serial] = new PhoneMirrorWindow(serial, name ?? serial);
         w.StateChanged += () => Changed?.Invoke();
         w.Closed += (_, _) => { _windows.Remove(serial); Changed?.Invoke(); };
         ThemePalettes.Apply(w, App.Runtime.Config.Palette, App.Runtime.Config.Theme);
@@ -56,7 +60,7 @@ public static class PhoneMirrors
         Changed?.Invoke();
     }
 
-    public static string LinkText(string serial) => Phones.Link(serial) switch
+    public static string LinkText(string serial) => AppScreen.DeviceOf(serial) is { } device ? AppScreen.LinkText(AppScreen.SessionOf(device)?.Transport) : Phones.Link(serial) switch
     {
         PhoneLink.Wifi => "Wi-Fi",
         PhoneLink.Emulator => "Emülatör",

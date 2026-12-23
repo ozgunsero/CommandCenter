@@ -133,7 +133,7 @@ public static partial class SnapshotMode
             Paint(root, theme);
             foreach (var (name, view) in samples)
             {
-                page.Preview(view);
+                page.Preview(Pages.MirrorPage.AppPhone.Now(), view);
                 await Task.Delay(500);
                 await SaveAsync(root, Path.Combine(outDir, $"sayfa-{name}-{(theme == ElementTheme.Light ? "acik" : "koyu")}.png"));
             }

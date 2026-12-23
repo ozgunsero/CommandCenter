@@ -10,27 +10,42 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="1100" /></Grid.ColumnDefinitions>
         <StackPanel Padding="{StaticResource PagePadding}" HorizontalAlignment="Stretch">
             <TextBlock Text="Ekran yansıtma" Style="{StaticResource PageTitleStyle}" />
-            <TextBlock Text="Android telefonunuzu bu PC'de canlı görün ve yönetin. Telefonda uygulama ya da eşleştirme gerekmez." Style="{StaticResource LabelStyle}" TextWrapping="Wrap" />
+            <TextBlock Text="Telefonunuzun ekranını bu PC'de canlı görün." Style="{StaticResource LabelStyle}" TextWrapping="Wrap" />
 
-            <InfoBar x:Name="Problem" IsClosable="False" Margin="0,16,0,0">
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Telefonlar" />
+            <StackPanel x:Name="AppRows" Spacing="4" />
+            <Border x:Name="AppEmpty" Style="{StaticResource HeroCardStyle}" Visibility="Collapsed">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <controls:BrandIcon Icon="phone" Size="40" VerticalAlignment="Top" />
+                    <StackPanel Grid.Column="1" Spacing="8">
+                        <TextBlock Text="Henüz telefon eklenmedi" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="CommandCenter uygulamasıyla bu PC'ye bağlanan telefonlar burada görünür." TextWrapping="Wrap" />
+                        <Button Content="Telefon ekle" Style="{StaticResource AccentButtonStyle}" Click="OnAddPhoneClick" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <TextBlock x:Name="AppNote" Style="{StaticResource LabelStyle}" TextWrapping="Wrap" Margin="0,8,0,0"
+                       Text="Görüntü, telefonun CommandCenter bağlantısından gelir. Telefon her seferinde izin ister." />
+
+            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Kabloyla yönetme" />
+            <TextBlock Style="{StaticResource LabelStyle}" TextWrapping="Wrap" Margin="0,0,0,8"
+                       Text="USB hata ayıklaması açık telefon kabloyla takılınca PC'den fare ve klavyeyle de kullanılır, sesi PC'den gelir." />
+            <InfoBar x:Name="Problem" IsClosable="False">
                 <InfoBar.ActionButton>
                     <Button x:Name="ProblemButton" Click="OnProblemClick" />
                 </InfoBar.ActionButton>
             </InfoBar>
 
             <StackPanel x:Name="PhonesPanel">
-                <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Telefonlar" />
                 <StackPanel x:Name="PhoneRows" Spacing="4" />
 
-                <Border x:Name="Empty" Style="{StaticResource HeroCardStyle}" Visibility="Collapsed">
-                    <Grid ColumnSpacing="16">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <controls:BrandIcon Icon="phone" Size="40" VerticalAlignment="Top" />
-                        <StackPanel Grid.Column="1" Spacing="8">
-                            <TextBlock Text="Telefon bulunamadı" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <Expander x:Name="Empty" Header="Kabloyla bağlı telefon yok · Nasıl bağlanır?" Visibility="Collapsed"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                        <StackPanel Spacing="8">
                             <TextBlock Text="Telefonda USB hata ayıklama bir kez açılmalı:" TextWrapping="Wrap" />
                             <Grid ColumnSpacing="8" RowSpacing="6">
                                 <Grid.ColumnDefinitions>
@@ -52,12 +67,10 @@
                             <TextBlock Style="{StaticResource LabelStyle}" TextWrapping="Wrap"
                                        Text="Telefon takılınca burada kendiliğinden görünür. Kablosuz hata ayıklamayla bu PC'ye daha önce bağlanmış telefonlar da listelenir." />
                         </StackPanel>
-                    </Grid>
-                </Border>
+                </Expander>
             </StackPanel>
 
-            <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Yansıtırken" />
-            <StackPanel Spacing="4">
+            <StackPanel Spacing="4" Margin="0,4,0,0">
                 <controls:SettingRow Icon="touchpad" Header="Fare ve klavyeyle yönet" Description="Tıklama dokunmadır, klavye telefona yazar. Yansıtma sürerken telefonun ekranı açık kalır.">
                     <ToggleSwitch x:Name="ControlSwitch" Toggled="OnSettingToggled" OnContent="Açık" OffContent="Kapalı" AutomationProperties.Name="Fare ve klavyeyle yönet" />
                 </controls:SettingRow>
@@ -72,9 +85,10 @@
             <TextBlock Style="{StaticResource SectionHeaderStyle}" Text="Bilmeniz gerekenler" />
             <Border Style="{StaticResource CardStyle}">
                 <StackPanel Spacing="6">
-                    <TextBlock TextWrapping="Wrap" Text="Sağ tık geri gider ve kapalı ekranı açar, orta tık ana ekrana döner, tekerlek kaydırır. Ctrl basılıyken sürüklemek iki parmakla yakınlaştırır." />
+                    <TextBlock TextWrapping="Wrap" Text="Uygulamanın bağlantısından yalnızca görüntü gelir. Fare, klavye, ses ve pano kabloyla çalışır." />
+                    <TextBlock TextWrapping="Wrap" Text="Kabloyla yönetirken sağ tık geri gider ve kapalı ekranı açar, orta tık ana ekrana döner, tekerlek kaydırır. Ctrl basılıyken sürüklemek iki parmakla yakınlaştırır." />
                     <TextBlock TextWrapping="Wrap" Text="Klavyede yanlış harf çıkarsa penceredeki Diğer (…) menüsünden telefonda klavye düzenini seçin. Türkçe Android 14 ve üstü telefonlar düzeni kendisi bulur." />
-                    <TextBlock TextWrapping="Wrap" Text="Pencerede F11 tam ekranı açar ve kapatır, F6 klavyeyi telefondan pencerenin düğmelerine geçirir." />
+                    <TextBlock TextWrapping="Wrap" Text="Pencerede F11 tam ekranı açar ve kapatır. Kabloyla yönetirken F6 klavyeyi telefondan pencerenin düğmelerine geçirir." />
                     <TextBlock TextWrapping="Wrap" Text="Bankacılık ve parola ekranları gibi korumalı ekranlar siyah görünür. Görüntü ve ses bu PC'de kalır, kaydedilmez." />
                 </StackPanel>
             </Border>

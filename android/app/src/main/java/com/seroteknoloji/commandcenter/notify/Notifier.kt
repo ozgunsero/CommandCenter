@@ -31,6 +31,10 @@ object Notifier {
     const val CHANNEL_LOCK = "pc.lock"
     const val ID_TRANSFER = 10
     const val ID_MONITOR = 11
+    const val CHANNEL_SCREEN_REQUEST = "screen.request"
+    const val CHANNEL_SCREEN = "screen.share"
+    const val ID_SCREEN = 13
+    private const val ID_SCREEN_REQUEST = 14
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -40,6 +44,8 @@ object Notifier {
             NotificationChannel(CHANNEL_TRANSFER, "Dosya gönderimi", NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(CHANNEL_MONITOR, "Arka plan bağlantısı", NotificationManager.IMPORTANCE_MIN),
             NotificationChannel(CHANNEL_LOCK, "PC kilidi", NotificationManager.IMPORTANCE_HIGH).apply { description = "PC kilitlendiğinde telefondan kilidi açmak için" },
+            NotificationChannel(CHANNEL_SCREEN_REQUEST, "Ekran gösterme isteği", NotificationManager.IMPORTANCE_HIGH).apply { description = "PC telefonun ekranını görmek istediğinde" },
+            NotificationChannel(CHANNEL_SCREEN, "Ekran paylaşımı", NotificationManager.IMPORTANCE_LOW).apply { description = "Telefonun ekranı PC'de görünürken" },
         ))
     }
 
@@ -83,6 +89,37 @@ object Notifier {
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(lockId(pcId), n) }
     }
+
+    /** Uygulama arka plandayken PC ekranı isteyince. @return bildirim gösterilemiyorsa false. */
+    fun screenRequest(context: Context, pcName: String): Boolean {
+        val nm = NotificationManagerCompat.from(context)
+        if (!nm.areNotificationsEnabled() || nm.getNotificationChannel(CHANNEL_SCREEN_REQUEST)?.importance == NotificationManager.IMPORTANCE_NONE) return false
+        val open = PendingIntent.getActivity(context, ID_SCREEN_REQUEST, com.seroteknoloji.commandcenter.share.ScreenShareActivity.intent(context), PendingIntent.FLAG_IMMUTABLE)
+        val n = NotificationCompat.Builder(context, CHANNEL_SCREEN_REQUEST)
+            .setSmallIcon(R.drawable.ic_stat_alert)
+            .setContentTitle("$pcName ekranınızı görmek istiyor")
+            .setContentText("Göstermek için dokunun")
+            .setColor(0xFF1A66D2.toInt())
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .addAction(0, "Göster", open)
+            .build()
+        return runCatching { nm.notify(ID_SCREEN_REQUEST, n) }.isSuccess
+    }
+
+    fun clearScreenRequest(context: Context) = NotificationManagerCompat.from(context).cancel(ID_SCREEN_REQUEST)
+
+    fun screenSharing(context: Context, pcName: String) = NotificationCompat.Builder(context, CHANNEL_SCREEN)
+        .setSmallIcon(R.drawable.ic_stat_alert)
+        .setContentTitle("Ekranınız $pcName üzerinde görünüyor")
+        .setContentText("Bildirimler ve yazdıklarınız da görünür")
+        .setColor(0xFF1A66D2.toInt())
+        .setOngoing(true).setSilent(true)
+        .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        .setContentIntent(openApp(context))
+        .addAction(0, "Durdur", PendingIntent.getService(context, ID_SCREEN, com.seroteknoloji.commandcenter.share.ScreenShareService.stopIntent(context), PendingIntent.FLAG_IMMUTABLE))
+        .build()
 
     fun clearLocked(context: Context, pcId: String) = NotificationManagerCompat.from(context).cancel(lockId(pcId))
 

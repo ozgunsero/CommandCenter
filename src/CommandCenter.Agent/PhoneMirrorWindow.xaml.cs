@@ -27,8 +27,14 @@ public sealed partial class PhoneMirrorWindow : Window
     private bool _hasPicture, _closed, _again;
     private DateTime _liveSince;
     private AdbBridge? _seenBy;
+    /// <summary>Telefon uygulamasının kendi bağlantısından gösteriliyorsa cihaz kimliği; adb ile yansıtmada null.</summary>
+    private readonly string? _deviceId;
+    /// <summary>Uygulama telefonda izin soruyor; true ise soru telefonun bildirimlerinde.</summary>
+    private bool? _askedInNotification;
 
+    /// <summary>adb seri numarası ya da <see cref="AppScreen.Key"/>.</summary>
     public string Serial { get; }
+    internal bool IsApp => _deviceId is not null;
     public string PhoneName { get; }
     public MirrorState State { get; private set; }
     public event Action? StateChanged;
@@ -40,8 +46,9 @@ public sealed partial class PhoneMirrorWindow : Window
 
     public PhoneMirrorWindow(string serial, string name)
     {
-        (Serial, PhoneName) = (serial, name);
+        (Serial, PhoneName, _deviceId) = (serial, name, AppScreen.DeviceOf(serial));
         InitializeComponent();
+        if (IsApp) RetryButton.Content = "Yeniden dene";
         Title = $"{name} · CommandCenter";
         NameText.Text = FullBarName.Text = name;
         ExtendsContentIntoTitleBar = true;
@@ -97,6 +104,7 @@ public sealed partial class PhoneMirrorWindow : Window
             _stop.Dispose();
             _stop = new CancellationTokenSource();
             _hasPicture = false;
+            _askedInNotification = null;
             await RunOnceAsync(_stop.Token);
         } while (_again && !_closed);
     }
@@ -110,7 +118,7 @@ public sealed partial class PhoneMirrorWindow : Window
             ReadSettings();
             SetState(MirrorState.Preparing);
             App.Runtime.Audit.Write("mirror.start", null, PhoneName);
-            var adb = App.Runtime.Adb?.AdbPath ?? throw new MirrorException(MirrorFailure.AdbMissing);
+            var adb = IsApp ? "" : App.Runtime.Adb?.AdbPath ?? throw new MirrorException(MirrorFailure.AdbMissing);
             video = await Task.Run(() => new MirrorVideo(), stop);
             stop.ThrowIfCancellationRequested();
             video.SizeShown += (w, h) => DispatcherQueue.TryEnqueue(() => { if (ReferenceEquals(_video, video)) OnPicture(w, h); });
@@ -118,6 +126,15 @@ public sealed partial class PhoneMirrorWindow : Window
             SetSwapChain(video.SwapChain);
             ResizePicture();
 
+            if (_deviceId is { } device)
+            {
+                void Report(Action change) => DispatcherQueue.TryEnqueue(() => { if (ReferenceEquals(_video, video)) change(); });
+                SetState(MirrorState.Connecting);
+                await Task.Run(() => AppScreen.RunAsync(device, video,
+                    asking: inNotification => Report(() => { _askedInNotification = inNotification; Render(); }),
+                    live: () => Report(() => SetState(MirrorState.Live)), stop), stop);
+                return;
+            }
             var link = Phones.Link(Serial);
             if (_sound)
             {
@@ -133,7 +150,9 @@ public sealed partial class PhoneMirrorWindow : Window
         catch (Exception ex)
         {
             var e = ex as MirrorException ?? new MirrorException(MirrorFailure.Video, ex.Message, ex);
-            App.Runtime.Audit.Write("mirror.failed", null, $"{PhoneName}: {MirrorText.Describe(e.Failure).Title}{(e.Detail is { } d ? $" ({d})" : "")}", ok: false);
+            var stopped = e.Failure == MirrorFailure.AppStopped;   // telefonun kullanıcısı bitirdi: hata değil
+            App.Runtime.Audit.Write(stopped ? "mirror.stop" : "mirror.failed", null,
+                stopped ? PhoneName : $"{PhoneName}: {MirrorText.Describe(e.Failure).Title}{(e.Detail is { } d ? $" ({d})" : "")}", ok: stopped);
             if (!_closed) ShowFailure(e);
         }
         finally
@@ -159,6 +178,7 @@ public sealed partial class PhoneMirrorWindow : Window
     /// <summary>Durağan ekranda kopan bir Wi-Fi bağlantısı kendini belli etmez; adb listesi izlenir.</summary>
     private void OnTick()
     {
+        if (IsApp) return;   // uygulama bağlantısının koptuğunu sunucu bildirir
         var adb = App.Runtime.Adb;
         var ready = adb?.Devices.Any(d => d.Serial == Serial && Phones.Readiness(d.State) == PhoneReadiness.Ready) == true;
         if (ready) _seenBy = adb;
@@ -188,8 +208,9 @@ public sealed partial class PhoneMirrorWindow : Window
         var link = PhoneMirrors.LinkText(Serial);
         var (role, text) = State switch
         {
-            MirrorState.Failed => ("warn", "Bağlantı yok"),
+            MirrorState.Failed => ("warn", IsApp ? "Gösterilmiyor" : "Bağlantı yok"),
             _ when picture => ("ok", $"Canlı · {link}"),
+            _ when _askedInNotification is not null => ("active", $"İzin bekleniyor · {link}"),
             _ => ("active", $"Bağlanıyor · {link}"),
         };
         Badge.Set(role, text);
@@ -198,8 +219,15 @@ public sealed partial class PhoneMirrorWindow : Window
         WaitingText.Text = State switch
         {
             MirrorState.Live => "Görüntü bekleniyor…",
+            _ when _askedInNotification is not null => "Telefonda izin bekleniyor…",
             MirrorState.Connecting => "Telefona bağlanılıyor…",
             _ => "Hazırlanıyor…",
+        };
+        if (IsApp) WaitingHint.Text = (State, _askedInNotification) switch
+        {
+            (MirrorState.Connecting, false) => "Telefonda çıkan soruda ekran paylaşımına izin verin.",
+            (MirrorState.Connecting, true) => "Telefondaki CommandCenter bildirimine dokunun, sonra ekran paylaşımına izin verin.",
+            _ => "",
         };
         Failure.Visibility = State == MirrorState.Failed ? Visibility.Visible : Visibility.Collapsed;
         Picture.Visibility = picture ? Visibility.Visible : Visibility.Collapsed;

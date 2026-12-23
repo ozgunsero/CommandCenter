@@ -17,7 +17,7 @@ using CommandCenter.Core.Transfers;
 
 namespace CommandCenter.Agent.Host;
 
-public sealed record ConnectedSession(string SessionId, string DeviceId, string DeviceName, string Transport, string Remote, DateTimeOffset Since);
+public sealed record ConnectedSession(string SessionId, string DeviceId, string DeviceName, string Transport, string Remote, DateTimeOffset Since, bool SharesScreen = false);
 
 /// <summary>
 /// Agent'ın kompozisyon kökü. Arayüz (WinUI) yalnızca bu sınıfla konuşur; sunucu, telemetri, eşleştirme,
@@ -218,7 +218,7 @@ public sealed class AgentRuntime : IAsyncDisposable
 
     public IReadOnlyList<ConnectedSession> ConnectedSessions =>
         _sessions.Keys.Where(s => s.IsAuthenticated)
-            .Select(s => new ConnectedSession(s.SessionId!, s.Device!.DeviceId, s.Device.Name, s.Transport, s.RemoteAddress.ToString(), s.ConnectedAt))
+            .Select(s => new ConnectedSession(s.SessionId!, s.Device!.DeviceId, s.Device.Name, s.Transport, s.RemoteAddress.ToString(), s.ConnectedAt, s.SharesScreen))
             .OrderBy(s => s.Since).ToList();
 
     internal void RecomputeSampleInterval()
@@ -231,6 +231,12 @@ public sealed class AgentRuntime : IAsyncDisposable
     {
         foreach (var s in _sessions.Keys.Where(s => s.Device?.DeviceId == deviceId)) await s.SendAsync(env);
     }
+
+    /// <summary>Bağlı telefondan ekranını ister; telefon her seferinde kullanıcısına sorar. Telefon bağlı değilse ya da uygulaması eskiyse null.</summary>
+    /// <param name="answerLimit">Telefon isteği bu sürede hiç yanıtlamazsa vazgeçilir; soruyu sorduktan sonra süre işlemez.</param>
+    public PhoneScreenStream? OpenPhoneScreen(string deviceId, int maxSide, int fps, int bitRate, TimeSpan? answerLimit = null) =>
+        _sessions.Keys.Where(s => s.Device?.DeviceId == deviceId && s.SharesScreen).MaxBy(s => s.ConnectedAt)   // kopan eski bağlantı 45 sn listede kalabilir
+            ?.OpenPhoneScreen(maxSide, fps, bitRate, answerLimit ?? TimeSpan.FromSeconds(10));
 
     // ── Açılışta telefondan giriş (CommandCenterLogon hizmetine kayıt) ──
     private string? _logonSignature;

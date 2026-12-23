@@ -97,6 +97,7 @@ class AppGraph private constructor(val context: Context) {
             .distinctUntilChanged().flatMapLatest { layouts.layout(it) }.stateIn(scope, SharingStarted.Eagerly, null)
     }
     val connections by lazy { ConnectionManager(context, profiles, signer) }
+    val screenShare by lazy { com.seroteknoloji.commandcenter.share.ScreenShare(context, connections) }
     val pairing by lazy { PairingFlow(signer) }
     val updater by lazy { com.seroteknoloji.commandcenter.update.AppUpdater(context).also { com.seroteknoloji.commandcenter.update.AppUpdater.instance = it } }
 
@@ -134,6 +135,8 @@ class AppGraph private constructor(val context: Context) {
         }
         // PC yeni bir APK sunuyorsa güncelleme önerisi.
         scope.launch { connections.updateInfo.collect { updater.offer(it?.android) } }
+        // PC telefonun ekranını isterse kullanıcıya sorulur ve paylaşılır.
+        scope.launch { screenShare.listen() }
         // PC'de yapılan düzen: bağlanınca ve PC "değişti" dedikçe yeniden istenir; son hâli çevrimdışı kullanım için saklanır.
         scope.launch {
             connections.state.map { it as? ConnState.Connected }.distinctUntilChangedBy { it?.conn }.collectLatest { c ->

@@ -154,4 +154,4 @@ tıklama, sağ tık, F11 ve Esc çalıştı; ses geldi, kısıldı, açıldı ve
 
 - **Faz 1 (tamam):** yalnızca görüntü. Telefon seçme, başlatma, canlı ekran, döndürme, boyutlandırma, tam ekran, durdurma.
 - **Faz 2 (tamam):** fare ve klavyeyle kontrol, ses, pano, ekranı açık tutma.
-- **Faz 3 (sıradaki):** kablosuz ana yol olsun, kablo yedek kalsın: uygulama içinden QR kod ya da 6 haneli kodla eşleştirme.
+- **Faz 3 (kodu yazıldı, emülatörde ve telefonda henüz denenmedi):** ana yol uygulamanın var olan bağlantısı; telefon ekranını buradan gönderir, ikinci eşleştirme yoktur (`docs/faz1/04-protokol.md` §8.1). Yalnızca görüntü; kontrol, ses ve pano kabloda kalır.

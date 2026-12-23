@@ -60,7 +60,7 @@ Tek WS bağlantısı her şeyi çoğullar; dosya gövdeleri WS'yi tıkamasın di
 | `pair.request` (req) | C→S | `pairing_token, device_pubkey (SPKI b64url), device_name, device_model, os_version, sig` |
 | `pair.pending` (evt) | S→C | `verify_code` |
 | `pair.request` (res) | S→C | `device_id, scopes[], pc_name, endpoints[]` |
-| `auth.response` (req) | C→S | `device_id, client_nonce, ts, sig, proto` |
+| `auth.response` (req) | C→S | `device_id, client_nonce, ts, sig, proto, caps[]?` (telefon uygulamasının yetenekleri, örn. `phone.screen`; eski uygulama göndermez) |
 | `auth.response` (res) | S→C | `session_id, session_token, expires_in, scopes[], caps[]` |
 | `auth.refresh` (req/res) | C↔S | → yeni `session_token, expires_in` |
 | `session.resume` (req) | C→S | `prev_session_id, subscriptions[]` — USB↔Wi-Fi sıcak geçiş |
@@ -263,6 +263,40 @@ Ad şablonu (varsayılan): `{date:yyyy-MM-dd_HHmmss}_{device}_{stem}{ext}`
 ```
 
 Akış kontrolü: istemci her kareyi `screen.ack {stream_id, seq}` ile onaylar; sunucu onaylanmamış kare sayısı 2'yi geçerse yeni kare üretmez (yavaş ağda birikme olmaz).
+
+### 8.1 Telefonun ekranı PC'de
+
+Yukarıdakinin tersi: telefon kendi ekranını aynı bağlantıdan PC'ye gönderir. PC isterse başlar; **izni her seferinde telefonda, Android'in kendi sorusu verir**, bu yüzden PC tarafında ayrı bir kapsam yoktur. Yalnızca görüntüdür: ses ve kontrol yoktur. Destekleyen telefon `auth.response` isteğindeki `caps` listesinde `phone.screen` bildirir; PC bunu bildirmeyen telefona istek göndermez.
+
+| op | Yön | Gövde |
+|---|---|---|
+| `phone.screen.start` (evt) | PC → telefon | `{stream_id (1–65535), max_side, fps, bit_rate}`. Yeni istek süren paylaşımın yerine geçer. |
+| `phone.screen.stop` (evt) | PC → telefon | `{stream_id}` |
+| `phone.screen.ack` (evt) | PC → telefon | `{stream_id, seq}`: bu kareye kadar hepsi gösterildi |
+| `phone.screen.state` (req) | telefon → PC | `{stream_id, state, reason?, message?}` → `{}` |
+
+- `state: asking` → telefon kullanıcısına soruyor; `reason: app` (soru ekranda) ya da `notification` (uygulama arka planda, bildirime dokunulması gerekir).
+- `state: live` → izin verildi, kareler geliyor.
+- `state: ended` → `reason: denied` (izin verilmedi) | `stopped` (telefonda durduruldu; Android 15 ve üstü ekran kilitlenince de durdurur) | `hidden` (uygulama arka planda ve bildirim izni yok, soru gösterilemedi) | `failed` (`message` ile).
+- Telefon `start` isteğini 10 saniye içinde hiç yanıtlamazsa PC vazgeçer. Soru göründükten sonra süre işlemez. Paylaşırken telefon 3 saniyede bir `ping` gönderir; PC 10 saniye mesaj almazsa ya da bağlantı koparsa paylaşım biter.
+
+İkili WS çerçevesi (telefon → PC, little-endian) §8 ile aynı 24 baytlık başlığı kullanır:
+
+```
+0   u8   magic = 0xCB
+1   u8   tür   = 0x02 (telefon ekranı)
+2   u16  stream_id
+4   u32  seq (1'den başlar)
+8   u64  pts_us (mikrosaniye)
+16  u16  genişlik
+18  u16  yükseklik
+20  u8   format (3=h264)
+21  u8   bayraklar (bit 0: anahtar kare)
+22  u8[2] ayrılmış
+24  ...  bir H.264 erişim birimi (Annex B; anahtar karede başında SPS/PPS)
+```
+
+Telefon dönünce genişlik ve yükseklik değişir; yeni boyutun ilk karesi her zaman anahtar karedir. Akış kontrolü: PC her kareyi onaylar. Onaysız kareler 8 taneye ya da 512 KB'a ulaşınca telefon kodlayıcıyı bekletir, Android de o arada kare üretmez. Böylece yavaş ağda görüntü seyrekleşir ama geride kalmaz.
 
 ## 9. Telefon düzeni (1.5.1)
 

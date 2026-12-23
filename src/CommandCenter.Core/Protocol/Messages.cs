@@ -20,7 +20,8 @@ public sealed record EndpointInfo(string Addr, string Kind);
 
 public sealed record PairResult(string DeviceId, IReadOnlyList<string> Scopes, string PcName, IReadOnlyList<EndpointInfo> Endpoints);
 
-public sealed record AuthResponse(string DeviceId, string ClientNonce, long Ts, string Sig, int Proto);
+/// <param name="Caps">Telefon uygulamasının yapabildikleri (<see cref="PhoneCaps"/>); eski uygulama göndermez.</param>
+public sealed record AuthResponse(string DeviceId, string ClientNonce, long Ts, string Sig, int Proto, IReadOnlyList<string>? Caps = null);
 
 public sealed record SessionReady(string SessionId, string SessionToken, int ExpiresIn, IReadOnlyList<string> Scopes, IReadOnlyList<string> Caps);
 
@@ -186,6 +187,21 @@ public sealed record ScreenStreamStarted(int StreamId, int Fps, int MaxW);
 public sealed record ScreenStreamStop(int StreamId);
 public sealed record ScreenAck(int StreamId, long Seq);
 public sealed record ScreenStreamEnded(int StreamId, string Reason);
+
+// ── Telefonun ekranı PC'de (04-protokol.md §8.1) ─────────────────────
+public static class PhoneCaps
+{
+    /// <summary>Telefon kendi ekranını gönderebilir.</summary>
+    public const string Screen = "phone.screen";
+}
+
+/// <param name="MaxSide">Görüntünün uzun kenarı en çok bu kadar piksel.</param>
+public sealed record PhoneScreenStart(int StreamId, int MaxSide, int Fps, int BitRate);
+public sealed record PhoneScreenStop(int StreamId);
+public sealed record PhoneScreenAck(int StreamId, long Seq);
+/// <param name="State">"asking" (telefon soruyor), "live" ya da "ended".</param>
+/// <param name="Reason">asking: "app" | "notification" (soru nerede). ended: "denied" | "stopped" | "hidden" | "failed".</param>
+public sealed record PhoneScreenState(int StreamId, string State, string? Reason = null, string? Message = null);
 
 // ── Güncellemeler (PC üzerinden dağıtım) ─────────────────────────────
 /// <summary>PC'nin ve telefona sunulan APK'nın güncelleme durumu. <c>android</c> yalnızca PC'de doğrulanmış bir APK varsa dolu.</summary>

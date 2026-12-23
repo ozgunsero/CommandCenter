@@ -36,7 +36,7 @@ public sealed partial class PhoneMirrorWindow
     private void ReadSettings()
     {
         var m = App.Runtime.Config.Mirror;
-        (_control, _sound, _clipboard) = (m.Control, m.Sound, m.Clipboard);
+        (_control, _sound, _clipboard) = IsApp ? default : (m.Control, m.Sound, m.Clipboard);
         (_soundRefused, _screenOff) = (false, false);
         RenderPhoneBar();
     }
