@@ -13,6 +13,8 @@ var allScopes = args.Contains("--all-scopes");
 var remoteUnlock = args.Contains("--remote-unlock");   // telefondan kilit açma ayarı açık (bileşen yoksa CC_DEV_ASSUME_UNLOCK_PROVIDER=1)
 var data = Path.GetFullPath(Arg("--data", Path.Combine(Path.GetTempPath(), "cc-devagent")));
 Directory.CreateDirectory(data);
+// Gerçek uygulamanın "telefondan giriş" kaydına (%ProgramData%) dokunma: ayar burada kapalı olduğu için silinirdi.
+CommandCenter.Agent.Host.Logon.LogonRegistry.Dir = Path.Combine(data, "logon");
 
 var cfg = new AgentConfig
 {
