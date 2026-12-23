@@ -3,6 +3,10 @@
     <TargetFramework>$(WinTfm)</TargetFramework>
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <IsPackable>false</IsPackable>
+    <!-- Test programı sahte adb.exe olarak da çalışır (AdbBridgeTests.cs), bu yüzden kendi Main'i ve .exe'si vardır -->
+    <GenerateProgramFile>false</GenerateProgramFile>
+    <UseAppHost>true</UseAppHost>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
