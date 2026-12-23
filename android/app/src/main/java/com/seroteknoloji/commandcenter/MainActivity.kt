@@ -49,7 +49,30 @@ class MainActivity : FragmentActivity() {
             }
             CommandCenterTheme(theme, palette) { AppRoot(graph, incoming) }
         }
-        if (savedInstanceState == null) handle(intent)
+        val replayed = isReplayed(intent)
+        if (savedInstanceState == null && !replayed) handle(intent)
+    }
+
+    override fun onDestroy() {
+        // Kullanıcı kapattı: aynı istek yeniden gelirse bu kez gerçekten yenidir.
+        if (isFinishing) getPreferences(MODE_PRIVATE).edit().putInt(OPENED_BY, 0).apply()
+        super.onDestroy()
+    }
+
+    /**
+     * Süreç ölünce ya da uygulama güncellenince Android, görevi ilk açan isteği yeniden verir. O istek ikinci kez
+     * işlenirse süresi dolmuş kodla eşleştirme denenir, eski paylaşım ya da "kilit aç" kendiliğinden tekrarlanır.
+     */
+    private fun isReplayed(intent: Intent): Boolean {
+        val prefs = getPreferences(MODE_PRIVATE)
+        val key = arrayOf<Any?>(taskId, intent.action, intent.dataString, intent.getStringExtra(EXTRA_UNLOCK), intent.getStringExtra(EXTRA_WIDGET)).contentHashCode()
+        // 1.5.0 öncesi bu iz tutulmuyordu; güncellemeden sonraki ilk açılışta gelen istek eski görevden kalmadır.
+        val firstAfterUpdate = !prefs.contains(OPENED_BY) &&
+            packageManager.getPackageInfo(packageName, 0).let { it.lastUpdateTime != it.firstInstallTime }
+        val replayed = firstAfterUpdate || prefs.getInt(OPENED_BY, 0) == key ||
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        prefs.edit().putInt(OPENED_BY, key).apply()
+        return replayed
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -84,5 +107,6 @@ class MainActivity : FragmentActivity() {
     companion object {
         const val EXTRA_UNLOCK = "com.seroteknoloji.commandcenter.UNLOCK"
         const val EXTRA_WIDGET = "com.seroteknoloji.commandcenter.WIDGET_ACTION"
+        private const val OPENED_BY = "opened_by"
     }
 }

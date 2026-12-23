@@ -44,5 +44,8 @@ object BrandIconData {
     val play = BrandIconDef("play", "Oynat", listOf("M7 4.8v14.4a1 1 0 0 0 1.5.9l11.2-7.2a1 1 0 0 0 0-1.7L8.5 3.9A1 1 0 0 0 7 4.8z"), emptyList(), emptyList(), emptyList())
     val pause = BrandIconDef("pause", "Duraklat", listOf("M8 5v14", "M16 5v14"), emptyList(), emptyList(), emptyList())
     val unlock = BrandIconDef("unlock", "Kilit aç", listOf("M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z", "M8 11V6.5a4 4 0 0 1 7.6-1.8"), listOf("M12 15v2.5"), emptyList(), emptyList())
+    val lockClosed = BrandIconDef("lock-closed", "Kilitle (kapalı kilit)", listOf("M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z", "M8 11V7a4 4 0 0 1 8 0v4"), listOf("M12 15v2.5"), emptyList(), emptyList())
+    val signin = BrandIconDef("signin", "Giriş yap", listOf("M14 3.5h4.5a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H14"), listOf("M9.5 16.5l4.5-4.5-4.5-4.5", "M14 12H3.5"), emptyList(), emptyList())
+    val wake = BrandIconDef("wake", "PC'yi aç", listOf("M4.5 4h15A1.5 1.5 0 0 1 21 5.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 14.5v-9A1.5 1.5 0 0 1 4.5 4z", "M12 16v4", "M8 20h8"), listOf("M10.1 8.6a2.7 2.7 0 1 0 3.8 0", "M12 7v2.6"), emptyList(), emptyList())
     val speaker = BrandIconDef("speaker", "Ses aygıtı", listOf("M7 2.5h10a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z", "M12 11a3.8 3.8 0 1 1 0 7.6a3.8 3.8 0 1 1 0-7.6z"), emptyList(), listOf("M12 5.3a1.3 1.3 0 1 1 0 2.6a1.3 1.3 0 1 1 0-2.6z"), emptyList())
 }

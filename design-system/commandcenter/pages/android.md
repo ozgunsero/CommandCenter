@@ -13,6 +13,7 @@ Kaynak: `ui-ux-pro-max` → `--stack jetpack-compose`, `--domain ux`, `reference
 - Widget'lar arası boşluk 8 dp, iç boşluk 12 dp, köşe 12 dp, kenarlık 1 dp, gölge yok (`WidgetCard`). Widget boyuna göre sadeleşir: dar yerde önce açıklama, sonra ikincil bilgi düşer; birincil eylem ve değer hiçbir zaman düşmez.
 - **Kabuk sabittir:** 48 dp tek satır üst bilgi (PC adı, bağlantı durumu, Güç) ve gezinme. Dikeyde altta çubuk, yatayda solda ray. Eni değil **boyu** kısa olan pencere (yatay telefon) da ray kullanır.
 - **Widget'a bağlı olmayanlar:** güç, PC'yi açma, kilit açma, açılışta giriş, eşleştirme, PC listesi ve ayarlar. Bunlar düzen boşken ya da PC kapalıyken de ulaşılabilir kalır.
+- **Güç menüsü** alttan kayan penceredir: 2×4 kart (yatayda 4×2), çiftler yan yana (aç/kapat, giriş/oturumu kapat, kilidi aç/kilitle, uyku/yeniden başlat). Kartlar duruma göre yer değiştirmez ve kaybolmaz; kullanılamayan soluklaşır, dokununca nedeni yazar. Yalnızca o an en olası eylem dolu renktedir.
 - Yazı yazılan widget odaklanınca sayfayı kaplar (`setExpanded`); yatayda klavye açıkken üst bilgi ve ray gizlenir.
 - Döndürünce durum kaybolmaz: yazılan metin, seçim ve canlı yayın sürer.
 - Edge-to-edge: sistem çubukları için `WindowInsets` uygulanır. İçerik çentik ve hareket alanının altında kalmaz.

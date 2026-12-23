@@ -7,12 +7,12 @@ Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlan�
 Telefon uygulaması baştan düzenlendi: bütün sayfalar widget'lardan oluşuyor ve uygulama yatayda da rahat kullanılıyor.
 
 - **Widget'lı sayfalar:** Panel, Kontrol, Ekran ve Gönder sayfaları kaydırmadan ekrana sığan bir ızgaradır. Dikey ve yatayın kendi yerleşimi vardır; döndürünce yazılan metin, canlı önizleme ve süren makro kaybolmaz.
-- **Güç her zaman elinizin altında:** Güç, kilit açma, Windows'ta giriş ve PC'yi açma widget'lardan bağımsızdır; her sayfanın üstündeki **Güç** düğmesindedir.
+- **Güç menüsü:** Her sayfanın üstündeki **Güç** düğmesi alttan kayarak açılan sekiz kartlı bir menü açar: PC'yi aç, kapat, giriş yap, oturumu kapat, kilidi aç, kilitle, uyku ve yeniden başlat. Kartların yeri hiç değişmez; o an kullanılamayan soluk görünür ve dokununca nedenini yazar.
 - **Yatay kullanım:** Sekmeler yatayda yana geçer, göstergeler tek sırada görünür. Yazarken metin alanı klavyenin üstündeki bütün yeri kaplar.
 - **Ekran önizleme** tam sayfa büyütülebilir; iki parmakla yakınlaştırılır, çift dokunarak sıfırlanır.
 - **Makrolar** çalışırken adımını gösterir ("Adım 3/6"); bağlantı koparsa sonucun alınamadığını söyler.
 - **Uygulamalar** basılı tutup sürükleyerek ya da oklarla sıralanır.
-- **Düzeltmeler:** PC yanıt vermezse ekran donuk kalmaz, hata görünür ve denemeye devam edilir. Canlı pano izlerken uzun metnin yalnızca başı kopyalanmıyor. Ses ve kural kaydetme hataları artık görünüyor.
+- **Düzeltmeler:** PC yanıt vermezse ekran donuk kalmaz, hata görünür ve denemeye devam edilir. Canlı pano izlerken uzun metnin yalnızca başı kopyalanmıyor. Ses ve kural kaydetme hataları artık görünüyor. Güncellemeden sonra uygulama eski eşleştirme kodunu, paylaşımı ya da widget isteğini kendiliğinden yinelemiyor.
 
 Widget'ların PC ana ekranından dizilmesi sonraki sürümlerde gelecek; altyapısı bu sürümde hazır.
 

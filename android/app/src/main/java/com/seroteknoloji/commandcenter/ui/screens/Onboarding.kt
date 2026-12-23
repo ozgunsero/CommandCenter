@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -310,16 +311,19 @@ private fun CameraQr(onDetected: (String) -> Unit) {
 fun PairingScreen(graph: AppGraph, link: Result<PairingLink>, onDone: () -> Unit, onRescan: () -> Unit, onBack: () -> Unit) {
     var step by remember { mutableStateOf<PairStep?>(null) }
     var attempt by remember { mutableStateOf(0) }
+    var paired by rememberSaveable { mutableStateOf(false) }   // süreç ölüp ekran geri yüklenince tek kullanımlık kod yeniden denenmesin
     val scope = rememberCoroutineScope()
     val parsed = link.getOrNull()
 
     LaunchedEffect(attempt) {
         when (parsed) {
             is PairingLink.Pair -> {
+                if (paired) graph.profiles.all().firstOrNull { it.pcId == parsed.pcId }?.let { step = PairStep.Done(it); return@LaunchedEffect }
                 val profile = graph.pairing.run(parsed, graph.deviceName, graph.deviceModel, "${android.os.Build.VERSION.RELEASE}") { s -> step = s }
                 if (profile != null) {
                     graph.profiles.upsert(profile)
                     graph.profiles.setActive(profile.pcId)
+                    paired = true
                 }
             }
             is PairingLink.EndpointUpdate -> {

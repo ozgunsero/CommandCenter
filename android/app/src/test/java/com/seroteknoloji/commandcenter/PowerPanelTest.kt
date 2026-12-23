@@ -23,48 +23,71 @@ class PowerPanelTest {
         PanelAction.Wake -> "wake"
         PanelAction.SignIn -> "signin"
     }
-    private fun PowerPanel.names() = listOf(name(primary)) + others.map(::name)
+    private fun PowerPanel.usable() = cards.filter { it.blocked == null }.map { name(it.action) }
+    private fun PowerPanel.why(action: String) = cards.single { name(it.action) == action }.blocked
 
-    @Test fun unlockedPcOffersLockFirst() =
-        assertEquals(listOf("lock", "sleep", "restart", "shutdown", "signout"), online(locked = false).names())
+    /** Kas hafızası: düğmeler PC'nin durumuna göre yer değiştirmez, kaybolmaz. */
+    @Test fun cardsNeverMove() {
+        val order = listOf("wake", "shutdown", "signin", "signout", "unlock", "lock", "sleep", "restart")
+        val states = listOf(online(true), online(false), online(null), online(null, emptyList(), emptyList()), offline(true, true), offline(false, false))
+        states.forEach { p -> assertEquals(order, p.cards.map { name(it.action) }) }
+    }
 
-    @Test fun lockedPcOffersUnlockFirstAndNoLock() =
-        assertEquals(listOf("unlock", "sleep", "restart", "shutdown", "signout"), online(locked = true).names())
+    @Test fun unlockedPcSuggestsLock() {
+        val p = online(locked = false)
+        assertEquals("lock", name(p.suggested))
+        assertEquals(listOf("shutdown", "signout", "lock", "sleep", "restart"), p.usable())
+        assertEquals("PC kilitli değil.", p.why("unlock"))
+        assertTrue(p.notes.isEmpty())
+    }
 
-    /** PC, bağlanınca yalnızca kilitliyse durum bildirir: bilinmiyorken iki yön de bulunur. */
-    @Test fun unknownLockKeepsUnlockSecondary() =
-        assertEquals(listOf("lock", "unlock", "sleep", "restart", "shutdown", "signout"), online(locked = null).names())
+    @Test fun lockedPcSuggestsUnlock() {
+        val p = online(locked = true)
+        assertEquals("unlock", name(p.suggested))
+        assertEquals(listOf("shutdown", "signout", "unlock", "sleep", "restart"), p.usable())
+        assertEquals("PC zaten kilitli.", p.why("lock"))
+    }
+
+    /** PC, bağlanınca yalnızca kilitliyse durum bildirir: bilinmiyorken iki yön de kullanılır. */
+    @Test fun unknownLockKeepsBothDirections() {
+        val p = online(locked = null)
+        assertEquals("lock", name(p.suggested))
+        assertTrue(p.usable().containsAll(listOf("lock", "unlock")))
+    }
 
     @Test fun onlyLockSkipsConfirmation() {
-        val commands = online(locked = false).let { listOfNotNull(it.primary) + it.others }.filterIsInstance<PanelAction.Command>()
+        val commands = online(locked = false).cards.map { it.action }.filterIsInstance<PanelAction.Command>()
         assertEquals(listOf("lock"), commands.filter { it.choice.confirm == null }.map { it.choice.action })
     }
 
     /** Kilit açılamıyorsa yerine yıkıcı bir eylem öne çıkmaz; nedeni yazar. */
-    @Test fun lockedWithoutUnlockPermissionHasNoPrimary() {
+    @Test fun lockedWithoutUnlockPermissionSuggestsNothing() {
         val noScope = online(locked = true, scopes = listOf(Scopes.POWER_CONTROL))
-        assertNull(noScope.primary)
+        assertNull(noScope.suggested)
         assertTrue(noScope.notes.single().contains("bu cihaz için kapalı"))
         val noCap = online(locked = true, caps = emptyList())
-        assertNull(noCap.primary)
+        assertNull(noCap.suggested)
         assertTrue(noCap.notes.single().contains("PC'de kapalı"))
     }
 
     @Test fun withoutPowerPermissionUnlockStillWorks() {
         val p = online(locked = true, scopes = listOf(Scopes.UNLOCK))
-        assertEquals(listOf("unlock"), p.names())
+        assertEquals(listOf("unlock"), p.usable())
         assertTrue(p.notes.single().startsWith("Güç komutları"))
     }
 
     @Test fun offlineOffersWakeThenSignIn() {
-        assertEquals(listOf("wake", "signin"), offline(canWake = true, canSignIn = true).names())
-        assertEquals(listOf("wake"), offline(canWake = true, canSignIn = false).names())
+        val both = offline(canWake = true, canSignIn = true)
+        assertEquals(listOf("wake", "signin"), both.usable())
+        assertEquals("wake", name(both.suggested))
+        assertEquals("PC'ye bağlanınca kullanılır.", both.why("shutdown"))
+        assertEquals(listOf("wake"), offline(canWake = true, canSignIn = false).usable())
     }
 
     @Test fun unknownMacExplainsWhereToSetIt() {
         val p = offline(canWake = false, canSignIn = true)
-        assertEquals(listOf("signin"), p.names())
+        assertEquals("signin", name(p.suggested))
         assertEquals(listOf(WakeNeedsMac), p.notes)
-        assertNull(offline(canWake = false, canSignIn = false).primary)
+        assertNull(offline(canWake = false, canSignIn = false).suggested)
     }
 }

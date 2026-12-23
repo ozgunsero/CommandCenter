@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -76,10 +77,13 @@ fun AppRoot(graph: AppGraph, incoming: SharedFlow<Incoming>) {
         }
         composable<Route.Pair> { entry ->
             val uri = entry.toRoute<Route.Pair>().uri
-            PairingScreen(graph, PairingLink.parse(uri),
-                onDone = { nav.navigate(Route.Home) { popUpTo(nav.graph.id) { inclusive = true } } },
-                onRescan = { nav.navigate(Route.Scan) { popUpTo(entry.destination.id) { inclusive = true } } },
-                onBack = { if (!nav.popBackStack()) nav.navigate(if (list.isEmpty()) Route.Welcome else Route.Home) })
+            // Ekran açıkken yeni kod taranırsa eşleştirme baştan başlar.
+            key(uri) {
+                PairingScreen(graph, PairingLink.parse(uri),
+                    onDone = { nav.navigate(Route.Home) { popUpTo(nav.graph.id) { inclusive = true } } },
+                    onRescan = { nav.navigate(Route.Scan) { popUpTo(entry.destination.id) { inclusive = true } } },
+                    onBack = { if (!nav.popBackStack()) nav.navigate(if (list.isEmpty()) Route.Welcome else Route.Home) })
+            }
         }
     }
 }

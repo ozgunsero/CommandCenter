@@ -3,10 +3,12 @@ package com.seroteknoloji.commandcenter.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,6 +28,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -37,10 +40,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,7 +71,7 @@ import com.seroteknoloji.commandcenter.ui.theme.LocalStatus
 data class PowerChoice(val action: String, val label: String, val icon: BrandIconDef, val confirm: String?)
 
 val PowerChoices = listOf(
-    PowerChoice("lock", "Kilitle", BrandIconData.lock, null),
+    PowerChoice("lock", "Kilitle", BrandIconData.lockClosed, null),
     PowerChoice("sleep", "Uyku", BrandIconData.sleep, "PC uyku moduna geçsin mi? Açık işler kaybolmaz ama bağlantı kopar."),
     PowerChoice("restart", "Yeniden başlat", BrandIconData.restart, "PC 10 saniye sonra yeniden başlatılacak. Kaydedilmemiş işler kaybolabilir. PC'de 'shutdown /a' ile iptal edilebilir."),
     PowerChoice("shutdown", "Kapat", BrandIconData.power, "PC 10 saniye sonra kapatılacak. Kaydedilmemiş işler kaybolabilir."),
@@ -82,25 +89,43 @@ sealed interface PanelAction {
     data class Command(val choice: PowerChoice) : PanelAction
 }
 
-/** Güç penceresinin içeriği: öne çıkan eylem, diğerleri ve eksik eylemlerin nedeni. */
-data class PowerPanel(val primary: PanelAction?, val others: List<PanelAction>, val notes: List<String>)
+/** Menüdeki bir düğme. [blocked]: şu an neden kullanılamadığı; null ise kullanılabilir. */
+data class PanelItem(val action: PanelAction, val label: String, val icon: BrandIconDef, val blocked: String?)
+
+/** Güç menüsü: düğmeler her durumda aynı yerdedir. [cards] çiftler hâlinde sıralıdır (aç/kapat, giriş/oturumu kapat, kilidi aç/kilitle, uyku/yeniden başlat). */
+data class PowerPanel(val cards: List<PanelItem>, val suggested: PanelAction?, val notes: List<String>)
+
+private const val NeedsConnection = "PC'ye bağlanınca kullanılır."
+private const val PowerDenied = "Güç komutları bu cihaz için kapalı. PC'de Cihazlar → İzinler'den açılabilir."
+private const val SignInNotReady = "Açılışta telefondan giriş hazır değil. PC'de bu seçeneği açıp bir kez bağlanın."
 
 /** [locked] null: PC kilit durumunu bildirmedi (açık bir PC'ye bağlanınca olağan durum budur). */
 fun powerPanel(connected: Boolean, locked: Boolean?, scopes: List<String>, caps: List<String>, canWake: Boolean, canSignIn: Boolean): PowerPanel {
-    if (!connected) {
-        val actions = listOfNotNull(PanelAction.Wake.takeIf { canWake }, PanelAction.SignIn.takeIf { canSignIn })
-        return PowerPanel(actions.firstOrNull(), actions.drop(1), if (canWake) emptyList() else listOf(WakeNeedsMac))
-    }
-    val problem = unlockProblem(scopes, caps).takeIf { locked != false }
-    val allowed = Scopes.POWER_CONTROL in scopes
-    val unlock = PanelAction.Unlock.takeIf { locked != false && problem == null }
-    val commands = if (!allowed) emptyList() else PowerChoices.filter { it.action != "lock" || locked != true }.map { PanelAction.Command(it) }
-    val primary = if (locked == true) unlock else commands.firstOrNull { it.choice.action == "lock" }
-    return PowerPanel(primary, (listOfNotNull(unlock) + commands).filter { it != primary },
-        listOfNotNull(problem, "Güç komutları bu cihaz için kapalı. PC'de Cihazlar → İzinler'den açılabilir.".takeIf { !allowed }))
+    val denied = if (!connected) NeedsConnection else PowerDenied.takeIf { Scopes.POWER_CONTROL !in scopes }
+    val unlockProblem = unlockProblem(scopes, caps).takeIf { connected && locked != false }
+    fun command(action: String, blocked: String? = denied) =
+        PowerChoices.first { it.action == action }.let { PanelItem(PanelAction.Command(it), it.label, it.icon, blocked) }
+
+    val wake = PanelItem(PanelAction.Wake, "PC'yi aç", BrandIconData.wake, if (connected) "PC zaten açık." else WakeNeedsMac.takeIf { !canWake })
+    val signIn = PanelItem(PanelAction.SignIn, "Giriş yap", BrandIconData.signin, when {
+        !connected -> SignInNotReady.takeIf { !canSignIn }
+        locked == true -> "PC'de oturum açık ama kilitli. 'Kilidi aç'ı kullanın."
+        else -> "PC'de oturum zaten açık."
+    })
+    val unlock = PanelItem(PanelAction.Unlock, "Kilidi aç", BrandIconData.unlock, when {
+        !connected -> NeedsConnection
+        locked == false -> "PC kilitli değil."
+        else -> unlockProblem
+    })
+    val lock = command("lock", denied ?: "PC zaten kilitli.".takeIf { locked == true })
+    return PowerPanel(
+        cards = listOf(wake, command("shutdown"), signIn, command("signout"), unlock, lock, command("sleep"), command("restart")),
+        suggested = (if (!connected) listOf(wake, signIn) else if (locked == true) listOf(unlock) else listOf(lock)).firstOrNull { it.blocked == null }?.action,
+        notes = listOfNotNull(WakeNeedsMac.takeIf { !connected && !canWake }, unlockProblem, denied.takeIf { connected }),
+    )
 }
 
-/** Kabuktaki "Güç" penceresi. Akışlar [PcActions]'ta yaşar: pencere kapansa da sürer. */
+/** Kabuktaki Güç düğmesine basınca alttan kayarak açılan menü. Akışlar [PcActions]'ta yaşar: pencere kapansa da sürer. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PowerSheet(graph: AppGraph, actions: PcActions, state: ConnState, profile: PcProfile?, locked: Boolean?, onOpenPcs: () -> Unit) {
@@ -120,14 +145,23 @@ fun PowerSheet(graph: AppGraph, actions: PcActions, state: ConnState, profile: P
         val wake = remember(actions, profile.pcId) { actions.waker(profile.pcId) }
         val muted = MaterialTheme.colorScheme.onSurfaceVariant
         val small = MaterialTheme.typography.bodySmall
-        val button: @Composable (PanelAction, Boolean, Modifier) -> Unit = { a, primary, m ->
-            when (a) {
-                PanelAction.Unlock -> PanelButton(BrandIconData.unlock, "Kilidi aç", primary, flow.busy, m) { c?.let(actions::unlock) }
-                PanelAction.Wake -> PanelButton(BrandIconData.power, "PC'yi aç", primary, wake.busy, m) { actions.wake(profile) }
-                PanelAction.SignIn -> PanelButton(BrandIconData.unlock, "Telefondan giriş yap", primary, flow.busy, m) { actions.signIn(profile) }
-                is PanelAction.Command -> PanelButton(a.choice.icon, a.choice.label, primary, false, m) {
-                    if (a.choice.confirm == null) actions.power(a.choice) else confirm = a.choice
-                }
+        // Soluk düğmeye dokununca nedeni yazar; bağlantı ya da kilit durumu değişince silinir.
+        var reason by remember(c != null, locked) { mutableStateOf<String?>(null) }
+        val press: (PanelItem) -> Unit = { item ->
+            reason = item.blocked
+            if (item.blocked == null) when (val a = item.action) {
+                PanelAction.Unlock -> c?.let(actions::unlock)
+                PanelAction.Wake -> actions.wake(profile)
+                PanelAction.SignIn -> actions.signIn(profile)
+                is PanelAction.Command -> if (a.choice.confirm == null) actions.power(a.choice) else confirm = a.choice
+            }
+        }
+        val usable: (PanelAction) -> Boolean = { a -> panel.cards.any { it.action == a && it.blocked == null } }
+        val busy: (PanelItem) -> Boolean = { item ->
+            item.blocked == null && when (item.action) {
+                PanelAction.Unlock, PanelAction.SignIn -> flow.busy
+                PanelAction.Wake -> wake.busy
+                is PanelAction.Command -> false
             }
         }
 
@@ -138,36 +172,31 @@ fun PowerSheet(graph: AppGraph, actions: PcActions, state: ConnState, profile: P
             IconButton(onClick = actions::close) { Icon(Icons.Filled.Close, "Güç penceresini kapat") }
         }
         BoxWithConstraints {
-            // Yatayda dört düğme yan yana: pencere kaydırmadan sığar. Beş düğme (kilit durumu bilinmiyor) üçerli dizilir.
-            val columns = if (maxWidth < 480.dp) 2 else if (panel.others.size > 4) 3 else 4
+            // 2×4 kart: dikeyde iki sütun, yatayda dört. Çiftler dikeyde yan yana, yatayda alt alta durur.
+            val rows = if (maxWidth < 480.dp) panel.cards.chunked(2) else listOf(panel.cards.filterIndexed { i, _ -> i % 2 == 0 }, panel.cards.filterIndexed { i, _ -> i % 2 == 1 })
             Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                panel.primary?.let { button(it, true, Modifier.fillMaxWidth()) }
-                val rows = panel.others.chunked(columns)
                 rows.forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { button(it, false, Modifier.weight(1f)) }
-                        if (rows.size > 1) repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { PanelCard(it, it.action == panel.suggested, busy(it), Modifier.weight(1f).fillMaxHeight()) { press(it) } }
                     }
                 }
-
-                val results = listOfNotNull(wake.message.takeIf { c == null }, actions.message)
+                val results = listOfNotNull(wake.message.takeIf { c == null }, actions.message, reason?.takeIf { it !in panel.notes })
                 results.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                 if (c == null && results.isEmpty()) {
                     if (profile.wakeMac != null) Text(
                         if (profile.routerUrl != null) "PC kapalıysa modem üzerinden uyandırılır; evde ya da dışarıda çalışır."
                         else "PC kapalıysa uyandırır (yalnızca aynı ağdayken). Dışarıdan açmak için PC'ler → Ayrıntılar → Uzaktan açma.", style = small, color = muted)
-                    if (PanelAction.SignIn == panel.primary || PanelAction.SignIn in panel.others)
+                    if (usable(PanelAction.SignIn))
                         Text("PC açılış ekranında bekliyorsa (yeniden başladıysa) oturumu buradan açabilirsiniz.", style = small, color = muted)
                 }
                 panel.notes.forEach { Text(it, style = small, color = muted) }
                 if (c == null && profile.wakeMac == null) OutlinedButton(onClick = { actions.close(); onOpenPcs() }, Modifier.heightIn(min = 48.dp)) { Text("PC ayarlarını aç") }
 
-                val asksPassword = listOf(PanelAction.Unlock, PanelAction.SignIn).any { it == panel.primary || it in panel.others }
                 if (flow.stored) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Windows şifresi bu telefonda parmak izinizle korunuyor.", style = small, color = muted, modifier = Modifier.weight(1f))
                     TextButton(onClick = flow::forget, Modifier.heightIn(min = 48.dp), enabled = !flow.busy) { Text("Şifreyi sil") }
                 }
-                else if (asksPassword) Text("Kilit açma ve giriş için ilk kullanımda Windows şifreniz sorulur.", style = small, color = muted)
+                else if (usable(PanelAction.Unlock) || usable(PanelAction.SignIn)) Text("Kilit açma ve giriş için ilk kullanımda Windows şifreniz sorulur.", style = small, color = muted)
             }
         }
     }
@@ -186,16 +215,19 @@ fun PowerSheet(graph: AppGraph, actions: PcActions, state: ConnState, profile: P
     }
 }
 
+/** Kullanılamayan düğme soluktur ama dokunulabilir: neden kullanılamadığını yazar. */
+private fun Modifier.blockedState(item: PanelItem) =
+    if (item.blocked == null) this else alpha(0.45f).semantics { stateDescription = "Şu an kullanılamaz" }
+
 @Composable
-private fun PanelButton(icon: BrandIconDef, label: String, primary: Boolean, busy: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val content: @Composable () -> Unit = {
-        if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        else BrandIcon(icon, size = 20.dp, tint = if (primary) LocalContentColor.current else null)
-        Spacer(Modifier.width(8.dp))
-        Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+private fun PanelCard(item: PanelItem, suggested: Boolean, busy: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(onClick, modifier.heightIn(min = 72.dp).blockedState(item).semantics { role = Role.Button }, enabled = !busy, shape = CardShape,
+        color = if (suggested) colors.primary else colors.surfaceContainerHigh, contentColor = if (suggested) colors.onPrimary else colors.onSurface) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (busy) CircularProgressIndicator(Modifier.size(24.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
+            else BrandIcon(item.icon, size = 24.dp, tint = if (suggested) LocalContentColor.current else null)
+            Text(item.label, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        }
     }
-    val m = modifier.heightIn(min = 56.dp)
-    val padding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-    if (primary) Button(onClick, m, enabled = !busy, shape = CardShape, contentPadding = padding) { content() }
-    else OutlinedButton(onClick, m, enabled = !busy, shape = CardShape, contentPadding = padding) { content() }
 }
