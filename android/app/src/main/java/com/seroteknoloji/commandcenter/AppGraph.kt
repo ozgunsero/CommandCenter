@@ -80,6 +80,11 @@ class AppGraph private constructor(val context: Context) {
     /** Bildirimden gelen "kilidi aç" isteği (pcId); Kontrol sekmesi karşılar. */
     val unlockRequest = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
+    private val shared = java.util.concurrent.ConcurrentHashMap<String, Any>()
+    /** Uygulama ömrü boyunca tekil nesne (örn. widget'ların paylaştığı PC yoklamaları). */
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Any> shared(key: String, create: (AppGraph) -> T): T = shared.computeIfAbsent(key) { create(this) } as T
+
     val deviceName: String get() = android.provider.Settings.Global.getString(context.contentResolver, "device_name") ?: "${Build.MANUFACTURER} ${Build.MODEL}"
     val deviceModel: String get() = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
 

@@ -46,16 +46,13 @@ import com.seroteknoloji.commandcenter.ui.Fmt
 import com.seroteknoloji.commandcenter.ui.components.StatusPill
 import com.seroteknoloji.commandcenter.ui.icons.BrandIcon
 import com.seroteknoloji.commandcenter.ui.icons.BrandIconData
-import com.seroteknoloji.commandcenter.ui.icons.BrandIconDef
+import com.seroteknoloji.commandcenter.ui.widgets.DefaultLayout
+import com.seroteknoloji.commandcenter.ui.widgets.WidgetPage
+import com.seroteknoloji.commandcenter.ui.widgets.pageIcon
 import kotlinx.coroutines.launch
 
-enum class Tab(val label: String, val icon: BrandIconDef) {
-    Dashboard("Panel", BrandIconData.dashboard),
-    Control("Kontrol", BrandIconData.apps),
-    Screen("Ekran", BrandIconData.window),
-    Send("Gönder", BrandIconData.transfer),
-    Pcs("PC'ler", BrandIconData.devices),
-}
+/** Widget sayfalarından bağımsız, her zaman bulunan sayfa. */
+private const val PcsPage = "_pcs"
 
 /** compact: 1, medium: 2, expanded: 3 düzey (ızgara sütunları ve iki bölmeli yerleşim için). */
 @Composable
@@ -80,35 +77,17 @@ fun stateLabel(s: ConnState): Pair<String, String> = when (s) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(graph: AppGraph, snackbar: SnackbarHostState, onAddPc: () -> Unit, onAllRemoved: () -> Unit) {
-    var tab by rememberSaveable { mutableStateOf(Tab.Dashboard) }
+    val pages = DefaultLayout.pages
+    var tab by rememberSaveable { mutableStateOf(pages.first().id) }
     val state by graph.connections.state.collectAsState()
     val profiles by graph.profiles.profiles.collectAsState(initial = emptyList())
-    val alerts by graph.connections.alerts.collectAsState()
-    val queue by graph.transfers.items.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(state) { if (state == ConnState.NoProfile && profiles.isEmpty()) onAllRemoved() }
-    // "PC kilitlendi" bildiriminden: kilit açma Kontrol sekmesinde.
-    val unlockRequest by graph.unlockRequest.collectAsState()
-    LaunchedEffect(unlockRequest) { if (unlockRequest != null) tab = Tab.Control }
-
-    val activeTransfers = queue.count { it.status.name == "SENDING" || it.status.name == "QUEUED" }
 
     NavigationSuiteScaffold(navigationSuiteItems = {
-        Tab.entries.forEach { t ->
-            item(
-                selected = tab == t,
-                onClick = { tab = t },
-                icon = { BrandIcon(t.icon, size = 22.dp) },
-                label = {
-                    Text(when {
-                        t == Tab.Dashboard && alerts.isNotEmpty() -> "Panel · ${alerts.size}"
-                        t == Tab.Send && activeTransfers > 0 -> "Gönder · $activeTransfers"
-                        else -> t.label
-                    })
-                },
-            )
-        }
+        pages.forEach { p -> item(selected = tab == p.id, onClick = { tab = p.id }, icon = { BrandIcon(pageIcon(p.icon), size = 22.dp) }, label = { Text(p.title) }) }
+        item(selected = tab == PcsPage, onClick = { tab = PcsPage }, icon = { BrandIcon(BrandIconData.devices, size = 22.dp) }, label = { Text("PC'ler") })
     }) {
         Scaffold(
             topBar = {
@@ -144,12 +123,11 @@ fun HomeScreen(graph: AppGraph, snackbar: SnackbarHostState, onAddPc: () -> Unit
             snackbarHost = { SnackbarHost(snackbar) },
         ) { pad ->
             Column(Modifier.fillMaxSize().padding(pad)) {
-                when (tab) {
-                    Tab.Dashboard -> DashboardTab(graph, state, onOpenPcs = { tab = Tab.Pcs })
-                    Tab.Control -> ControlTab(graph, state, snackbar)
-                    Tab.Screen -> ScreenTab(graph, state, snackbar)
-                    Tab.Send -> SendTab(graph, state, snackbar)
-                    Tab.Pcs -> PcsTab(graph, state, snackbar, onAddPc)
+                val page = pages.firstOrNull { it.id == tab }
+                if (page == null) PcsTab(graph, state, snackbar, onAddPc)
+                else {
+                    OfflineNotice(state, graph, onOpenPcs = { tab = PcsPage })
+                    WidgetPage(page, graph, state, snackbar)
                 }
             }
         }

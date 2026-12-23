@@ -9,9 +9,12 @@ Kaynak: `ui-ux-pro-max` → `--stack jetpack-compose`, `--domain ux`, `reference
 - İkonlar: `assets/icons/icons.json` kaynağından üretilen `BrandIcons` (ImageVector). Mavi ana renk ve turuncu vurgu tema renklerinden gelir. Emoji ya da raster ikon kullanılmaz. Genel UI glifleri (geri, kapat, ekle) için Material Symbols kullanılır.
 
 ## Yerleşim
-- Pencere boyut sınıfı: **compact** telefonda alt gezinme çubuğu (≤ 5 hedef). **medium** genişlikte gezinme rayı (rail). **expanded** tablette rail ve iki bölmeli liste-detay.
-- Telemetri ızgarası: compact'ta 2, medium'da 3, expanded'da 4 sütun.
-- Tek el kullanımı: birincil eylemler alt yarıda (FAB veya alt çubuk); ekran üstünde yalnızca başlık ve durum yer alır.
+- **Sayfalar widget'lardan oluşur** (`ui/widgets`). Izgara dikeyde 6×12, yatayda 12×6 hücredir; bir hücre telefonda iki yönde de yaklaşık 50×50 dp'dir. Sayfa kaydırılmaz, uzun listeler kendi widget'ının içinde kayar.
+- Widget'lar arası boşluk 8 dp, iç boşluk 12 dp, köşe 12 dp, kenarlık 1 dp, gölge yok (`WidgetCard`). Widget boyuna göre sadeleşir: dar yerde önce açıklama, sonra ikincil bilgi düşer; birincil eylem ve değer hiçbir zaman düşmez.
+- **Kabuk sabittir:** 48 dp tek satır üst bilgi (PC adı, bağlantı durumu, Güç) ve gezinme. Dikeyde altta çubuk, yatayda solda ray. Eni değil **boyu** kısa olan pencere (yatay telefon) da ray kullanır.
+- **Widget'a bağlı olmayanlar:** güç, PC'yi açma, kilit açma, açılışta giriş, eşleştirme, PC listesi ve ayarlar. Bunlar düzen boşken ya da PC kapalıyken de ulaşılabilir kalır.
+- Yazı yazılan widget odaklanınca sayfayı kaplar (`setExpanded`); yatayda klavye açıkken üst bilgi ve ray gizlenir.
+- Döndürünce durum kaybolmaz: yazılan metin, seçim ve canlı yayın sürer.
 - Edge-to-edge: sistem çubukları için `WindowInsets` uygulanır. İçerik çentik ve hareket alanının altında kalmaz.
 
 ## Etkileşim

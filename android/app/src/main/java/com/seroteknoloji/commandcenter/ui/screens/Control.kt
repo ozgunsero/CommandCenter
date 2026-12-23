@@ -124,16 +124,6 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.zIndex
 import com.seroteknoloji.commandcenter.data.AppOrderStore
 
-private data class PowerChoice(val action: String, val label: String, val icon: BrandIconDef, val confirm: String?)
-
-private val PowerChoices = listOf(
-    PowerChoice("lock", "Kilitle", BrandIconData.lock, null),
-    PowerChoice("sleep", "Uyku", BrandIconData.sleep, "PC uyku moduna geçsin mi? Açık işler kaybolmaz ama bağlantı kopar."),
-    PowerChoice("restart", "Yeniden başlat", BrandIconData.restart, "PC 10 saniye sonra yeniden başlatılacak. Kaydedilmemiş işler kaybolabilir. PC'de 'shutdown /a' ile iptal edilebilir."),
-    PowerChoice("shutdown", "Kapat", BrandIconData.power, "PC 10 saniye sonra kapatılacak. Kaydedilmemiş işler kaybolabilir."),
-    PowerChoice("signout", "Oturumu kapat", BrandIconData.signout, "Windows oturumu hemen kapatılacak. Açık uygulamalar kapanır."),
-)
-
 @Composable
 fun ControlTab(graph: AppGraph, state: ConnState, snackbar: SnackbarHostState) {
     val c = state as? ConnState.Connected
@@ -407,10 +397,6 @@ fun ControlTab(graph: AppGraph, state: ConnState, snackbar: SnackbarHostState) {
             dismissButton = { TextButton(onClick = { closeWindow = null }) { Text("Vazgeç") } },
         )
     }
-}
-
-private suspend fun power(graph: AppGraph, action: String) {
-    graph.connections.call<PowerAction, Empty>(Ops.POWER_ACTION, PowerAction(action, confirm = true, delayS = if (action in setOf("restart", "shutdown")) 10 else null))
 }
 
 @Composable
