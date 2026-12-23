@@ -34,6 +34,10 @@ fun WidgetPage(page: PageSpec, graph: AppGraph, state: ConnState, snackbar: Snac
     var expandedId by rememberSaveable(page.id) { mutableStateOf<String?>(null) }
     BackHandler(expandedId != null) { expandedId = null }
 
+    if (page.widgets.isEmpty()) {
+        WidgetMessage(pageIcon(page.icon), "Bu sayfada widget yok", "Bu sayfaya henüz widget eklenmemiş.", modifier.padding(horizontal = 12.dp, vertical = Gap))
+        return
+    }
     BoxWithConstraints(modifier.fillMaxSize()) {
         // Yön, klavye payı düşülmeden seçilir: klavye açılınca dikey sayfa yatay ızgaraya geçmesin.
         val grid = if (maxWidth > maxHeight) PageGrid.Landscape else PageGrid.Portrait

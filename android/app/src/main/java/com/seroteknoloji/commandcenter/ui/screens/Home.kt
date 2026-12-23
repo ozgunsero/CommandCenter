@@ -1,7 +1,6 @@
 package com.seroteknoloji.commandcenter.ui.screens
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -31,7 +30,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -52,14 +50,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.window.core.layout.WindowSizeClass
 import com.seroteknoloji.commandcenter.AppGraph
 import com.seroteknoloji.commandcenter.data.PcProfile
 import com.seroteknoloji.commandcenter.net.ConnState
 import com.seroteknoloji.commandcenter.transfer.TransferStatus
 import com.seroteknoloji.commandcenter.ui.Fmt
 import com.seroteknoloji.commandcenter.ui.components.CardShape
-import com.seroteknoloji.commandcenter.ui.components.InfoBanner
 import com.seroteknoloji.commandcenter.ui.components.StatusPill
 import com.seroteknoloji.commandcenter.ui.icons.BrandIcon
 import com.seroteknoloji.commandcenter.ui.icons.BrandIconData
@@ -234,26 +230,3 @@ private fun ConnectionStrip(state: ConnState, reason: String, profile: PcProfile
         dismissButton = { TextButton(onClick = { details = false }) { Text("Kapat") } },
     )
 }
-
-// ── Yalnızca eski sekme ekranları kullanıyor (Dashboard, Control, Screen); onlarla birlikte kalkacak ──
-@Composable
-fun OfflineNotice(state: ConnState, graph: AppGraph, onOpenPcs: (() -> Unit)? = null) {
-    val reason = when (state) { is ConnState.Offline -> state.reason; is ConnState.Rejected -> state.reason; is ConnState.Connecting -> state.detail; else -> return }
-    InfoBanner("warn", stateLabel(state).second, reason, Modifier.padding(16.dp), action = {
-        if (state is ConnState.Rejected) onOpenPcs?.let { TextButton(onClick = it) { Text("PC'ler") } }
-        else TextButton(onClick = graph.connections::retryNow) { Text("Tekrar dene") }
-    })
-}
-
-/** compact: 1, medium: 2, expanded: 3 düzey (ızgara sütunları için). */
-@Composable
-fun widthLevel(): Int {
-    val c = currentWindowAdaptiveInfo().windowSizeClass
-    return when {
-        c.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND) -> 3
-        c.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) -> 2
-        else -> 1
-    }
-}
-
-val GridSpacing = Arrangement.spacedBy(12.dp)

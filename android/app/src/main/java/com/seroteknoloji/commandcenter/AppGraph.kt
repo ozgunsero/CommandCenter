@@ -77,7 +77,7 @@ class AppGraph private constructor(val context: Context) {
 
     /** Bağlı PC'nin kilit durumu (session.lock olayı); bağlantı koparsa bilinmez (null). */
     val lockState = kotlinx.coroutines.flow.MutableStateFlow<com.seroteknoloji.commandcenter.protocol.SessionLockEvt?>(null)
-    /** Bildirimden gelen "kilidi aç" isteği (pcId); Kontrol sekmesi karşılar. */
+    /** Bildirimden gelen "kilidi aç" isteği (pcId); PC bağlanınca kabuk (PcActions) karşılar. */
     val unlockRequest = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
     private val shared = java.util.concurrent.ConcurrentHashMap<String, Any>()

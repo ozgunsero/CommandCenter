@@ -1,15 +1,9 @@
 package com.seroteknoloji.commandcenter.ui.screens
 
-import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -17,12 +11,10 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,12 +22,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -44,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import com.seroteknoloji.commandcenter.AppGraph
 import com.seroteknoloji.commandcenter.data.PcProfile
-import com.seroteknoloji.commandcenter.net.ConnState
 import com.seroteknoloji.commandcenter.net.LogonSignIn
 import kotlinx.coroutines.delay
 import com.seroteknoloji.commandcenter.net.call
@@ -56,8 +43,6 @@ import com.seroteknoloji.commandcenter.protocol.ProtocolException
 import com.seroteknoloji.commandcenter.protocol.Scopes
 import com.seroteknoloji.commandcenter.protocol.SessionUnlockReq
 import com.seroteknoloji.commandcenter.security.UnlockVault
-import com.seroteknoloji.commandcenter.ui.icons.BrandIcon
-import com.seroteknoloji.commandcenter.ui.icons.BrandIconData
 import com.seroteknoloji.commandcenter.ui.shell.FormDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -158,45 +143,11 @@ class UnlockFlow(
     }
 }
 
-@Composable
-fun rememberUnlockFlow(graph: AppGraph, c: ConnState.Connected, snackbar: SnackbarHostState): UnlockFlow {
-    val activity = LocalActivity.current as? FragmentActivity
-    val scope = rememberCoroutineScope()
-    return remember(c.profile.pcId, activity) { UnlockFlow(graph, c.profile.pcId, c.profile.pcName, activity, scope, { snackbar.showSnackbar(it) }) }
-}
-
 /** Bağlı PC'nin kilidi bu telefondan açılamıyorsa nedeni. */
 fun unlockProblem(scopes: List<String>, caps: List<String>): String? = when {
     Scopes.UNLOCK !in scopes -> "Telefondan kilit açma bu cihaz için kapalı. PC'de Cihazlar → İzinler'den 'Kilit açma'yı açabilirsiniz."
     "unlock" !in caps -> "Telefondan kilit açma PC'de kapalı. PC'de Ayarlar → Güvenlik → Telefondan kilit açma."
     else -> null
-}
-
-/** Güç bölümünün üstündeki "Kilit aç" kartı. */
-@Composable
-fun UnlockSection(c: ConnState.Connected, flow: UnlockFlow, locked: Boolean) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    val problem = unlockProblem(c.scopes, c.caps)
-    when {
-        problem != null -> Text(problem, style = MaterialTheme.typography.bodySmall, color = muted)
-        else -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val label = if (locked) "Kilidi aç · PC kilitli" else "Kilidi aç"
-            val modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).semantics { contentDescription = label }
-            val content: @Composable () -> Unit = {
-                if (flow.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                else BrandIcon(BrandIconData.unlock, size = 20.dp)
-                Spacer(Modifier.width(8.dp))
-                Text(label, maxLines = 1)
-            }
-            if (locked) Button(onClick = { flow.start() }, enabled = !flow.busy, modifier = modifier, shape = RoundedCornerShape(8.dp)) { content() }
-            else FilledTonalButton(onClick = { flow.start() }, enabled = !flow.busy, modifier = modifier, shape = RoundedCornerShape(8.dp)) { content() }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (flow.stored) "Windows şifresi bu telefonda parmak izinizle korunuyor." else "İlk kullanımda Windows şifreniz sorulur.",
-                    style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f))
-                if (flow.stored) TextButton(onClick = flow::forget) { Text("Şifreyi sil") }
-            }
-        }
-    }
 }
 
 @Composable

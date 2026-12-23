@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.map
 private val Context.orderStore by preferencesDataStore("app_order")
 
 /**
- * Kontrol sekmesindeki uygulama sırası: her telefonda, her PC için ayrı saklanır.
+ * Uygulamalar widget'ındaki sıra: her telefonda, her PC için ayrı saklanır.
  * Yalnızca uygulama kimlikleri tutulur; PC'de yeni eklenen uygulamalar listenin sonuna düşer.
  */
 class AppOrderStore(private val context: Context) {

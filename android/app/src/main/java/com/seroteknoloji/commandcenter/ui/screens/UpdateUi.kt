@@ -14,7 +14,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -59,16 +58,6 @@ fun UpdateStrip(graph: AppGraph, hidden: String?, onHide: (String) -> Unit, onDe
             StripButton(if (failed) "Tekrar dene" else "Güncelle") { graph.scope.launch { start(graph) } }
             IconButton(onClick = { onHide(version) }) { Icon(Icons.Filled.Close, "Güncelleme şeridini gizle") }
         }
-    }
-}
-
-/** Yalnızca eski Panel ekranı kullanıyor; onunla birlikte kalkacak. */
-@Composable
-fun UpdateBanner(graph: AppGraph) {
-    val s by graph.updater.state.collectAsState()
-    val info = (s as? UpdateUiState.Available)?.info ?: return
-    InfoBanner("active", "CommandCenter ${info.version} hazır", "Yeni sürüm PC'nizden indirilecek (${Fmt.bytes(info.size)}).") {
-        TextButton(onClick = { graph.scope.launch { start(graph) } }) { Text("Güncelle") }
     }
 }
 
