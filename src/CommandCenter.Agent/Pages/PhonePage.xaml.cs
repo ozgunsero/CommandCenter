@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using CommandCenter.Agent.Controls;
 using CommandCenter.Agent.Services;
 using CommandCenter.Core.Layout;
@@ -12,9 +13,36 @@ using Windows.System;
 namespace CommandCenter.Agent.Pages;
 
 /// <summary>Widget listesinin bir bölümü.</summary>
-public sealed partial class PaletteGroup(string name, IEnumerable<WidgetType> items) : List<WidgetType>(items)
+public sealed partial class PaletteGroup(string name, IEnumerable<PaletteItem> items) : List<PaletteItem>(items)
 {
     public string Name { get; } = name;
+}
+
+/// <summary>Listedeki bir widget. Birden çok görünümü varsa satır açılır ve görünümler altında gruplu durur.</summary>
+public sealed partial class PaletteItem(WidgetType type, LookSource? looks) : INotifyPropertyChanged
+{
+    private bool _open;
+
+    public WidgetType Type { get; } = type;
+    public bool HasLooks => looks is not null;
+    public string Detail { get; } = type.Look is { } l ? $"{string.Join(" ve ", l.Choices.Select(c => c.Group).OfType<string>().Distinct())}, {l.Choices.Count} görünüm" : type.Description;
+    /// <summary>Resimler satır ilk açılınca kurulur.</summary>
+    public LookSource? Looks { get; private set; }
+    public string Glyph => _open ? "\uE70E" : "\uE70D";
+    public string Spoken => !HasLooks ? $"{Type.Title}. {Detail}" : $"{Type.Title}. {Detail}. {(_open ? "Açık" : "Kapalı")}";
+    public bool Open
+    {
+        get => _open;
+        set
+        {
+            if (!HasLooks || value == _open) return;
+            _open = value;
+            Looks = looks;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 }
 
 /// <summary>Telefonun sayfalarını dizme: solda widget'lar, ortada telefon, sağda seçilenin ayarları. Her değişiklik hemen kaydedilir.</summary>
@@ -26,6 +54,7 @@ public sealed partial class PhonePage : Page
     /// <summary>Sayfadan çıkıp dönünce de geri alınabilsin diye sayfanın ömründen uzundur.</summary>
     private static readonly List<LayoutDoc> Undo = [];
 
+    private readonly List<PaletteGroup> _palette;
     private readonly DispatcherTimer _linkTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private string? _pageId;
     private string? _selected;
@@ -38,7 +67,8 @@ public sealed partial class PhonePage : Page
     public PhonePage()
     {
         InitializeComponent();
-        Palette.Source = WidgetTypes.All.GroupBy(w => w.Category).Select(g => new PaletteGroup(g.Key, g)).ToList();
+        _palette = WidgetTypes.All.GroupBy(w => w.Category).Select(g => new PaletteGroup(g.Key, g.Select(Item))).ToList();
+        Palette.Source = _palette;
         Phone.Describe = Describe;
         Phone.Selected += id => { _selected = id; Say(null); RenderProperties(); };
         Phone.Committed += page => { _selected = Phone.SelectedId; Commit(LayoutRules.SetPage(Doc, page)); };
@@ -114,6 +144,7 @@ public sealed partial class PhonePage : Page
         var last = Undo[^1];
         if (!Save(() => { if (ReferenceEquals(last, WidgetTypes.DefaultLayout)) Store.Reset(); else Store.Save(last); })) return;
         Undo.RemoveAt(Undo.Count - 1);
+        _shownProperties = null;   // seçili widget'ın eski ayarı da görünsün
         Render();
         Say("Son değişiklik geri alındı.");
     }
@@ -275,17 +306,34 @@ public sealed partial class PhonePage : Page
 
     // ── Widget'lar ────────────────────────────────────────────────────
     /// <summary>Tek makro ya da uygulama gösteren widget'lar ilk öğe seçili gelir; boş kart eklenmesin.</summary>
-    private static Dictionary<string, string>? StartOptions(WidgetType type)
+    private static Dictionary<string, string>? StartOptions(WidgetType type, string? look)
     {
         var picked = type.Options.Where(o => o.Source is not null).Select(o => (o.Key, Choices(o).FirstOrDefault()?.Value)).Where(o => o.Value is not null).ToDictionary(o => o.Key, o => o.Value!);
+        if (look is not null) picked["look"] = look;
         return picked.Count > 0 ? picked : null;
     }
 
-    private void OnPaletteClick(object sender, ItemClickEventArgs e) => AddWidget((WidgetType)e.ClickedItem);
-
-    internal void AddWidget(WidgetType type)
+    private PaletteItem Item(WidgetType type) => new(type, type.Look is null ? null : new LookSource(type, null, look => AddWidget(type, look), look =>
     {
-        if (LayoutRules.Add(Current, type, _grid, null, StartOptions(type)) is not { } added)
+        if (look is null) EndDrag();
+        else Phone.Dragging = (type.Sized(look), StartOptions(type, look));
+    }));
+
+    /// <summary>Görünümleri olan satır açılıp kapanır; ekleme görünüme tıklayınca olur.</summary>
+    private void OnPaletteClick(object sender, ItemClickEventArgs e)
+    {
+        var item = (PaletteItem)e.ClickedItem;
+        if (!item.HasLooks) { AddWidget(item.Type); return; }
+        item.Open = !item.Open;
+        if (!item.Open) return;
+        // Satır listenin altındaysa görünümler ekran dışında kalmasın.
+        PaletteList.UpdateLayout();
+        (PaletteList.ContainerFromItem(item) as FrameworkElement)?.StartBringIntoView();
+    }
+
+    internal void AddWidget(WidgetType type, string? look = null)
+    {
+        if (LayoutRules.Add(Current, type.Sized(look), _grid, null, StartOptions(type, look)) is not { } added)
         {
             Say($"Bu sayfada {type.Title} için yer yok. Bir widget'ı küçültün, kaldırın ya da yeni sayfa ekleyin.", problem: true);
             return;
@@ -296,13 +344,15 @@ public sealed partial class PhonePage : Page
 
     private void OnPaletteDragStarting(object sender, DragItemsStartingEventArgs e)
     {
-        if (e.Items.FirstOrDefault() is not WidgetType type) { e.Cancel = true; return; }
-        Phone.Dragging = (type, StartOptions(type));
+        if (e.Items.FirstOrDefault() is not PaletteItem { Type: var type }) { e.Cancel = true; return; }
+        Phone.Dragging = (type, StartOptions(type, null));
         e.Data.SetText(type.Title);
         e.Data.RequestedOperation = DataPackageOperation.Copy;
     }
 
-    private void OnPaletteDragCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+    private void OnPaletteDragCompleted(ListViewBase sender, DragItemsCompletedEventArgs args) => EndDrag();
+
+    private void EndDrag()
     {
         Phone.EndHover();
         Phone.Dragging = null;
@@ -326,7 +376,7 @@ public sealed partial class PhonePage : Page
             "macro" or "app" => new(t.Icon, Label("id") ?? "Seçilmedi", t.Title),
             "chart" => new(t.Icon, t.Title, Label("metric")),
             "volume" => new(t.Icon, t.Title, Label("target")),
-            _ => new(t.Icon, t.Title, null),
+            _ => new(t.Icon, t.Title, Label("look"), t.Type, t.Look is null ? null : w.Option("look")),
         };
     }
 
@@ -377,6 +427,11 @@ public sealed partial class PhonePage : Page
 
         foreach (var o in type?.Options ?? [])
         {
+            if (o == type!.Look)
+            {
+                Properties.Children.Add(new LookPicker { Source = new LookSource(type, w.Option(o.Key), look => Change(w.Id, x => With(x, o.Key, look))) });
+                continue;
+            }
             var choices = Choices(o);
             if (choices.Count == 0)
             {
@@ -391,7 +446,7 @@ public sealed partial class PhonePage : Page
             box.SelectionChanged += (_, _) =>
             {
                 if (box.SelectedItem is not WidgetChoice c) return;
-                Change(w.Id, x => x.Option(o.Key) == c.Value ? x : x with { Options = new Dictionary<string, string>(x.Options ?? new Dictionary<string, string>()) { [o.Key] = c.Value } });
+                Change(w.Id, x => With(x, o.Key, c.Value));
             };
             Properties.Children.Add(box);
         }
@@ -423,6 +478,9 @@ public sealed partial class PhonePage : Page
         settings.Click += (_, _) => Phone.Select(null);
         Properties.Children.Add(settings);
     }
+
+    private static LayoutWidget With(LayoutWidget w, string key, string value) =>
+        w.Option(key) == value ? w : w with { Options = new Dictionary<string, string>(w.Options ?? new Dictionary<string, string>()) { [key] = value } };
 
     private NumberBox Number(string header, int min, int max, Func<CellRect, int, CellRect> set)
     {
@@ -575,5 +633,18 @@ public sealed partial class PhonePage : Page
         await shot("gizli-widget");
         while (Undo.Count > 0) UndoLast();
         await shot("geri-alindi");
+        var clock = _palette.SelectMany(g => g).First(i => i.HasLooks);
+        clock.Open = true;
+        OnAddPageClick(this, new RoutedEventArgs());
+        PaletteList.UpdateLayout();
+        PaletteList.ScrollIntoView(clock, ScrollIntoViewAlignment.Leading);
+        await shot("gorunumler");
+        foreach (var c in clock.Type.Look!.Choices) AddWidget(clock.Type, c.Value);
+        await shot("gorunumler-eklendi");
+        OpenGrid(PageGrid.Landscape);
+        await shot("gorunumler-yatay");
+        OpenGrid(PageGrid.Portrait);
+        clock.Open = false;
+        while (Undo.Count > 0) UndoLast();
     }
 }

@@ -37,6 +37,23 @@ public class PhoneLayoutTests
     }
 
     [Fact]
+    public void LooksAreGroupedAndCarryTheirOwnSize()
+    {
+        var clock = WidgetTypes.Find("clock")!;
+        Assert.Equal(["Dijital", "Analog"], clock.Look!.Choices.Select(c => c.Group).Distinct());
+        Assert.All(WidgetTypes.All.Where(t => t.Look is not null), t => Assert.All(t.Look!.Choices, c =>
+        {
+            Assert.NotNull(c.Group);
+            Assert.All(Grids, g => Assert.True(t.Sized(c.Value).Size.For(g) is var s && s.W >= t.Min.W && s.H >= t.Min.H && new CellRect(0, 0, s.W, s.H).Fits(g), c.Value));
+        }));
+        var added = LayoutRules.Add(new("p", "P", "apps", []), clock.Sized("analog"), PageGrid.Portrait, null, new Dictionary<string, string> { ["look"] = "analog" })!.Value;
+        var w = added.Page.Widgets.Single();
+        Assert.Equal(("analog", new CellRect(0, 0, 3, 3)), (w.Option("look"), w.Portrait));
+        Assert.Same(clock, clock.Sized("yok"));
+        Assert.Equal("digital", new LayoutWidget { Id = "a", Type = "clock" }.Option("look"));
+    }
+
+    [Fact]
     public void MovingOntoAnEqualWidgetSwapsThem()
     {
         var p = LayoutRules.Arrange(Page("panel"), PageGrid.Portrait, "cpu", new(3, 3, 3, 3));

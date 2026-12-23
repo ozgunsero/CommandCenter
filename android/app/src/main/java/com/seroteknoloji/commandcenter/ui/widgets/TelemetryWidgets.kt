@@ -28,7 +28,6 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -49,10 +48,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import com.seroteknoloji.commandcenter.protocol.AlertRaised
 import com.seroteknoloji.commandcenter.protocol.AlertRule
 import com.seroteknoloji.commandcenter.protocol.Empty
@@ -71,9 +66,6 @@ import com.seroteknoloji.commandcenter.ui.icons.BrandIconDef
 import com.seroteknoloji.commandcenter.ui.screens.AlertRulesSection
 import com.seroteknoloji.commandcenter.ui.theme.LocalStatus
 import com.seroteknoloji.commandcenter.ui.theme.NumberStyle
-import kotlinx.coroutines.delay
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -97,8 +89,6 @@ val TelemetryWidgets: List<WidgetDef> = listOf(
         BrandIconData.alert, WidgetCategory.Telemetry, CellSize(3, 2), scope = Scopes.TELEMETRY_READ, needsConnection = false) { AlertsWidget() },
     WidgetDef("system", "Sistem", "İşlemci, ekran kartı, RAM, açık kalma süresi ve Windows sürümü.",
         BrandIconData.devices, WidgetCategory.Telemetry, CellSize(3, 2), scope = Scopes.TELEMETRY_READ, needsConnection = false) { SystemWidget() },
-    WidgetDef("clock", "Saat", "Telefonun saati ve tarihi.",
-        BrandIconData.history, WidgetCategory.Other, CellSize(2, 2), needsConnection = false) { ClockWidget() },
 )
 
 // ── Ortak ─────────────────────────────────────────────────────────────
@@ -119,19 +109,6 @@ private fun WidgetScope.NoData(title: String, hasFrame: Boolean) = WidgetMessage
     connected != null -> "Sensörler okunuyor…"
     else -> "PC'ye bağlanınca görünür."
 })
-
-/** Dakika başında yenilenen telefon saati; uygulama görünmüyorken durur. */
-@Composable
-private fun rememberMinute(): LocalDateTime {
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) { now = LocalDateTime.now(); delay(60_000 - System.currentTimeMillis() % 60_000) }
-        }
-    }
-    return now
-}
 
 internal fun metricValue(f: TelemetryFrame, metric: String): Double? = when (metric) {
     "cpu.load" -> f.cpu?.load
@@ -344,7 +321,7 @@ private fun WidgetScope.AlertsWidget() {
     val stale = connected == null
     if (stale && !hasFrame && active.isEmpty() && sheet == null) { NoData(def.title, false); return }
 
-    val now = rememberMinute()
+    val now = rememberNow()
     val items = remember(active, now) { byImportance(active).map { it to alertDetail(it) } }   // "3 dk önce" dakikada bir yenilenir
     val enabled = rules.count { it.enabled }
     val none = if (enabled == 0) "Etkin kural yok" else "$enabled etkin kural"
@@ -451,30 +428,4 @@ private fun Fact(fact: Pair<String, String>, modifier: Modifier) = Row(horizonta
     val style = MaterialTheme.typography.bodySmall
     Text(fact.first, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     Text(fact.second, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier.weight(1f))
-}
-
-// ── Saat ──────────────────────────────────────────────────────────────
-private val Turkish = Locale.forLanguageTag("tr-TR")
-private val ClockTime = DateTimeFormatter.ofPattern("HH:mm", Turkish)
-private val ClockDate = DateTimeFormatter.ofPattern("d MMMM EEEE", Turkish)
-private val ClockDateShort = DateTimeFormatter.ofPattern("d MMM EEE", Turkish)
-
-@Composable
-private fun ClockWidget() {
-    val now = rememberMinute()
-    BoxWithConstraints(Modifier.semantics(mergeDescendants = true) {}) {
-        val pad = 8.dp
-        val density = LocalDensity.current
-        val width = maxWidth - pad * 2
-        // Saat hücreye göre büyür: "23:59" yaklaşık üç harf boyu genişliktedir, altına bir satır tarih kalır.
-        val size = minOf(width / 3, (maxHeight - pad * 2 - 20.dp * density.fontScale) / 1.2f, 96.dp)
-        WidgetCard(padding = pad) {
-            Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
-                Text(ClockTime.format(now), maxLines = 1,
-                    style = MaterialTheme.typography.displaySmall.merge(NumberStyle).copy(fontSize = with(density) { size.toSp() }, lineHeight = 1.2.em))
-                Text((if (width >= 150.dp * density.fontScale) ClockDate else ClockDateShort).format(now), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
 }

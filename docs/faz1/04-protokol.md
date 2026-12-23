@@ -275,6 +275,7 @@ Telefonun sayfaları ve widget'ları PC'de dizilir ve PC'de saklanır (`phone-la
 
 - Yerler ızgara hücresidir (`{x, y, w, h}`): dikey 6×12, yatay 12×6. Bir yönün yeri yoksa widget o yönde görünmez.
 - Widget türleri, en küçük boyları, seçenekleri, sayfa ikonları ve hazır düzen `contracts/widgets-v1.json` dosyasındadır; PC ve telefon testleri kendi tanımlarını bu dosyayla karşılaştırır.
+- Bir widget'ın görünümü `look` seçeneğidir (örn. saat: `digital`, `analog-rings`). Eski telefon bu seçeneği yok sayar ve hazır görünümü çizer.
 - Telefon son düzeni saklar ve çevrimdışıyken onu gösterir. Tanımadığı bir türün yerinde "güncelleme gerekli" iletisi durur.
 - Güç menüsü ve "Tümü" ekranı düzende yer almaz; telefonda her zaman bulunur.
 

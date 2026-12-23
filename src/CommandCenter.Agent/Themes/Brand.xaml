@@ -90,6 +90,12 @@
         <Setter Property="Padding" Value="{StaticResource CardPadding}" />
     </Style>
 
+    <!-- Görünüm seçimindeki kutu (LookPicker) -->
+    <Style x:Key="LookBoxStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource SolidBackgroundFillColorQuarternaryBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorSecondaryBrush}" />
+    </Style>
+
     <Style x:Key="PageTitleStyle" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
         <Setter Property="Margin" Value="0,0,0,4" />
     </Style>

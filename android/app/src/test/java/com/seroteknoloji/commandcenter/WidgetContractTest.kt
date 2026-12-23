@@ -2,6 +2,7 @@ package com.seroteknoloji.commandcenter
 
 import com.seroteknoloji.commandcenter.data.LayoutStore
 import com.seroteknoloji.commandcenter.protocol.ProtocolJson
+import com.seroteknoloji.commandcenter.ui.widgets.clockAngles
 import com.seroteknoloji.commandcenter.ui.widgets.CellSize
 import com.seroteknoloji.commandcenter.ui.widgets.DefaultLayout
 import com.seroteknoloji.commandcenter.ui.widgets.LayoutDoc
@@ -51,5 +52,10 @@ class WidgetContractTest {
         val p = PageSpec("a", "A", "x", emptyList())
         assertEquals(listOf("a", "b"), LayoutStore.usable(LayoutDoc(pages = listOf(p, p.copy(title = "yinelenen"), p.copy(id = "b"))))!!.pages.map { it.id })
         assertEquals("A", ProtocolJson.decodeFromString(LayoutState.serializer(), """{"layout":{"version":1,"pages":[{"id":"a","title":"A","icon":"x","widgets":[]}]}}""").layout.pages[0].title)
+    }
+
+    @Test fun clockHandsPointAtTheTime() {
+        assertEquals(Triple(90f, 0f, 0f), clockAngles(java.time.LocalTime.of(15, 0, 0)))
+        assertEquals(Triple(345f, 180f, 270f), clockAngles(java.time.LocalTime.of(23, 30, 45)))
     }
 }

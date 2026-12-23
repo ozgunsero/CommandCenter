@@ -2,6 +2,19 @@
 
 Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlanıp uygulama başlatma, telemetri izleme ve dosya aktarımı yapan iki parçalı sistem.
 
+## Sürüm 1.5.1
+
+Telefonun sayfaları artık PC'den diziliyor.
+
+- **Telefon ekranı (PC, sol menü):** Widget'lar listeden tıklanarak ya da sürüklenerek eklenir, telefon önizlemesinde taşınır ve kenarından boyutlandırılır. Dikey ve yatay ayrı dizilir. Sayfa eklenir, adlandırılır, sıralanır ve silinir; her değişiklik geri alınabilir ve bağlı telefonda hemen görünür. Klavyeyle de kullanılır (oklar, Shift+ok, Delete, Ctrl+Z).
+- **Görünümler:** Birden çok görünümü olan widget listede açılır; görünümler gruplu ve küçük resimlidir. İlk örnek saat: Dijital (Sade, Saniyeli, Üst üste, Kartlı) ve Analog (Klasik, Yalın, Rakamlı, Halka). Görünüm sonradan sağdaki ayarlardan da değişir.
+- **Touchpad widget'ı:** Fareyi telefondan yönetir; imleç bütün ekranlarda ve ekranlar arasında gider. Varsayılan olarak kapalıdır: PC'de Cihazlar → İzinler'den telefona izin verilir. Yönetici olarak çalışan bir pencere, Windows gereği telefondan gelen tıklamayı almaz; telefon bunu yazar. (PhoneBox'tan uyarlandı, MIT; bkz. THIRD-PARTY-NOTICES.md.)
+- **"Tümü" ekranı:** PC seçimi, bütün sayfaların önizlemesi ve ayarlar tek yerdedir.
+- **Sekmeler yalnızca simge:** Bütün sayfalar çubukta durur. Sığmayanlara çubuk (yatayda soldaki şerit) kaydırılarak ulaşılır; sayfalar yana kaydırarak da değişir. Simgeye basılı tutunca sayfanın adı görünür.
+- **Ses adımı 2:** Ekrandaki − / + düğmeleri ve telefonun ses tuşları PC sesini 5 yerine 2'şer değiştirir.
+
+Yeni dizilim ve touchpad için hem PC hem telefon uygulaması 1.5.1 olmalıdır.
+
 ## Sürüm 1.5.0
 
 Telefon uygulaması baştan düzenlendi: bütün sayfalar widget'lardan oluşuyor ve uygulama yatayda da rahat kullanılıyor.
@@ -13,8 +26,6 @@ Telefon uygulaması baştan düzenlendi: bütün sayfalar widget'lardan oluşuyo
 - **Makrolar** çalışırken adımını gösterir ("Adım 3/6"); bağlantı koparsa sonucun alınamadığını söyler.
 - **Uygulamalar** basılı tutup sürükleyerek ya da oklarla sıralanır.
 - **Düzeltmeler:** PC yanıt vermezse ekran donuk kalmaz, hata görünür ve denemeye devam edilir. Canlı pano izlerken uzun metnin yalnızca başı kopyalanmıyor. Ses ve kural kaydetme hataları artık görünüyor. Güncellemeden sonra uygulama eski eşleştirme kodunu, paylaşımı ya da widget isteğini kendiliğinden yinelemiyor.
-
-Widget'ların PC ana ekranından dizilmesi sonraki sürümlerde gelecek; altyapısı bu sürümde hazır.
 
 ## Sürüm 1.0.2
 

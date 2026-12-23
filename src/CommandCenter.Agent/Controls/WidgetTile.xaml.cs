@@ -10,7 +10,8 @@ namespace CommandCenter.Agent.Controls;
 public enum TileEdge { None = 0, Right = 1, Bottom = 2 }
 
 /// <summary>Bir widget'ın telefon önizlemesindeki görünüşü.</summary>
-public sealed record TileFace(string Icon, string Title, string? Detail);
+/// <param name="Look">Türün birden çok görünümü varsa seçili olan; simge yerine onun resmi durur.</param>
+public sealed record TileFace(string Icon, string Title, string? Detail, string Type = "", string? Look = null);
 
 /// <summary>Telefon önizlemesindeki bir widget. Sürükleme ve klavye <see cref="PhoneCanvas"/>'ta işlenir.</summary>
 public sealed partial class WidgetTile : UserControl
@@ -29,6 +30,9 @@ public sealed partial class WidgetTile : UserControl
 
     public void Show(TileFace face, bool resizable, string name)
     {
+        var drawn = Look.Show(face.Type, face.Look);
+        Look.Visibility = drawn ? Visibility.Visible : Visibility.Collapsed;
+        Face.Visibility = drawn ? Visibility.Collapsed : Visibility.Visible;
         Icon.Icon = face.Icon;
         Title.Text = face.Title;
         Detail.Text = face.Detail ?? "";

@@ -15,6 +15,7 @@ Kaynak: `ui-ux-pro-max` → `--stack jetpack-compose`, `--domain ux`, `reference
 - **Gezinme yalnızca ikondur** (çubuk 56 dp, ray 64 dp): kazanılan yer widget'larındır. Bütün sayfalar çubukta durur ve çubuk parmakla kayar; sığmayan varsa son ikon yarım görünür ve kenar solar. Seçili sayfa kendiliğinden ortalanır, sayfa yana kaydırılınca da izler. Sayfa adı ikona basılı tutunca, "Tümü" ekranında ve ekran okuyucuda vardır.
 - **"Tümü"** kaymaz, hep sondadır: PC seçimi, sayfa önizlemeleri ve ayarlar. O an görünmeyen sayfaların rozeti onda toplanır.
 - **Widget'a bağlı olmayanlar:** güç, PC'yi açma, kilit açma, açılışta giriş, eşleştirme, PC listesi ve ayarlar. Bunlar düzen boşken ya da PC kapalıyken de ulaşılabilir kalır.
+- **Görünümler:** Aynı bilgiyi başka biçimde gösteren her çizim, yeni widget değil `look` seçeneğidir; `contracts/widgets-v1.json`'da `group` ve `size` ile durur, PC listesinde küçük resmi `LookPreview.xaml`'e eklenir. Her görünüm en küçük boyda (2×2) da kesilmeden okunur.
 - **Güç menüsü** alttan kayan penceredir: 2×4 kart (yatayda 4×2), çiftler yan yana (aç/kapat, giriş/oturumu kapat, kilidi aç/kilitle, uyku/yeniden başlat). Kartlar duruma göre yer değiştirmez ve kaybolmaz; kullanılamayan soluklaşır, dokununca nedeni yazar. Yalnızca o an en olası eylem dolu renktedir.
 - Yazı yazılan widget odaklanınca sayfayı kaplar (`setExpanded`); yatayda klavye açıkken üst bilgi ve ray gizlenir.
 - Döndürünce durum kaybolmaz: yazılan metin, seçim ve canlı yayın sürer.

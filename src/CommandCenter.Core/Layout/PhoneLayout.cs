@@ -43,7 +43,9 @@ public sealed record LayoutPage(string Id, string Title, string Icon, IReadOnlyL
 /// <summary>Telefonun sayfaları ve widget'ları; bu PC'ye bağlanan bütün telefonlarda aynıdır.</summary>
 public sealed record LayoutDoc(int Version, IReadOnlyList<LayoutPage> Pages);
 
-public sealed record WidgetChoice(string Value, string Label);
+/// <param name="Group">Seçimin altında durduğu başlık (örn. Dijital, Analog).</param>
+/// <param name="Size">Bu görünüm eklenirken türün boyu yerine denenen boy.</param>
+public sealed record WidgetChoice(string Value, string Label, string? Group = null, WidgetSizes? Size = null);
 
 /// <param name="Source">Seçenekler PC'den gelir: "macros" ya da "apps". Boşsa <paramref name="Choices"/> kullanılır.</param>
 public sealed record WidgetOption(string Key, string Label, string Default, IReadOnlyList<WidgetChoice> Choices, string? Source = null);
@@ -55,7 +57,12 @@ public sealed record WidgetSizes(CellSize Portrait, CellSize Landscape)
 
 /// <summary>Bir widget türü. <paramref name="Min"/> dokunma hedeflerinin 48 dp kaldığı en küçük boy, <paramref name="Size"/> eklenirken denenen boydur.</summary>
 /// <param name="Scope">Telefonda çalışması için cihaza verilmesi gereken izin.</param>
-public sealed record WidgetType(string Type, string Title, string Description, string Icon, string Category, CellSize Min, WidgetSizes Size, IReadOnlyList<WidgetOption> Options, string? Scope = null);
+public sealed record WidgetType(string Type, string Title, string Description, string Icon, string Category, CellSize Min, WidgetSizes Size, IReadOnlyList<WidgetOption> Options, string? Scope = null)
+{
+    /// <summary>Widget'ın görünümleri; "look" adlı seçenektir. Tek görünümlü türlerde yoktur.</summary>
+    public WidgetOption? Look => Options.FirstOrDefault(o => o.Key == "look");
+    public WidgetType Sized(string? look) => Look?.Choices.FirstOrDefault(c => c.Value == look)?.Size is { } s ? this with { Size = s } : this;
+}
 
 /// <summary>contracts/widgets-v1.json: telefonun bildiği widget türleri, sayfa ikonları ve hazır düzen.</summary>
 public static class WidgetTypes
