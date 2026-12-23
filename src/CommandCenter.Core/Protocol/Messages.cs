@@ -193,6 +193,49 @@ public sealed record UpdateInfo(PcUpdateInfo Pc, AndroidUpdateInfo? Android);
 public sealed record PcUpdateInfo(string Current, string? Latest, bool UpdateAvailable, long? CheckedAt);
 public sealed record AndroidUpdateInfo(string Version, long Size, string Sha256, string Url, string? Notes);
 
+// ── İşlemler, Bluetooth ──────────────────────────────────────────────
+/// <param name="Sort">"cpu" | "mem"</param>
+public sealed record ProcessListReq(int Max = 200, string Sort = "cpu");
+/// <summary>Aynı adlı işlemlerin toplamı. <paramref name="Cpu"/> bütün işlemcinin yüzdesidir.</summary>
+/// <param name="CanEnd">Windows'un ve CommandCenter'ın kendi işlemleri sonlandırılamaz.</param>
+public sealed record ProcessItem(string Name, string Title, int Count, double Cpu, double MemMb, bool CanEnd);
+public sealed record ProcessList(IReadOnlyList<ProcessItem> Processes, int Total);
+public sealed record ProcessEndReq(string Name, bool Confirm);
+public sealed record ProcessEnded(int Ended, int Failed);
+
+/// <param name="Available">PC'de Bluetooth var. false ise <paramref name="Message"/> nedenini söyler.</param>
+public sealed record BluetoothState(bool Available, bool On, IReadOnlyList<string> Devices, string? Message = null);
+public sealed record BluetoothSet(bool On);
+
+// ── Discord ──────────────────────────────────────────────────────────
+/// <summary>İletiler ve kanal listesi yalnızca istenince gönderilir.</summary>
+public sealed record DiscordGet(bool Channels = false, bool Chat = false);
+/// <param name="Action">mute, deafen (<paramref name="On"/>), leave, join (<paramref name="Channel"/>), chat (gösterilecek yazı kanalı; boşsa bulunulan ses kanalı), clear (bildirimler)</param>
+public sealed record DiscordActReq(string Action, bool? On = null, string? Channel = null);
+/// <param name="Status">off (ayarlanmamış) | not_running | waiting (Discord'da onay bekliyor) | refused | error | ready</param>
+public sealed record DiscordState(string Status, string? Message = null, string? User = null, bool Muted = false, bool Deafened = false,
+    DiscordVoice? Voice = null, IReadOnlyList<DiscordServer>? Servers = null, IReadOnlyList<DiscordNote>? Notes = null, DiscordChat? Chat = null);
+public sealed record DiscordVoice(string Id, string Name, string? Server, IReadOnlyList<DiscordMember> Members);
+public sealed record DiscordMember(string Id, string Name, bool Muted, bool Deafened);
+public sealed record DiscordServer(string Id, string Name, IReadOnlyList<DiscordChannel> Voice, IReadOnlyList<DiscordChannel> Text);
+public sealed record DiscordChannel(string Id, string Name);
+public sealed record DiscordNote(string Id, long Ts, string Title, string Body);
+/// <param name="FollowsVoice">Kanal seçilmedi; bulunulan ses kanalının yazışması.</param>
+/// <param name="Message">İletiler gösterilemiyorsa nedeni.</param>
+public sealed record DiscordChat(string? Channel, string? Name, string? Server, bool FollowsVoice, IReadOnlyList<DiscordMessage> Messages, string? Message = null);
+public sealed record DiscordMessage(string Id, string Author, string Text, long Ts, int Attachments = 0);
+
+// ── AI kotaları ──────────────────────────────────────────────────────
+/// <param name="Provider">claude | codex | antigravity; boşsa hepsi.</param>
+public sealed record QuotaGet(string? Provider = null, bool Refresh = false);
+public sealed record QuotaState(IReadOnlyList<QuotaProvider> Providers);
+/// <param name="Status">loading | ok | missing (kurulu değil) | sign_in | error</param>
+/// <param name="UpdatedAt"><paramref name="Limits"/>'in okunduğu an (Unix ms).</param>
+public sealed record QuotaProvider(string Id, string Name, string Status, IReadOnlyList<QuotaLimit> Limits, string? Message = null, string? Plan = null, long? UpdatedAt = null);
+/// <param name="ResetsAt">Unix ms.</param>
+/// <param name="ResetText">Kaynak yenilenme anını yalnızca yazıyla veriyorsa.</param>
+public sealed record QuotaLimit(string Label, double UsedPct, long? ResetsAt = null, string? ResetText = null);
+
 // ── Telefon düzeni ───────────────────────────────────────────────────
 /// <summary>Bu PC'nin telefon düzeni. Değişince telefona gövdesiz <c>layout.changed</c> gider, telefon yeniden ister.</summary>
 public sealed record LayoutState(Layout.LayoutDoc Layout);

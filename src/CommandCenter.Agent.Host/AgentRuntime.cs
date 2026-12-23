@@ -55,6 +55,12 @@ public sealed class AgentRuntime : IAsyncDisposable
     public ClipboardService Clipboard { get; } = new();
     public ScreenCapture Screen { get; }
     public Updates.UpdateService Updates { get; }
+    public ProcessService Processes { get; } = new();
+    public IBluetooth Bluetooth { get; internal set; } = new BluetoothControl();
+    /// <summary>Bu PC'deki Discord uygulaması. Ayarlar → Hizmetler'de bağlanana kadar hiçbir şey yapmaz.</summary>
+    public Services.DiscordClient Discord { get; }
+    /// <summary>Claude, Codex ve Antigravity'nin kalan kullanımı; yalnızca telefon sorunca okunur.</summary>
+    public Services.QuotaService Quotas { get; internal set; } = new();
     /// <summary>Uygulaması olmayan telefona APK'yı QR ile indirtme bağlantıları.</summary>
     public InstallLinkServer InstallLinks { get; }
     /// <summary>Telefondan Windows kilidini açma (kilit ekranı bileşeniyle).</summary>
@@ -102,6 +108,7 @@ public sealed class AgentRuntime : IAsyncDisposable
         Macros = new MacroRunner(Desktop, () => Config);
         Screen = new ScreenCapture(Desktop);
         Updates = new Updates.UpdateService(Paths.Root, () => Config.UpdateRepo);
+        Discord = new Services.DiscordClient(Path.Combine(Paths.Root, "discord.bin"));
         InstallLinks = new InstallLinkServer(this);
         Unlock = new RemoteUnlock(() => Config.RemoteUnlock);
         UnlockLimiter = new FailureLimiter(Clock, 5, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15));
@@ -149,7 +156,7 @@ public sealed class AgentRuntime : IAsyncDisposable
             _mdns.Start(Config.PcName, Config.PcId, Base32Short(CertFpBytes), Config.Port);
         }
         if (Config.UsbEnabled) Adb = new AdbBridge(() => Config.AdbPath, Config.Port);
-        if (!_updatesStarted) { _updatesStarted = true; Updates.StartBackgroundChecks(() => Config.AutoUpdateCheck); Unlock.Start(); SyncLogonRegistration(); }
+        if (!_updatesStarted) { _updatesStarted = true; Updates.StartBackgroundChecks(() => Config.AutoUpdateCheck); Unlock.Start(); SyncLogonRegistration(); Discord.Start(); }
         Audit.Write("server.started", null, $"port {Config.Port}");
     }
 
@@ -329,7 +336,7 @@ public sealed class AgentRuntime : IAsyncDisposable
     // ── Bilgi ─────────────────────────────────────────────────────────
     public IReadOnlyList<string> Caps()
     {
-        var caps = new List<string>(Telemetry.Caps()) { "media", "power", "apps", "macros", "files", "clipboard", "screen.capture", "screen.stream", "update", "layout", "pointer" };
+        var caps = new List<string>(Telemetry.Caps()) { "media", "power", "apps", "macros", "files", "clipboard", "screen.capture", "screen.stream", "update", "layout", "pointer", "processes", "bluetooth", "discord", "quota" };
         if (Adb?.Status == "ok") caps.Add("usb.adb");
         if (Unlock.Available) caps.Add("unlock");
         // Açılışta telefondan giriş hazır: telefon bunu hatırlar ve PC'ye ulaşamadığında "Telefondan giriş yap"ı gösterir.
@@ -364,6 +371,8 @@ public sealed class AgentRuntime : IAsyncDisposable
         await InstallLinks.DisposeAsync();
         await Unlock.DisposeAsync();
         Pointer.Dispose();
+        await Discord.DisposeAsync();
+        Quotas.Dispose();
         Updates.Dispose();
     }
 }

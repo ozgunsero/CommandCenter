@@ -28,7 +28,7 @@ public sealed partial class SettingsPage : Page
 
     private void ApplyTabIcons()
     {
-        foreach (var (item, icon) in new[] { (TabGeneral, "settings"), (TabNetwork, "network"), (TabUsb, "usb"), (TabSensors, "temperature"), (TabUpdates, "restart"), (TabSecurity, "shield") })
+        foreach (var (item, icon) in new[] { (TabGeneral, "settings"), (TabNetwork, "network"), (TabUsb, "usb"), (TabSensors, "temperature"), (TabServices, "globe"), (TabUpdates, "restart"), (TabSecurity, "shield") })
             item.Icon = BrandIcon.Element(icon, ActualTheme);
     }
 
@@ -47,8 +47,9 @@ public sealed partial class SettingsPage : Page
     private void ShowPanel(string tag)
     {
         _lastTab = tag;
-        foreach (var (panel, key) in new (FrameworkElement, string)[] { (PanelGeneral, "general"), (PanelNetwork, "network"), (PanelUsb, "usb"), (PanelSensors, "sensors"), (PanelUpdates, "updates"), (PanelSecurity, "security") })
+        foreach (var (panel, key) in new (FrameworkElement, string)[] { (PanelGeneral, "general"), (PanelNetwork, "network"), (PanelUsb, "usb"), (PanelSensors, "sensors"), (PanelServices, "services"), (PanelUpdates, "updates"), (PanelSecurity, "security") })
             panel.Visibility = key == tag ? Visibility.Visible : Visibility.Collapsed;
+        WatchQuotas(tag == "services");
         Scroller.ChangeView(null, 0, null, disableAnimation: true);
     }
 
@@ -99,10 +100,103 @@ public sealed partial class SettingsPage : Page
         RenderStatus();
         RenderUpdates();
         App.Runtime.Updates.Changed += OnUpdatesChanged;
+        DiscordId.Text = App.Runtime.Discord.ClientId ?? "";
+        RenderDiscord();
+        App.Runtime.Discord.Changed += OnDiscordChanged;
         SelectTab(e.Parameter as string is { Length: > 0 } tab ? tab : _lastTab);
     }
 
-    protected override void OnNavigatedFrom(NavigationEventArgs e) => App.Runtime.Updates.Changed -= OnUpdatesChanged;
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        App.Runtime.Updates.Changed -= OnUpdatesChanged;
+        App.Runtime.Discord.Changed -= OnDiscordChanged;
+        _quotaTimer?.Stop();
+    }
+
+    // ── Hizmetler ─────────────────────────────────────────────────────
+    private DispatcherTimer? _quotaTimer;
+
+    private void OnDiscordChanged() => DispatcherQueue.TryEnqueue(RenderDiscord);
+
+    private void RenderDiscord()
+    {
+        var d = App.Runtime.Discord;
+        var (role, text) = d.Status switch
+        {
+            "ready" => ("ok", $"Bağlı · {d.User}"),
+            "waiting" => ("active", d.StatusMessage!),
+            "refused" or "error" => ("warn", d.StatusMessage!),
+            "not_running" => ("neutral", $"{d.StatusMessage} Açılınca kendiliğinden bağlanır."),
+            _ => ("neutral", "Ayarlanmadı"),
+        };
+        DiscordBadge.Set(role, text);
+        DiscordRetry.IsEnabled = d.Configured && d.Status is not ("ready" or "waiting");
+        DiscordForget.IsEnabled = d.Configured;
+    }
+
+    private async void OnDiscordSave(object sender, RoutedEventArgs e)
+    {
+        var id = DiscordId.Text.Trim();
+        var secret = DiscordSecret.Password.Trim();
+        if (id.Length < 17 || !id.All(char.IsAsciiDigit)) { await Ui.InfoAsync(XamlRoot, "Client ID geçersiz", "Client ID yalnızca rakamlardan oluşur ve en az 17 hanelidir."); return; }
+        if (secret.Length < 20) { await Ui.InfoAsync(XamlRoot, "Client Secret eksik", "Geliştirici Portalı'nda OAuth2 sayfasındaki Reset Secret ile alınan anahtarı yapıştırın."); return; }
+        App.Runtime.Discord.Configure(id, secret);
+        DiscordSecret.Password = "";
+        RenderDiscord();
+    }
+
+    private void OnDiscordRetry(object sender, RoutedEventArgs e) => App.Runtime.Discord.Restart();
+
+    private async void OnDiscordForget(object sender, RoutedEventArgs e)
+    {
+        if (!await Ui.ConfirmAsync(XamlRoot, "Discord bağlantısı kaldırılsın mı?", "Uygulama kaydı ve oturum bu PC'den silinir; telefondaki Discord widget'ları çalışmaz. Yeniden bağlanmak için Client Secret gerekir.", "Kaldır")) return;
+        App.Runtime.Discord.Forget();
+        DiscordId.Text = "";
+        RenderDiscord();
+    }
+
+    /// <summary>Kotalar yalnızca bu sekme açıkken okunur.</summary>
+    private void WatchQuotas(bool on)
+    {
+        _quotaTimer?.Stop();
+        if (!on) return;
+        if (_quotaTimer is null)
+        {
+            _quotaTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            _quotaTimer.Tick += (_, _) => RenderQuotas();
+        }
+        RenderQuotas();
+        _quotaTimer.Start();
+    }
+
+    private void RenderQuotas()
+    {
+        foreach (var p in App.Runtime.Quotas.State(new Core.Protocol.QuotaGet()).Providers)
+        {
+            var badge = p.Id switch { "claude" => ClaudeBadge, "codex" => CodexBadge, _ => AntigravityBadge };
+            var (role, text) = p.Status switch
+            {
+                "ok" => ("ok", string.Join(" · ", p.Limits.Select(l => $"{l.Label} %{l.UsedPct:0}"))),
+                "loading" => ("active", "Okunuyor…"),
+                "missing" => ("neutral", p.Message!),
+                _ => ("warn", p.Message ?? "Okunamadı."),
+            };
+            badge.Set(role, text);
+        }
+    }
+
+    private async void OnClaudeLogin(object sender, RoutedEventArgs e)
+    {
+        if (Host.Services.QuotaService.ClaudeCli() is not { } exe) { await Ui.InfoAsync(XamlRoot, "Claude Code bulunamadı", "Claude Code'u kurduktan sonra yeniden deneyin."); return; }
+        try
+        {
+            // Oturumu Claude Code'un kendi penceresi açar; CommandCenter hesabı ve anahtarı görmez.
+            using var p = Process.Start(new ProcessStartInfo(exe, "auth login") { UseShellExecute = true });
+            if (p is not null) await p.WaitForExitAsync();
+            App.Runtime.Quotas.State(new Core.Protocol.QuotaGet("claude", Refresh: true));
+        }
+        catch (System.ComponentModel.Win32Exception ex) { await Ui.InfoAsync(XamlRoot, "Claude Code başlatılamadı", ex.Message); }
+    }
 
     private void OnUpdatesChanged() => DispatcherQueue.TryEnqueue(RenderUpdates);
 

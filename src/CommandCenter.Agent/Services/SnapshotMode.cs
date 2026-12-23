@@ -108,7 +108,7 @@ public static class SnapshotMode
                 await Task.Delay(page == "overview" ? 2500 : 1200);
                 await SaveAsync(root, Path.Combine(outDir, $"{page}-{(theme == ElementTheme.Dark ? "dark" : "light")}.png"));
             }
-            foreach (var tab in new[] { "network", "usb", "sensors", "updates", "security", "general" })
+            foreach (var tab in new[] { "network", "usb", "sensors", "services", "updates", "security", "general" })
             {
                 window.Navigate("settings", param: tab);
                 await Task.Delay(900);

@@ -182,8 +182,10 @@ public static class Format
         Scopes.ConfigAlerts => "Eşik kurallarını düzenleme",
         Scopes.Unlock => "Kilit açma (Windows şifresiyle)",
         Scopes.InputControl => "Touchpad (fareyi yönetme)",
+        Scopes.PcManage => "İşlem sonlandırma ve Bluetooth",
+        Scopes.DiscordUse => "Discord (ses, bildirim ve iletiler)",
         _ => s,
     };
 
-    public static bool IsSensitive(string s) => s is Scopes.PowerControl or Scopes.ScreenView or Scopes.ClipboardRw or Scopes.Unlock or Scopes.InputControl;
+    public static bool IsSensitive(string s) => s is Scopes.PowerControl or Scopes.ScreenView or Scopes.ClipboardRw or Scopes.Unlock or Scopes.InputControl or Scopes.PcManage or Scopes.DiscordUse;
 }

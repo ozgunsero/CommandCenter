@@ -4,6 +4,9 @@ Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlan�
 
 ## Sıradaki sürüm
 
+- **Dokuz yeni widget:** Metrik kutucuğu, En çok kaynak kullananlar, İşlemler, Bluetooth, Discord, Discord'da bulunduğunuz kanal, Discord hızlı bakış, Discord bildirim şeridi ve AI kotaları (Claude, Codex, Antigravity). (Discord ve kota okuma PhoneBox'tan uyarlandı, MIT; bkz. THIRD-PARTY-NOTICES.md.)
+- **İki yeni izin, ikisi de varsayılan olarak kapalı:** "İşlem sonlandırma ve Bluetooth" ile "Discord". PC'de Cihazlar → İzinler'den verilir.
+- **Ayarlar → Hizmetler (PC):** Discord bağlantısı, Claude Code oturumu ve kotaların durumu. Discord için kendi Discord uygulama kaydınız gerekir; adımlar aynı sayfadadır.
 - **Hava durumu ayrıntıları:** Telefonda hava durumu widget'ına dokununca alttan ayrıntılı bir pencere açılır ve hava o anda yenilenir: hissedilen sıcaklık, rüzgâr yönü ve hamlesi, nem ve çiy noktası, yağış, UV, görüş, bulut, basınç, 24 saatlik ve 7 günlük tahmin, gün doğumu ve batımı.
 
 ## Sürüm 1.5.2

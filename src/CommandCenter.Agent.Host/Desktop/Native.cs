@@ -30,6 +30,26 @@ internal static partial class Native
     [LibraryImport("powrprof.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetSuspendState([MarshalAs(UnmanagedType.Bool)] bool hibernate, [MarshalAs(UnmanagedType.Bool)] bool force, [MarshalAs(UnmanagedType.Bool)] bool disableWake);
 
+    [LibraryImport("kernel32.dll")] private static partial nint OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, int pid);
+    [LibraryImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool CloseHandle(nint h);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryFullProcessImageName(nint process, uint flags, StringBuilder path, ref int size);
+
+    /// <summary>İşlemin exe yolu; yönetici olarak çalışanlarda da okunur, korumalı işlemde null.</summary>
+    public static string? ImagePath(int pid)
+    {
+        const uint QueryLimited = 0x1000;
+        var h = OpenProcess(QueryLimited, false, pid);
+        if (h == 0) return null;
+        try
+        {
+            var sb = new StringBuilder(1024);
+            var size = sb.Capacity;
+            return QueryFullProcessImageName(h, 0, sb, ref size) ? sb.ToString() : null;
+        }
+        finally { CloseHandle(h); }
+    }
+
     public const int GWL_EXSTYLE = -20;
     public const long WS_EX_TOOLWINDOW = 0x80;
     public const uint GW_OWNER = 4;

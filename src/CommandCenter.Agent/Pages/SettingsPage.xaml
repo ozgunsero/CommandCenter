@@ -20,6 +20,7 @@
                 <SelectorBarItem x:Name="TabNetwork" Text="Bağlantı" Tag="network" />
                 <SelectorBarItem x:Name="TabUsb" Text="USB" Tag="usb" />
                 <SelectorBarItem x:Name="TabSensors" Text="Sensörler" Tag="sensors" />
+                <SelectorBarItem x:Name="TabServices" Text="Hizmetler" Tag="services" />
                 <SelectorBarItem x:Name="TabUpdates" Text="Güncellemeler" Tag="updates" />
                 <SelectorBarItem x:Name="TabSecurity" Text="Güvenlik" Tag="security" />
             </SelectorBar>
@@ -202,6 +203,56 @@
                 </StackPanel>
 
                 <!-- ===== Güvenlik ===== -->
+                <!-- ===== Hizmetler ===== -->
+                <StackPanel x:Name="PanelServices" Spacing="4" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Discord" />
+                    <controls:SettingRow x:Name="DiscordRow" Icon="globe" Header="Bağlantı" Description="Telefondaki Discord widget'ları bu PC'de açık olan Discord uygulamasını kullanır. Telefona Cihazlar sayfasında 'Discord' izni de verilmelidir.">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button x:Name="DiscordRetry" Content="Yeniden bağlan" Click="OnDiscordRetry" />
+                            <Button x:Name="DiscordForget" Content="Kaldır" Click="OnDiscordForget" />
+                        </StackPanel>
+                        <controls:SettingRow.Footer>
+                            <controls:StatusBadge x:Name="DiscordBadge" />
+                        </controls:SettingRow.Footer>
+                    </controls:SettingRow>
+                    <controls:SettingRow Icon="lock-closed" Header="Uygulama kaydı" Description="Client Secret bu PC'de DPAPI ile şifreli saklanır">
+                        <StackPanel Spacing="8">
+                            <TextBox x:Name="DiscordId" Width="300" MaxLength="24" PlaceholderText="Client ID" AutomationProperties.Name="Discord Client ID" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PasswordBox x:Name="DiscordSecret" Width="220" PlaceholderText="Client Secret" AutomationProperties.Name="Discord Client Secret" />
+                                <Button Content="Bağlan" Click="OnDiscordSave" />
+                            </StackPanel>
+                        </StackPanel>
+                    </controls:SettingRow>
+                    <Expander Header="Bu bilgiler nereden alınır?" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,8,0,0">
+                        <StackPanel Spacing="8">
+                            <TextBlock TextWrapping="Wrap" Text="1. Discord Geliştirici Portalı'nda New Application ile bir uygulama oluşturun (ör. CommandCenter)." />
+                            <TextBlock TextWrapping="Wrap" Text="2. OAuth2 sayfasında Redirects'e http://127.0.0.1 ekleyip Save Changes'e basın." />
+                            <TextBlock TextWrapping="Wrap" Text="3. Aynı sayfadaki Client ID'yi ve Reset Secret ile alınan Client Secret'ı yukarıya yapıştırıp Bağlan'a basın." />
+                            <TextBlock TextWrapping="Wrap" Text="4. Discord'da açılan pencerede izin verin. Bu bir kez sorulur." />
+                            <HyperlinkButton Content="Discord Geliştirici Portalı'nı aç" NavigateUri="https://discord.com/developers/applications" Padding="0,4" />
+                        </StackPanel>
+                    </Expander>
+
+                    <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="AI kotaları" />
+                    <controls:SettingRow Icon="dashboard" Header="Claude" Description="Claude Code'un kendi kullanım raporundan okunur. Claude masaüstü uygulamasının oturumu kullanılamaz; Claude Code'da ayrıca bir kez oturum açın.">
+                        <Button Content="Oturum aç…" Click="OnClaudeLogin" />
+                        <controls:SettingRow.Footer>
+                            <controls:StatusBadge x:Name="ClaudeBadge" />
+                        </controls:SettingRow.Footer>
+                    </controls:SettingRow>
+                    <controls:SettingRow Icon="dashboard" Header="Codex" Description="Codex'in hesap sınırı raporundan okunur; oturumu codex login ile açılır">
+                        <controls:SettingRow.Footer>
+                            <controls:StatusBadge x:Name="CodexBadge" />
+                        </controls:SettingRow.Footer>
+                    </controls:SettingRow>
+                    <controls:SettingRow Icon="dashboard" Header="Antigravity" Description="Antigravity'nin komut satırı aracının (agy) kullanım raporundan okunur">
+                        <controls:SettingRow.Footer>
+                            <controls:StatusBadge x:Name="AntigravityBadge" />
+                        </controls:SettingRow.Footer>
+                    </controls:SettingRow>
+                </StackPanel>
+
                 <StackPanel x:Name="PanelSecurity" Spacing="4" Visibility="Collapsed">
                     <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="Makrolar" />
                     <controls:SettingRow Icon="macro" Header="'Komut çalıştır' adımı" Description="Makrolarda komut satırı adımlarına izin verir (gelişmiş; yalnızca güvendiğiniz makrolar için)">

@@ -92,19 +92,19 @@ val TelemetryWidgets: List<WidgetDef> = listOf(
 )
 
 // ── Ortak ─────────────────────────────────────────────────────────────
-private const val StaleText = "Son bilinen"
-private const val StaleAlpha = 0.6f   // birincil metin iki temada da 4.5:1 kalır; ikincil metin soluklaştırılmaz
+internal const val StaleText = "Son bilinen"
+internal const val StaleAlpha = 0.6f   // birincil metin iki temada da 4.5:1 kalır; ikincil metin soluklaştırılmaz
 
-private fun BoxWithConstraintsScope.cardPadding() = if (maxWidth < 180.dp || maxHeight < 110.dp) 8.dp else 12.dp
+internal fun BoxWithConstraintsScope.cardPadding() = if (maxWidth < 180.dp || maxHeight < 110.dp) 8.dp else 12.dp
 
 /** Kart ekran okuyucuda tek öğedir: içindeki parçalar yerine [text] okunur. */
-private fun Modifier.spoken(text: String, actionLabel: String? = null, action: (() -> Unit)? = null) = clearAndSetSemantics {
+internal fun Modifier.spoken(text: String, actionLabel: String? = null, action: (() -> Unit)? = null) = clearAndSetSemantics {
     contentDescription = text
     if (action != null) { role = Role.Button; onClick(actionLabel) { action(); true } }
 }
 
 @Composable
-private fun WidgetScope.NoData(title: String, hasFrame: Boolean) = WidgetMessage(def.icon, title, when {
+internal fun WidgetScope.NoData(title: String, hasFrame: Boolean) = WidgetMessage(def.icon, title, when {
     hasFrame -> "PC bu ölçümü vermiyor."
     connected != null -> "Sensörler okunuyor…"
     else -> "PC'ye bağlanınca görünür."
@@ -118,6 +118,16 @@ internal fun metricValue(f: TelemetryFrame, metric: String): Double? = when (met
     "ram.used_pct" -> f.ram?.usedPct
     "disk.used_pct" -> f.disk?.firstOrNull()?.usedPct
     "disk.temp" -> f.disk?.firstOrNull()?.temp
+    "cpu.clock_mhz" -> f.cpu?.clockMhz
+    "cpu.power_w" -> f.cpu?.powerW
+    "gpu.vram_used_pct" -> f.gpu?.firstOrNull()?.let { g -> if (g.vramUsedMb != null && (g.vramTotalMb ?: 0.0) > 0) g.vramUsedMb / g.vramTotalMb!! * 100 else null }
+    "gpu.power_w" -> f.gpu?.firstOrNull()?.powerW
+    "gpu.fan_pct" -> f.gpu?.firstOrNull()?.fanPct
+    // Hızlar bütün disklerin ve ağ kartlarının toplamıdır; hiçbiri vermiyorsa sıfır değil "yok".
+    "disk.read_bps" -> f.disk?.mapNotNull { it.readBps }?.ifEmpty { null }?.sum()
+    "disk.write_bps" -> f.disk?.mapNotNull { it.writeBps }?.ifEmpty { null }?.sum()
+    "net.rx_bps" -> f.net?.mapNotNull { it.rxBps }?.ifEmpty { null }?.sum()
+    "net.tx_bps" -> f.net?.mapNotNull { it.txBps }?.ifEmpty { null }?.sum()
     else -> null
 }
 
@@ -126,7 +136,7 @@ internal fun thresholdFor(rules: List<AlertRule>, metric: String): Double? =
     rules.filter { it.enabled && it.op.startsWith(">") && (it.metric == metric || it.metric.startsWith(metric.substringBefore('.') + "[") && it.metric.endsWith("." + metric.substringAfter('.'))) }
         .minOfOrNull { it.value }
 
-private fun isOver(metric: String, value: Double?, threshold: Double?, alerted: Set<String>) =
+internal fun isOver(metric: String, value: Double?, threshold: Double?, alerted: Set<String>) =
     metric in alerted || value != null && threshold != null && value >= threshold
 
 // ── Gösterge ──────────────────────────────────────────────────────────

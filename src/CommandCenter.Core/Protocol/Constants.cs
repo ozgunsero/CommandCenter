@@ -72,6 +72,14 @@ public static class Ops
 
     public const string UpdateInfo = "update.info";
 
+    public const string ProcessesList = "processes.list";
+    public const string ProcessesEnd = "processes.end";
+    public const string BluetoothGet = "bluetooth.get";
+    public const string BluetoothSet = "bluetooth.set";
+    public const string DiscordGet = "discord.get";
+    public const string DiscordAct = "discord.act";
+    public const string QuotaGet = "quota.get";
+
     public const string LayoutGet = "layout.get";
     public const string LayoutChanged = "layout.changed";
 }
@@ -91,11 +99,15 @@ public static class Scopes
     public const string Unlock = "pc.unlock";
     /// <summary>Touchpad: telefondan fareyi yönetme. Varsayılan olarak kapalı.</summary>
     public const string InputControl = "input.control";
+    /// <summary>İşlem sonlandırma ve Bluetooth'u açıp kapatma. Varsayılan olarak kapalı.</summary>
+    public const string PcManage = "pc.manage";
+    /// <summary>Discord: ses kanalı düğmeleri, bildirim ve iletiler. Varsayılan olarak kapalı.</summary>
+    public const string DiscordUse = "discord.use";
 
     public static readonly IReadOnlyList<string> All =
     [
         TelemetryRead, AppsLaunch, MacrosRun, MediaControl, PowerControl,
-        FilesWrite, ClipboardRw, ScreenView, ConfigAlerts, Unlock, InputControl,
+        FilesWrite, ClipboardRw, ScreenView, ConfigAlerts, Unlock, InputControl, PcManage, DiscordUse,
     ];
 
     /// <summary>Eşleştirme diyaloğunda varsayılan olarak işaretli olanlar (03-guvenlik.md §4).</summary>

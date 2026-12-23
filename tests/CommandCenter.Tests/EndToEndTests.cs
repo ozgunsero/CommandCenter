@@ -380,6 +380,55 @@ public class EndToEndTests : IAsyncLifetime
         AssertMatchesSchema(c.Log.Concat(again.Log));
     }
 
+    private sealed class FakeBluetooth : CommandCenter.Agent.Host.Desktop.IBluetooth
+    {
+        private bool _on = true;
+        public Task<BluetoothState> StatusAsync() => Task.FromResult(new BluetoothState(true, _on, _on ? ["Kulaklık"] : []));
+        public Task<BluetoothState> SetAsync(bool on) { _on = on; return StatusAsync(); }
+    }
+
+    private sealed class FakeQuota : CommandCenter.Agent.Host.Services.IQuotaSource
+    {
+        public string Id => "claude";
+        public string Name => "Claude";
+        public Task<QuotaProvider> ReadAsync(CancellationToken ct) => Task.FromResult(new QuotaProvider(Id, Name, "ok", [new("Haftalık", 41.5, 1_798_000_000_000)], UpdatedAt: 1));
+    }
+
+    [Fact]
+    public async Task ProcessesBluetoothDiscordAndQuotas()
+    {
+        _rt.Bluetooth = new FakeBluetooth();
+        _rt.Quotas = new CommandCenter.Agent.Host.Services.QuotaService([new FakeQuota()]);
+        Assert.DoesNotContain(Scopes.PcManage, Scopes.Defaults);
+        Assert.DoesNotContain(Scopes.DiscordUse, Scopes.Defaults);
+
+        // Yalnızca varsayılan izinlerle: liste ve kota okunur, PC'yi değiştiren ve Discord'u okuyan reddedilir.
+        var (plain, plainId) = await PairAsync(Scopes.Defaults);
+        await using (plain)
+        {
+            Assert.Superset(new HashSet<string> { "processes", "bluetooth", "discord", "quota" }, (await AuthAsync(plain, plainId)).Caps.ToHashSet());
+            Assert.NotEmpty((await plain.RequestAsync(Ops.ProcessesList, new ProcessListReq(5, "mem"))).Body<ProcessList>().Processes);
+            Assert.Equal(ErrorCodes.ScopeDenied, (await plain.RequestAsync(Ops.ProcessesEnd, new ProcessEndReq("notepad", true))).Body<ErrorBody>().Code);
+            Assert.Equal(ErrorCodes.ScopeDenied, (await plain.RequestAsync(Ops.BluetoothSet, new BluetoothSet(false))).Body<ErrorBody>().Code);
+            Assert.Equal(ErrorCodes.ScopeDenied, (await plain.RequestAsync(Ops.DiscordGet, new DiscordGet())).Body<ErrorBody>().Code);
+        }
+
+        var (c, id) = await PairAsync(Scopes.All);
+        await using var _ = c;
+        await AuthAsync(c, id);
+        Assert.Equal(["Kulaklık"], (await c.RequestAsync(Ops.BluetoothGet, new Empty())).Body<BluetoothState>().Devices);
+        Assert.False((await c.RequestAsync(Ops.BluetoothSet, new BluetoothSet(false))).Body<BluetoothState>().On);
+        Assert.Equal("off", (await c.RequestAsync(Ops.DiscordGet, new DiscordGet(true, true))).Body<DiscordState>().Status);
+        Assert.Equal(ErrorCodes.Unavailable, (await c.RequestAsync(Ops.DiscordAct, new DiscordActReq("mute", true))).Body<ErrorBody>().Code);
+        QuotaProvider q;
+        do { await Task.Delay(20); q = (await c.RequestAsync(Ops.QuotaGet, new QuotaGet("claude"))).Body<QuotaState>().Providers.Single(); } while (q.Status == "loading");
+        Assert.Equal(41.5, q.Limits.Single().UsedPct);
+
+        Assert.Equal(ErrorCodes.BadRequest, (await c.RequestAsync(Ops.ProcessesEnd, new ProcessEndReq("notepad", false))).Body<ErrorBody>().Code);
+        Assert.Equal(ErrorCodes.BadRequest, (await c.RequestAsync(Ops.ProcessesEnd, new ProcessEndReq("explorer", true))).Body<ErrorBody>().Code);
+        AssertMatchesSchema(c.Log.Concat(plain.Log));
+    }
+
     // ── Faz 4: pano, ekran, sözleşme ──────────────────────────────────
 
     [Fact]

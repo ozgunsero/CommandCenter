@@ -34,6 +34,9 @@ public sealed class WsSession
         [Ops.ClipboardGet] = Scopes.ClipboardRw, [Ops.ClipboardSet] = Scopes.ClipboardRw,
         [Ops.ClipboardWatch] = Scopes.ClipboardRw, [Ops.InputText] = Scopes.ClipboardRw,
         [Ops.InputPointer] = Scopes.InputControl,
+        [Ops.ProcessesList] = Scopes.TelemetryRead, [Ops.ProcessesEnd] = Scopes.PcManage, [Ops.QuotaGet] = Scopes.TelemetryRead,
+        [Ops.BluetoothGet] = Scopes.PcManage, [Ops.BluetoothSet] = Scopes.PcManage,
+        [Ops.DiscordGet] = Scopes.DiscordUse, [Ops.DiscordAct] = Scopes.DiscordUse,
         [Ops.ScreenSources] = Scopes.ScreenView, [Ops.ScreenCapture] = Scopes.ScreenView,
         [Ops.ScreenStreamStart] = Scopes.ScreenView, [Ops.ScreenStreamStop] = Scopes.ScreenView, [Ops.ScreenAck] = Scopes.ScreenView,
     };
@@ -251,6 +254,13 @@ public sealed class WsSession
                 Ops.ScreenStreamStart => StartStream(env.Body<ScreenStreamStart>()),
                 Ops.ScreenStreamStop => StopStream(env.Body<ScreenStreamStop>().StreamId, "stopped"),
                 Ops.ScreenAck => Ack(env.Body<ScreenAck>()),
+                Ops.ProcessesList => await _rt.Processes.ListAsync(env.Body<ProcessListReq>(), ct),
+                Ops.ProcessesEnd => EndProcess(env.Body<ProcessEndReq>()),
+                Ops.BluetoothGet => await _rt.Bluetooth.StatusAsync(),
+                Ops.BluetoothSet => await BluetoothAsync(env.Body<BluetoothSet>()),
+                Ops.DiscordGet => _rt.Discord.State(env.Body<DiscordGet>()),
+                Ops.DiscordAct => await DiscordAsync(env.Body<DiscordActReq>(), ct),
+                Ops.QuotaGet => _rt.Quotas.State(env.Body<QuotaGet>()),
                 Ops.UpdateInfo => _rt.Updates.Info(),
                 Ops.LayoutGet => LayoutGet(),
                 _ => throw new ProtocolException(ErrorCodes.Unsupported, $"bilinmeyen işlem: {env.Op}"),
@@ -323,6 +333,28 @@ public sealed class WsSession
         _rt.Desktop.WindowAction(r.Hwnd, r.Action);
         if (r.Action == "close") _rt.Audit.Write("windows.close", Device!.DeviceId, r.Hwnd.ToString());
         return new Empty();
+    }
+
+    private ProcessEnded EndProcess(ProcessEndReq r)
+    {
+        if (!r.Confirm) throw new ProtocolException(ErrorCodes.BadRequest, "confirm: true gerekli");
+        var done = _rt.Processes.End(r.Name);
+        _rt.Audit.Write("processes.end", Device!.DeviceId, $"{r.Name} · {done.Ended} sonlandı, {done.Failed} sonlanmadı", done.Failed == 0);
+        return done;
+    }
+
+    private async Task<BluetoothState> BluetoothAsync(BluetoothSet r)
+    {
+        var state = await _rt.Bluetooth.SetAsync(r.On);
+        _rt.Audit.Write("bluetooth.set", Device!.DeviceId, r.On ? "açık" : "kapalı");
+        return state;
+    }
+
+    private async Task<DiscordState> DiscordAsync(DiscordActReq r, CancellationToken ct)
+    {
+        var state = await _rt.Discord.ActAsync(r, ct);
+        _rt.Audit.Write("discord." + r.Action, Device!.DeviceId, r.On?.ToString());
+        return state;
     }
 
     private MacroRunStarted RunMacro(MacrosRun r, CancellationToken ct)

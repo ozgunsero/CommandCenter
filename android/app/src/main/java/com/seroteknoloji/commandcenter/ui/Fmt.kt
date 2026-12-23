@@ -28,12 +28,25 @@ object Fmt {
 
     fun metricName(m: String) = when (m) {
         "cpu.temp" -> "CPU sıcaklığı"; "cpu.load" -> "CPU yükü"; "gpu.temp" -> "GPU sıcaklığı"; "gpu.load" -> "GPU yükü"
-        "gpu.vram_used_pct" -> "VRAM"; "ram.used_pct" -> "RAM"; "disk.temp" -> "Disk sıcaklığı"; else -> m
+        "gpu.vram_used_pct" -> "VRAM"; "ram.used_pct" -> "RAM"; "disk.temp" -> "Disk sıcaklığı"
+        "cpu.clock_mhz" -> "CPU hızı"; "cpu.power_w" -> "CPU gücü"; "gpu.power_w" -> "GPU gücü"; "gpu.fan_pct" -> "GPU fanı"
+        "disk.used_pct" -> "Disk doluluğu"; "disk.read_bps" -> "Disk okuma"; "disk.write_bps" -> "Disk yazma"; "net.rx_bps" -> "İndirme"; "net.tx_bps" -> "Yükleme"
+        else -> m
     }
     fun metric(m: String, v: Double) = when {
         m.endsWith(".temp") -> temp(v)
         m.endsWith("_pct") || m.endsWith(".load") -> "%${v.roundToInt()}"
         else -> String.format(tr, "%.1f", v)
+    }
+    /** Büyük rakamla gösterilecek değer ve birimi. */
+    fun metricParts(m: String, v: Double): Pair<String, String> = when {
+        m.endsWith(".temp") -> "${v.roundToInt()}" to "°C"
+        m.endsWith("_pct") || m.endsWith(".load") -> "${v.roundToInt()}" to "%"
+        m.endsWith("_mhz") -> String.format(tr, "%.2f", v / 1000) to "GHz"
+        m.endsWith("_w") -> "${v.roundToInt()}" to "W"
+        m.startsWith("net.") -> rate(v)
+        m.endsWith("_bps") -> if (v >= 1e6) String.format(tr, "%.1f", v / 1e6) to "MB/sn" else "${(v / 1e3).roundToInt()}" to "KB/sn"
+        else -> String.format(tr, "%.1f", v) to ""
     }
     fun ago(ms: Long?): String {
         if (ms == null) return "hiç"
@@ -43,6 +56,7 @@ object Fmt {
     fun scope(s: String) = when (s) {
         "telemetry.read" -> "Telemetri"; "apps.launch" -> "Uygulamalar"; "macros.run" -> "Makrolar"; "media.control" -> "Medya ve ses"
         "power.control" -> "Güç"; "files.write" -> "Dosya gönderme"; "clipboard.rw" -> "Pano"; "screen.view" -> "Ekran"; "config.alerts" -> "Eşik ayarları"; "pc.unlock" -> "Kilit açma"; "input.control" -> "Touchpad (fareyi yönetme)"
+        "pc.manage" -> "İşlem sonlandırma ve Bluetooth"; "discord.use" -> "Discord (ses, bildirim ve iletiler)"
         else -> s
     }
 }

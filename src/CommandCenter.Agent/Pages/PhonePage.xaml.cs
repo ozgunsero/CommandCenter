@@ -25,6 +25,7 @@ public sealed partial class PaletteGroup(string name, IEnumerable<PaletteItem> i
         "Medya ve ses" => "cat-media",
         "Ekran" => "cat-screen",
         "Pano ve dosya" => "cat-share",
+        "Hizmetler" => "globe",
         _ => "cat-control",
     };
 }
@@ -389,6 +390,9 @@ public sealed partial class PhonePage : Page
             "macro" or "app" => new(t.Icon, Label("id") ?? "Seçilmedi", t.Title),
             "chart" => new(t.Icon, t.Title, Label("metric")),
             "volume" => new(t.Icon, t.Title, Label("target")),
+            "metric" => new(t.Icon, Label("metric") ?? t.Title, t.Title),
+            "topprocs" or "processes" => new(t.Icon, t.Title, Label("sort")),
+            "quota" => new(t.Icon, t.Title, Label("provider")),
             "weather" when Place.NameOf(w.Option("place")) is null => new(t.Icon, t.Title, "Şehir seçilmedi"),
             _ => new(t.Icon, t.Title, Label("look"), t.Type, t.Look is null ? null : w.Option("look")),
         };
@@ -437,6 +441,12 @@ public sealed partial class PhonePage : Page
             var open = new HyperlinkButton { Content = "Cihazlar sayfasında izin ver", Padding = new Thickness(0, 4, 0, 4) };
             open.Click += (_, _) => App.Current?.Window?.Navigate("devices");
             Properties.Children.Add(open);
+        }
+        if (type?.Category == "Hizmetler")
+        {
+            var services = new HyperlinkButton { Content = type.Type == "quota" ? "Hesapların durumu: Ayarlar → Hizmetler" : "Discord bağlantısı: Ayarlar → Hizmetler", Padding = new Thickness(0, 4, 0, 4) };
+            services.Click += (_, _) => App.Current?.Window?.Navigate("settings", param: "services");
+            Properties.Children.Add(services);
         }
 
         foreach (var o in type?.Options ?? [])

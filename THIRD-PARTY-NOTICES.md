@@ -1,10 +1,13 @@
 # Üçüncü taraf bildirimleri
 
-## PhoneBox — touchpad davranışı
+## PhoneBox — touchpad, Discord ve AI kotaları
 
 Telefondaki **Touchpad** widget'ının hareketleri (hız eğrisi, dokunma/basılı tutma süreleri, iki parmakla kaydırma ve
 kaymaya devam etme) ile PC'deki karşılığı PhoneBox'tan uyarlanmıştır; imlecin birden çok ekranda ilerlemesi CommandCenter'a özgüdür.
 İlgili dosyalar: `android/.../ui/widgets/TouchpadEngine.kt`, `src/CommandCenter.Agent.Host/Desktop/Pointer.cs`.
+
+PC'nin yerel Discord bağlantısı ve AI kotalarını okuma biçimi de PhoneBox'tan uyarlanmıştır:
+`src/CommandCenter.Agent.Host/Services/DiscordClient.cs`, `QuotaSources.cs`, `QuotaService.cs`, `CliTool.cs`.
 
 MIT License
 

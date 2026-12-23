@@ -279,7 +279,22 @@ Telefonun sayfaları ve widget'ları PC'de dizilir ve PC'de saklanır (`phone-la
 - Telefon son düzeni saklar ve çevrimdışıyken onu gösterir. Tanımadığı bir türün yerinde "güncelleme gerekli" iletisi durur.
 - Güç menüsü ve "Tümü" ekranı düzende yer almaz; telefonda her zaman bulunur.
 
-## 10. Sürümleme ve uyumluluk
+## 10. İşlemler, Bluetooth, Discord ve AI kotaları
+
+PC özellikleri: `processes`, `bluetooth`, `discord`, `quota`. Alanların tamamı `contracts/protocol-v1.schema.json` dosyasındadır.
+
+| İşlem | Gövde → yanıt | Kapsam |
+|---|---|---|
+| `processes.list` | `{max?, sort?:"cpu"\|"mem"}` → `{processes, total}` (aynı adlı işlemler toplanır) | `telemetry.read` |
+| `processes.end` | `{name, confirm:true}` → `{ended, failed}` | `pc.manage` |
+| `bluetooth.get`, `bluetooth.set` | `{}` / `{on}` → `{available, on, devices, message?}` | `pc.manage` |
+| `discord.get` | `{channels?, chat?}` → `{status, voice?, servers?, notes?, chat?, …}` | `discord.use` |
+| `discord.act` | `{action:"mute"\|"deafen"\|"leave"\|"join"\|"chat"\|"clear", on?, channel?}` → `discord.get` yanıtı | `discord.use` |
+| `quota.get` | `{provider?, refresh?}` → `{providers}` | `telemetry.read` |
+
+Kotalar yalnızca bir telefon ya da PC'nin Ayarlar sayfası sorduğunda okunur; yanıt 5 dakika saklanır, `refresh` en çok 30 saniyede bir yeniden okutur.
+
+## 11. Sürümleme ve uyumluluk
 
 - `proto` tamsayıdır. İstemci `auth.response.proto` ile kullanacağı sürümü seçer; `hello.proto` aralığı dışındaysa `4426`.
 - Aynı sürüm içinde: **alan ekleme serbest**, bilinmeyen alanlar yok sayılır; alan silme/anlam değiştirme yeni sürüm gerektirir.

@@ -10,7 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 enum class WidgetCategory(val label: String) {
-    Telemetry("Donanım"), Media("Medya ve ses"), Control("Kontrol"), Screen("Ekran"), Share("Pano ve dosya"), Clock("Saat ve hava")
+    Telemetry("Donanım"), Media("Medya ve ses"), Control("Kontrol"), Screen("Ekran"), Share("Pano ve dosya"), Clock("Saat ve hava"), Services("Hizmetler")
 }
 
 data class CellSize(val w: Int, val h: Int)
@@ -67,7 +67,7 @@ class WidgetScope(
 }
 
 object WidgetCatalog {
-    val all: List<WidgetDef> by lazy { TelemetryWidgets + ClockWidgets + WeatherWidgets + MediaWidgets + ControlWidgets + PointerWidgets + ScreenWidgets + ShareWidgets }
+    val all: List<WidgetDef> by lazy { TelemetryWidgets + ProcessWidgets + ClockWidgets + WeatherWidgets + MediaWidgets + ControlWidgets + PointerWidgets + ScreenWidgets + ShareWidgets + ServiceWidgets }
     private val byType by lazy { all.associateBy { it.type } }
     fun find(type: String): WidgetDef? = byType[type]
 }

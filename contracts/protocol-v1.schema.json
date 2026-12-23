@@ -441,6 +441,162 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/processListReq"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/processListReq"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/processList"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/processList"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/processEndReq"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/processEndReq"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/processEnded"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/processEnded"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/bluetoothState"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/bluetoothState"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/bluetoothSet"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/bluetoothSet"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/discordGet"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/discordGet"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/discordState"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/discordState"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/discordAct"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/discordAct"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/quotaGet"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/quotaGet"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/quotaState"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/quotaState"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/bluetoothStateAfter"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/bluetoothState"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/discordStateAfter"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/discordState"
+          }
+        }
+      }
     }
   ],
   "$defs": {
@@ -754,6 +910,136 @@
             "const": "layout.get"
           }
         }
+      },
+      "processListReq": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "processes.list"
+          }
+        }
+      },
+      "processList": {
+        "properties": {
+          "t": {
+            "const": "res"
+          },
+          "op": {
+            "const": "processes.list"
+          }
+        }
+      },
+      "processEndReq": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "processes.end"
+          }
+        }
+      },
+      "processEnded": {
+        "properties": {
+          "t": {
+            "const": "res"
+          },
+          "op": {
+            "const": "processes.end"
+          }
+        }
+      },
+      "bluetoothState": {
+        "properties": {
+          "t": {
+            "const": "res"
+          },
+          "op": {
+            "const": "bluetooth.get"
+          }
+        }
+      },
+      "bluetoothSet": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "bluetooth.set"
+          }
+        }
+      },
+      "discordGet": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "discord.get"
+          }
+        }
+      },
+      "discordState": {
+        "properties": {
+          "t": {
+            "const": "res"
+          },
+          "op": {
+            "const": "discord.get"
+          }
+        }
+      },
+      "discordAct": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "discord.act"
+          }
+        }
+      },
+      "quotaGet": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "quota.get"
+          }
+        }
+      },
+      "quotaState": {
+        "properties": {
+          "t": {
+            "const": "res"
+          },
+          "op": {
+            "const": "quota.get"
+          }
+        }
+      },
+      "bluetoothStateAfter": {
+        "properties": {
+          "t": {
+            "const": "res"
+          },
+          "op": {
+            "const": "bluetooth.set"
+          }
+        }
+      },
+      "discordStateAfter": {
+        "properties": {
+          "t": {
+            "const": "res"
+          },
+          "op": {
+            "const": "discord.act"
+          }
+        }
       }
     },
     "b64url": {
@@ -777,7 +1063,9 @@
         "screen.view",
         "config.alerts",
         "pc.unlock",
-        "input.control"
+        "input.control",
+        "pc.manage",
+        "discord.use"
       ]
     },
     "metricValue": {
@@ -802,7 +1090,10 @@
             "unsupported",
             "rate_limited",
             "insufficient_storage",
-            "internal"
+            "internal",
+            "wrong_password",
+            "not_locked",
+            "unavailable"
           ]
         },
         "message": {
@@ -1808,6 +2099,461 @@
                           }
                         }
                       }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "processListReq": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "max": {
+          "type": "integer"
+        },
+        "sort": {
+          "enum": [
+            "cpu",
+            "mem"
+          ]
+        }
+      }
+    },
+    "processList": {
+      "type": "object",
+      "required": [
+        "processes",
+        "total"
+      ],
+      "properties": {
+        "processes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "title",
+              "count",
+              "cpu",
+              "mem_mb",
+              "can_end"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer"
+              },
+              "cpu": {
+                "type": "number"
+              },
+              "mem_mb": {
+                "type": "number"
+              },
+              "can_end": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "total": {
+          "type": "integer"
+        }
+      }
+    },
+    "processEndReq": {
+      "type": "object",
+      "required": [
+        "name",
+        "confirm"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "confirm": {
+          "type": "boolean"
+        }
+      }
+    },
+    "processEnded": {
+      "type": "object",
+      "required": [
+        "ended",
+        "failed"
+      ],
+      "properties": {
+        "ended": {
+          "type": "integer"
+        },
+        "failed": {
+          "type": "integer"
+        }
+      }
+    },
+    "bluetoothState": {
+      "type": "object",
+      "required": [
+        "available",
+        "on",
+        "devices"
+      ],
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "devices": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "bluetoothSet": {
+      "type": "object",
+      "required": [
+        "on"
+      ],
+      "properties": {
+        "on": {
+          "type": "boolean"
+        }
+      }
+    },
+    "discordGet": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "channels": {
+          "type": "boolean"
+        },
+        "chat": {
+          "type": "boolean"
+        }
+      }
+    },
+    "discordState": {
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "off",
+            "not_running",
+            "waiting",
+            "refused",
+            "error",
+            "ready"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "user": {
+          "type": "string"
+        },
+        "muted": {
+          "type": "boolean"
+        },
+        "deafened": {
+          "type": "boolean"
+        },
+        "voice": {
+          "type": "object",
+          "required": [
+            "id",
+            "name",
+            "members"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "server": {
+              "type": "string"
+            },
+            "members": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "name",
+                  "muted",
+                  "deafened"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "muted": {
+                    "type": "boolean"
+                  },
+                  "deafened": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "servers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "voice",
+              "text"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "voice": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "text": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "ts",
+              "title",
+              "body"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "ts": {
+                "type": "integer"
+              },
+              "title": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "chat": {
+          "type": "object",
+          "required": [
+            "follows_voice",
+            "messages"
+          ],
+          "properties": {
+            "channel": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "server": {
+              "type": "string"
+            },
+            "follows_voice": {
+              "type": "boolean"
+            },
+            "message": {
+              "type": "string"
+            },
+            "messages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "author",
+                  "text",
+                  "ts"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "author": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "ts": {
+                    "type": "integer"
+                  },
+                  "attachments": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "discordAct": {
+      "type": "object",
+      "required": [
+        "action"
+      ],
+      "properties": {
+        "action": {
+          "enum": [
+            "mute",
+            "deafen",
+            "leave",
+            "join",
+            "chat",
+            "clear"
+          ]
+        },
+        "on": {
+          "type": "boolean"
+        },
+        "channel": {
+          "type": "string"
+        }
+      }
+    },
+    "quotaGet": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "refresh": {
+          "type": "boolean"
+        }
+      }
+    },
+    "quotaState": {
+      "type": "object",
+      "required": [
+        "providers"
+      ],
+      "properties": {
+        "providers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "status",
+              "limits"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "loading",
+                  "ok",
+                  "missing",
+                  "sign_in",
+                  "error"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "plan": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "integer"
+              },
+              "limits": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "label",
+                    "used_pct"
+                  ],
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "used_pct": {
+                      "type": "number"
+                    },
+                    "resets_at": {
+                      "type": "integer"
+                    },
+                    "reset_text": {
+                      "type": "string"
                     }
                   }
                 }

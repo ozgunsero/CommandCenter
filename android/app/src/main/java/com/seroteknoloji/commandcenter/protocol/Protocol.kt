@@ -100,6 +100,13 @@ object Ops {
     const val SCREEN_ACK = "screen.ack"
     const val SCREEN_STREAM_ENDED = "screen.stream.ended"
     const val UPDATE_INFO = "update.info"
+    const val PROCESSES_LIST = "processes.list"
+    const val PROCESSES_END = "processes.end"
+    const val BLUETOOTH_GET = "bluetooth.get"
+    const val BLUETOOTH_SET = "bluetooth.set"
+    const val DISCORD_GET = "discord.get"
+    const val DISCORD_ACT = "discord.act"
+    const val QUOTA_GET = "quota.get"
     const val LAYOUT_GET = "layout.get"
     const val LAYOUT_CHANGED = "layout.changed"
 }
@@ -116,6 +123,8 @@ object Scopes {
     const val CONFIG_ALERTS = "config.alerts"
     const val UNLOCK = "pc.unlock"
     const val INPUT_CONTROL = "input.control"
+    const val PC_MANAGE = "pc.manage"
+    const val DISCORD_USE = "discord.use"
 }
 
 object ErrorCodes {
@@ -232,6 +241,37 @@ object CloseCodes {
 @Serializable data class PcUpdateInfo(val current: String, val latest: String? = null, val updateAvailable: Boolean = false, val checkedAt: Long? = null)
 @Serializable data class AndroidUpdateInfo(val version: String, val size: Long, val sha256: String, val url: String, val notes: String? = null)
 @Serializable data class UpdateInfo(val pc: PcUpdateInfo, val android: AndroidUpdateInfo? = null)
+
+@Serializable data class ProcessListReq(val max: Int = 200, val sort: String = "cpu")
+/** Aynı adlı işlemlerin toplamı. [cpu] bütün işlemcinin yüzdesidir. */
+@Serializable data class ProcessItem(val name: String, val title: String, val count: Int, val cpu: Double, val memMb: Double, val canEnd: Boolean)
+@Serializable data class ProcessList(val processes: List<ProcessItem>, val total: Int)
+@Serializable data class ProcessEndReq(val name: String, val confirm: Boolean)
+@Serializable data class ProcessEnded(val ended: Int, val failed: Int)
+
+@Serializable data class BluetoothState(val available: Boolean, val on: Boolean, val devices: List<String> = emptyList(), val message: String? = null)
+@Serializable data class BluetoothSet(val on: Boolean)
+
+@Serializable data class DiscordGet(val channels: Boolean = false, val chat: Boolean = false)
+@Serializable data class DiscordAct(val action: String, val on: Boolean? = null, val channel: String? = null)
+/** [status]: off, not_running, waiting, refused, error, ready. ready değilse [message] nedenini söyler. */
+@Serializable data class DiscordState(
+    val status: String, val message: String? = null, val user: String? = null, val muted: Boolean = false, val deafened: Boolean = false,
+    val voice: DiscordVoice? = null, val servers: List<DiscordServer>? = null, val notes: List<DiscordNote>? = null, val chat: DiscordChat? = null,
+)
+@Serializable data class DiscordVoice(val id: String, val name: String, val server: String? = null, val members: List<DiscordMember> = emptyList())
+@Serializable data class DiscordMember(val id: String, val name: String, val muted: Boolean = false, val deafened: Boolean = false)
+@Serializable data class DiscordServer(val id: String, val name: String, val voice: List<DiscordChannel> = emptyList(), val text: List<DiscordChannel> = emptyList())
+@Serializable data class DiscordChannel(val id: String, val name: String)
+@Serializable data class DiscordNote(val id: String, val ts: Long, val title: String, val body: String)
+@Serializable data class DiscordChat(val channel: String? = null, val name: String? = null, val server: String? = null, val followsVoice: Boolean = true, val messages: List<DiscordMessage> = emptyList(), val message: String? = null)
+@Serializable data class DiscordMessage(val id: String, val author: String, val text: String, val ts: Long, val attachments: Int = 0)
+
+@Serializable data class QuotaGet(val provider: String? = null, val refresh: Boolean = false)
+@Serializable data class QuotaState(val providers: List<QuotaProvider>)
+/** [status]: loading, ok, missing, sign_in, error. */
+@Serializable data class QuotaProvider(val id: String, val name: String, val status: String, val limits: List<QuotaLimit> = emptyList(), val message: String? = null, val plan: String? = null, val updatedAt: Long? = null)
+@Serializable data class QuotaLimit(val label: String, val usedPct: Double, val resetsAt: Long? = null, val resetText: String? = null)
 
 /** İkili ekran karesi (04-protokol.md §8, little-endian). */
 class ScreenFrameData(val streamId: Int, val seq: Long, val tsMs: Long, val width: Int, val height: Int, val jpeg: ByteArray) {
