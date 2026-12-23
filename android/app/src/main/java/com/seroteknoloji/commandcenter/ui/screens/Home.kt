@@ -207,12 +207,12 @@ private fun PcSwitcher(state: ConnState, profile: PcProfile?, profiles: List<PcP
         DropdownMenu(open, onDismissRequest = { open = false }) {
             profiles.forEach { p ->
                 val current = p.pcId == profile?.pcId
-                DropdownMenuItem(text = { Text(p.pcName) }, leadingIcon = { BrandIcon(BrandIconData.devices, size = 20.dp) },
+                DropdownMenuItem(text = { Text(p.pcName) }, leadingIcon = { BrandIcon(BrandIconData.devices, size = 24.dp) },
                     trailingIcon = if (current) ({ Icon(Icons.Filled.Check, "Etkin") }) else null,
                     onClick = { open = false; if (!current) onSelect(p.pcId) })
             }
             HorizontalDivider()
-            DropdownMenuItem(text = { Text("PC ekle") }, leadingIcon = { BrandIcon(BrandIconData.pair, size = 20.dp) }, onClick = { open = false; onAddPc() })
+            DropdownMenuItem(text = { Text("PC ekle") }, leadingIcon = { BrandIcon(BrandIconData.pair, size = 24.dp) }, onClick = { open = false; onAddPc() })
         }
     }
 }
@@ -222,7 +222,7 @@ private fun PcSwitcher(state: ConnState, profile: PcProfile?, profiles: List<PcP
 private fun PowerButton(actions: PcActions, profile: PcProfile?) {
     val busy = profile != null && actions.busy(profile.pcId)
     FilledTonalButton(onClick = actions::show, enabled = profile != null, modifier = Modifier.semantics { if (busy) stateDescription = "İşlem sürüyor" }) {
-        if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else BrandIcon(BrandIconData.power, size = 20.dp)
+        if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else BrandIcon(BrandIconData.power, size = 22.dp)
         Spacer(Modifier.width(8.dp))
         Text("Güç", maxLines = 1)
     }

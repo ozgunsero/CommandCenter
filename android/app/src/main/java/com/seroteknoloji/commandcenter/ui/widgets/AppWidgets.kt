@@ -305,7 +305,7 @@ private fun AppTile(
         Box {
             val icon = appIcon(c, a.iconUrl)
             if (icon != null) Image(icon, null, Modifier.size(iconSize))
-            else BrandIcon(if (a.kind == "url") BrandIconData.globe else BrandIconData.apps, size = iconSize)
+            else BrandIcon(if (a.kind == "url") BrandIconData.globe else BrandIconData.app, size = iconSize)
             // Çalışıyor işareti: renk + şekil.
             if (a.running) Icon(Icons.Filled.PlayArrow, null, tint = cs.surfaceContainer,
                 modifier = Modifier.align(Alignment.BottomEnd).size(14.dp).background(LocalStatus.current.ok, CircleShape).border(1.dp, cs.surfaceContainer, CircleShape).padding(2.dp))

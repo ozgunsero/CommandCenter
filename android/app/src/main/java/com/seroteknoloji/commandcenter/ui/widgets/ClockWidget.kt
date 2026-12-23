@@ -56,7 +56,7 @@ import kotlin.math.sin
 
 /** Saat. Görünümler PC'deki listede gruplu durur (contracts/widgets-v1.json); burada yalnızca çizilir. */
 val ClockWidgets: List<WidgetDef> = listOf(
-    WidgetDef("clock", "Saat", "Telefonun saati ve tarihi.", BrandIconData.history, WidgetCategory.Clock, CellSize(2, 2), needsConnection = false,
+    WidgetDef("clock", "Saat", "Telefonun saati ve tarihi.", BrandIconData.clock, WidgetCategory.Clock, CellSize(2, 2), needsConnection = false,
         options = listOf(WidgetOption("look", "Görünüm", "digital", listOf(
             "digital" to "Sade", "digital-seconds" to "Saniyeli", "digital-stacked" to "Üst üste", "digital-cards" to "Kartlı",
             "analog" to "Klasik", "analog-minimal" to "Yalın", "analog-numbers" to "Rakamlı", "analog-rings" to "Halka",

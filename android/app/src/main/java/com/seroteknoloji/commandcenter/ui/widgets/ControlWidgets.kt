@@ -105,13 +105,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** Makrolar, uygulamalar, açık pencereler. */
 val ControlWidgets: List<WidgetDef> = listOf(
-    WidgetDef("macros", "Makrolar", "PC'de tanımlı bütün makrolar; dokununca çalışır.", BrandIconData.macro, WidgetCategory.Control,
+    WidgetDef("macros", "Makrolar", "PC'de tanımlı bütün makrolar; dokununca çalışır.", BrandIconData.macros, WidgetCategory.Control,
         CellSize(3, 2), scope = Scopes.MACROS_RUN) { MacrosContent() },
     WidgetDef("macro", "Makro", "Tek bir makro için düğme.", BrandIconData.macro, WidgetCategory.Control,
         CellSize(2, 2), scope = Scopes.MACROS_RUN, options = listOf(WidgetOption("id", "Makro", ""))) { MacroContent() },
     WidgetDef("apps", "Uygulamalar", "PC'deki uygulamaları açar; basılı tutup sürükleyerek sıralanır.", BrandIconData.apps, WidgetCategory.Control,
         CellSize(3, 2), scope = Scopes.APPS_LAUNCH) { AppsContent() },
-    WidgetDef("app", "Uygulama", "Tek bir uygulama için kısayol.", BrandIconData.apps, WidgetCategory.Control,
+    WidgetDef("app", "Uygulama", "Tek bir uygulama için kısayol.", BrandIconData.app, WidgetCategory.Control,
         CellSize(2, 2), scope = Scopes.APPS_LAUNCH, options = listOf(WidgetOption("id", "Uygulama", ""))) { AppContent() },
     WidgetDef("windows", "Açık pencereler", "PC'deki pencereleri öne getirir, küçültür ya da kapatır.", BrandIconData.window, WidgetCategory.Control,
         CellSize(3, 2), scope = Scopes.APPS_LAUNCH) { WindowsContent() },

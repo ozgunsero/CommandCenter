@@ -161,7 +161,7 @@ public sealed partial class PhoneCanvas : UserControl
 
         Border NavItem(string icon, string title, bool on, double at, double extent, string style = "NavItemStyle")
         {
-            var glyph = Math.Clamp(24 * _scale, 10, 18);
+            var glyph = Math.Clamp(28 * _scale, 12, 20);
             var item = new Border
             {
                 Width = (tall ? extent : F.Nav.Width) * _scale, Height = (tall ? F.Nav.Height : extent) * _scale,

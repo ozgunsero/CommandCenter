@@ -149,7 +149,7 @@
                             </Grid.RowDefinitions>
                             <Border Width="40" Height="40" CornerRadius="8" VerticalAlignment="Center"
                                     Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                                <controls:BrandIcon Icon="{TemplateBinding Icon}" Size="22" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <controls:BrandIcon Icon="{TemplateBinding Icon}" Size="26" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="{TemplateBinding Header}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />

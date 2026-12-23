@@ -138,7 +138,7 @@ public static class AppPicker
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var icon = new Image { Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center };
-        var fallback = new BrandIcon { Icon = a.IsGame ? "media" : "apps", Size = 22, VerticalAlignment = VerticalAlignment.Center };
+        var fallback = new BrandIcon { Icon = "app", Size = 24, VerticalAlignment = VerticalAlignment.Center };
         var iconHost = new Grid(); iconHost.Children.Add(fallback); iconHost.Children.Add(icon);
         g.Children.Add(iconHost);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };

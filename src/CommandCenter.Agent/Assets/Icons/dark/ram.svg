@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="RAM">
-  <path d="M3 7h18a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z" stroke="#2E9BFF"/>
-  <path d="M6 3.5v3.5M10 3.5v3.5M14 3.5v3.5M18 3.5v3.5M6 17v3.5M10 17v3.5M14 17v3.5M18 17v3.5" stroke="#FF8A1F"/>
-  <path d="M5.5 10h3v4h-3zM10.5 10h3v4h-3zM15.5 10h3v4h-3z" fill="#FF8A1F" stroke="none"/>
-</svg>

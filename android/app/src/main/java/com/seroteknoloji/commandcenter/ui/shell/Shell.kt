@@ -247,7 +247,7 @@ private fun NavItem(e: NavEntry, selected: Boolean, rail: Boolean, modifier: Mod
                             Text(if (it.count > 99) "99+" else "${it.count}")
                         }
                     }
-                }) { BrandIcon(e.icon, size = 24.dp) }
+                }) { BrandIcon(e.icon, size = 28.dp) }
             }
         }
     }
@@ -261,7 +261,7 @@ fun ShellStrip(icon: BrandIconDef, warn: Boolean, text: String, onDetails: () ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Ayrıntıları göster", role = Role.Button, onClick = onDetails).padding(start = 12.dp, end = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                BrandIcon(icon, size = 18.dp)
+                BrandIcon(icon, size = 22.dp)
                 Text(text, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             actions()

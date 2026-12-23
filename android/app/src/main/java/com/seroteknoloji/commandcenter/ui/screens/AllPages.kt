@@ -111,7 +111,7 @@ private fun SettingsButton(s: SettingsSection, news: String?, modifier: Modifier
     val cs = MaterialTheme.colorScheme
     Surface(onClick, modifier.semantics { role = Role.Button }, shape = WidgetShape, color = cs.surfaceContainerHigh) {
         Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BrandIcon(s.icon, size = 22.dp)
+            BrandIcon(s.icon, size = 28.dp)
             Column(Modifier.weight(1f)) {
                 Text(s.title, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (news != null) Text("$news hazır", style = MaterialTheme.typography.labelMedium, color = cs.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)

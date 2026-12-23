@@ -16,6 +16,16 @@ namespace CommandCenter.Agent.Pages;
 public sealed partial class PaletteGroup(string name, IEnumerable<PaletteItem> items) : List<PaletteItem>(items)
 {
     public string Name { get; } = name;
+
+    public string Icon { get; } = name switch
+    {
+        "Donanım" => "cat-hardware",
+        "Saat ve tarih" => "cat-clock",
+        "Medya ve ses" => "cat-media",
+        "Ekran" => "cat-screen",
+        "Pano ve dosya" => "cat-share",
+        _ => "cat-control",
+    };
 }
 
 /// <summary>Listedeki bir widget. Birden çok görünümü varsa satır açılır ve görünümler altında gruplu durur.</summary>
@@ -538,8 +548,8 @@ public sealed partial class PhonePage : Page
         AutomationProperties.SetName(icons, "Sayfa simgesi");
         foreach (var icon in WidgetTypes.PageIcons)
         {
-            var item = new GridViewItem { Content = new BrandIcon { Icon = icon, Size = 20 }, Tag = icon, Width = 36, Height = 36, MinWidth = 36, MinHeight = 36, Margin = new Thickness(0, 0, 4, 4) };
-            var label = BrandIconSet.All[icon].Label;
+            var item = new GridViewItem { Content = new BrandIcon { Icon = icon, Size = 24 }, Tag = icon, Width = 36, Height = 36, MinWidth = 36, MinHeight = 36, Margin = new Thickness(0, 0, 4, 4) };
+            var label = BrandIconSet.Labels[icon];
             AutomationProperties.SetName(item, label);
             ToolTipService.SetToolTip(item, label);
             icons.Items.Add(item);
