@@ -48,6 +48,19 @@ class WidgetLayoutTest {
         assertEquals(listOf("hidden"), LayoutRules.placed(p, PageGrid.Landscape).map { it.first.id })
     }
 
+    /** Büyütülmüş widget, yeni yönde yeri olmasa da döndürünce açık kalır; kapanınca o yönün düzenine dönülür. */
+    @Test fun expandedWidgetSurvivesRotation() {
+        val p = PageSpec("p", "P", "x", listOf(
+            WidgetSpec("a", "t", portrait = CellRect(0, 0, 3, 3), landscape = CellRect(0, 0, 3, 3)),
+            WidgetSpec("tall", "t", portrait = CellRect(3, 0, 3, 3)),
+        ))
+        fun ids(keep: String?) = LayoutRules.placedWith(p, PageGrid.Landscape, keep).map { it.first.id }
+        assertEquals(listOf("a", "tall"), ids("tall"))
+        assertEquals(listOf("a"), ids(null))
+        assertEquals(listOf("a"), ids("a"))
+        assertEquals(listOf("a"), ids("yok"))
+    }
+
     /** Daha yeni bir PC'nin bilinmeyen alanları düzeni okunmaz kılmaz. */
     @Test fun layoutSurvivesJsonAndUnknownFields() {
         assertEquals(DefaultLayout, ProtocolJson.decodeFromString(LayoutDoc.serializer(), ProtocolJson.encodeToString(LayoutDoc.serializer(), DefaultLayout)))

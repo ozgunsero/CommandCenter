@@ -34,12 +34,12 @@ fun WidgetPage(page: PageSpec, graph: AppGraph, state: ConnState, snackbar: Snac
     var expandedId by rememberSaveable(page.id) { mutableStateOf<String?>(null) }
     BackHandler(expandedId != null) { expandedId = null }
 
-    BoxWithConstraints(modifier.fillMaxSize().then(if (expandedId != null) Modifier.imePadding() else Modifier).padding(horizontal = 12.dp, vertical = Gap)) {
-        // Klavye açılınca alan kısalır; büyütülmüş widget ızgaraya bağlı olmadığından yön değişse de etkilenmez.
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        // Yön, klavye payı düşülmeden seçilir: klavye açılınca dikey sayfa yatay ızgaraya geçmesin.
         val grid = if (maxWidth > maxHeight) PageGrid.Landscape else PageGrid.Portrait
-        val placed = remember(page, grid) { LayoutRules.placed(page, grid) }
+        val placed = remember(page, grid, expandedId) { LayoutRules.placedWith(page, grid, expandedId) }
         val expanded = expandedId?.takeIf { id -> placed.any { it.first.id == id } }
-        Layout(content = {
+        Layout(modifier = Modifier.then(if (expanded != null) Modifier.imePadding() else Modifier).padding(horizontal = 12.dp, vertical = Gap), content = {
             placed.forEach { (w, _) ->
                 key(w.id) { WidgetHost(w, graph, state, snackbar, w.id == expanded) { on -> expandedId = if (on) w.id else null } }
             }

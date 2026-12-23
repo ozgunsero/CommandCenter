@@ -100,7 +100,7 @@ import okhttp3.Request
 /** Ekran önizleme. */
 val ScreenWidgets: List<WidgetDef> = listOf(
     WidgetDef("screen", "Ekran önizleme", "PC ekranını ya da bir pencereyi tek kare ya da canlı gösterir.",
-        BrandIconData.window, WidgetCategory.Screen, CellSize(4, 3), scope = Scopes.SCREEN_VIEW) { ScreenPreview() },
+        BrandIconData.monitor, WidgetCategory.Screen, CellSize(4, 3), scope = Scopes.SCREEN_VIEW) { ScreenPreview() },
 )
 
 private const val MaxZoom = 5f
@@ -263,7 +263,7 @@ private fun WidgetScope.ScreenPreview() {
                             if (showSource) Column(Modifier.weight(1f)) {
                                 Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 StatusPill(if (off) "neutral" else "warn", status)
-                            } else BrandIcon(BrandIconData.window, size = 22.dp)
+                            } else BrandIcon(BrandIconData.monitor, size = 22.dp)
                             Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(20.dp), tint = cs.onSurfaceVariant)
                         }
                         DropdownMenu(menu, onDismissRequest = { menu = false }) {

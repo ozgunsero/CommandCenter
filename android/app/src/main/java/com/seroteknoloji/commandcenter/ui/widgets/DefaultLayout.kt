@@ -5,7 +5,7 @@ import com.seroteknoloji.commandcenter.ui.icons.BrandIconDef
 
 /** Sayfa ikonları: düzen dosyası ikonu adıyla taşır; tanınmayan ad genel ikona düşer. */
 private val PageIcons: Map<String, BrandIconDef> = listOf(
-    BrandIconData.dashboard, BrandIconData.apps, BrandIconData.window, BrandIconData.transfer, BrandIconData.media,
+    BrandIconData.dashboard, BrandIconData.apps, BrandIconData.monitor, BrandIconData.window, BrandIconData.transfer, BrandIconData.media,
     BrandIconData.macro, BrandIconData.activity, BrandIconData.keyboard, BrandIconData.clipboard, BrandIconData.photo, BrandIconData.globe,
 ).associateBy { it.name }
 
@@ -31,7 +31,7 @@ val DefaultLayout = LayoutDoc(pages = listOf(
         w("apps", "apps", CellRect(0, 3, 6, 4), CellRect(5, 2, 7, 4)),
         w("media", "media", CellRect(0, 7, 6, 5), CellRect(0, 0, 5, 6)),
     )),
-    PageSpec("ekran", "Ekran", "window", listOf(
+    PageSpec("ekran", "Ekran", "monitor", listOf(
         w("screen", "screen", CellRect(0, 0, 6, 7), CellRect(0, 0, 8, 6)),
         w("windows", "windows", CellRect(0, 7, 6, 5), CellRect(8, 0, 4, 6)),
     )),

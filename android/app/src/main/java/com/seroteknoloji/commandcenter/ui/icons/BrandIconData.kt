@@ -30,6 +30,7 @@ object BrandIconData {
     val sleep = BrandIconDef("sleep", "Uyku", listOf("M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a6.6 6.6 0 0 0 9.7 9.7z"), listOf("M17 3v3", "M15.5 4.5h3"), emptyList(), emptyList())
     val signout = BrandIconDef("signout", "Oturumu kapat", listOf("M10 3.5H5.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2H10"), listOf("M15.5 16.5l4.5-4.5-4.5-4.5", "M20 12H9"), emptyList(), emptyList())
     val window = BrandIconDef("window", "Pencereler", listOf("M4.5 4h15a1.5 1.5 0 0 1 1.5 1.5v13a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5v-13A1.5 1.5 0 0 1 4.5 4z", "M3 8.5h18"), listOf("M6 6.3h.1M8.5 6.3h.1"), emptyList(), emptyList())
+    val monitor = BrandIconDef("monitor", "Ekran", listOf("M4.5 4h15A1.5 1.5 0 0 1 21 5.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 14.5v-9A1.5 1.5 0 0 1 4.5 4z", "M12 16v4", "M8 20h8"), listOf("M10.5 7.8l3.4 2.2-3.4 2.2z"), emptyList(), emptyList())
     val activity = BrandIconDef("activity", "Telemetri", listOf("M2.5 12h4l2.8-7 5 14 2.8-7H21.5"), emptyList(), listOf("M21.5 10.5a1.5 1.5 0 1 1 0 3a1.5 1.5 0 1 1 0-3z"), emptyList())
     val temperature = BrandIconDef("temperature", "Sıcaklık", listOf("M10 4.5a2 2 0 0 1 4 0v9.3a4 4 0 1 1-4 0z", "M17 6h3M17 9.5h3"), listOf("M12 16.5V9"), listOf("M12 15.2a2 2 0 1 1 0 4a2 2 0 1 1 0-4z"), emptyList())
     val keyboard = BrandIconDef("keyboard", "Klavye", listOf("M4 6h16a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 18H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 6z", "M6.5 9.5h.1M10 9.5h.1M14 9.5h.1M17.5 9.5h.1M6.5 12.5h.1M17.5 12.5h.1"), listOf("M8.5 15h7"), emptyList(), emptyList())

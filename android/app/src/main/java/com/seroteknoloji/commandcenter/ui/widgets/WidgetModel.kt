@@ -39,4 +39,11 @@ object LayoutRules {
         }
         return out
     }
+
+    /** [placed] ve sayfayı kaplayan [keep]: bu yönde yeri olmasa da döndürünce açık kalır (yazılan metin, canlı yayın). */
+    fun placedWith(page: PageSpec, g: PageGrid, keep: String?): List<Pair<WidgetSpec, CellRect>> {
+        val here = placed(page, g)
+        if (keep == null || here.any { it.first.id == keep }) return here
+        return here + PageGrid.entries.filter { it != g }.flatMap { placed(page, it) }.filter { it.first.id == keep }.take(1)
+    }
 }
