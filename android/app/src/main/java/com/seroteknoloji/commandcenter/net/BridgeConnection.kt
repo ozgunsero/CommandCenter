@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.encodeToJsonElement
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -163,7 +164,8 @@ class BridgeConnection(
         val text = Envelope(Envelope.REQ, id, op, System.currentTimeMillis(), body).toJson()
         if (!socket.send(text)) { pending.remove(id); throw ProtocolException("closed", "bağlantı kapalı") }
         try {
-            val res = withTimeout(timeoutMs) { deferred.await() }
+            // withTimeout'un istisnası bir CancellationException'dır: çağıranı hata yerine sessizce iptal ederdi.
+            val res = withTimeoutOrNull(timeoutMs) { deferred.await() } ?: throw ProtocolException("timeout", "PC yanıt vermedi")
             if (res.t == Envelope.ERR) {
                 val err = res.body<ErrorBody>()
                 throw ProtocolException(err.code, err.message ?: err.code)

@@ -27,7 +27,14 @@ var cfg = new AgentConfig
         new AppEntry { Id = "cmd", Name = "Komut İstemi", Kind = "exe", Target = @"C:\Windows\System32\cmd.exe" },
         new AppEntry { Id = "explorer", Name = "Dosya Gezgini", Kind = "exe", Target = @"C:\Windows\explorer.exe" },
     ],
-    Macros = [new MacroDef { Id = "wait", Name = "Bekle", ColorRole = "active", Steps = [new MacroStep { Type = "wait", Ms = 300 }] }],
+    // Yalnızca bekleyen makrolar: PC'de hiçbir şey yapmadan ilerleme ve renkler denenir.
+    Macros =
+    [
+        new MacroDef { Id = "wait", Name = "Bekle", ColorRole = "active", Steps = [new MacroStep { Type = "wait", Ms = 300 }] },
+        new MacroDef { Id = "slow", Name = "Uzun bekleme", ColorRole = "ok", Steps = [.. Enumerable.Range(0, 6).Select(_ => new MacroStep { Type = "wait", Ms = 1500 })] },
+        new MacroDef { Id = "long", Name = "Adı epeyce uzun olan bir çalışma makrosu", ColorRole = "purple", Steps = [new MacroStep { Type = "wait", Ms = 500 }] },
+        new MacroDef { Id = "plain", Name = "Renksiz", Steps = [new MacroStep { Type = "wait", Ms = 500 }] },
+    ],
 };
 foreach (var k in cfg.Transfers.Folders.Keys.ToList()) cfg.Transfers.Folders[k] = Path.Combine(data, "received", "{category}");
 File.WriteAllText(Path.Combine(data, "config.json"), JsonSerializer.Serialize(cfg, ProtocolJson.Pretty));

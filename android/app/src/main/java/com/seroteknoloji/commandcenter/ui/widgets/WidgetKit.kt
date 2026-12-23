@@ -37,14 +37,12 @@ import com.seroteknoloji.commandcenter.ui.icons.BrandIcon
 import com.seroteknoloji.commandcenter.ui.icons.BrandIconDef
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -102,7 +100,7 @@ data class FeedState<T>(val value: T? = null, val error: String? = null)
  */
 class PcFeed<T : Any>(graph: AppGraph, private val intervalMs: Long, private val load: suspend (ConnState.Connected) -> T) {
     private val current = MutableStateFlow(FeedState<T>())
-    private val kick = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val kick = Channel<Unit>(Channel.CONFLATED)   // istek sürerken gelen yenileme kaybolmasın
     private var pcId: String? = null
     val state: StateFlow<FeedState<T>> = current
 
@@ -115,14 +113,14 @@ class PcFeed<T : Any>(graph: AppGraph, private val intervalMs: Long, private val
                     try { current.value = FeedState(load(c)) }
                     catch (e: CancellationException) { throw e }
                     catch (e: Exception) { current.value = current.value.copy(error = e.message ?: "Veri alınamadı") }
-                    withTimeoutOrNull(intervalMs) { kick.first() }
+                    withTimeoutOrNull(intervalMs) { kick.receive() }
                 }
             }
         }.shareIn(graph.scope, SharingStarted.WhileSubscribed(3_000))
 
     /** Bir eylemin PC'den dönen yeni durumu: sıradaki yoklamayı beklemeden gösterilir. */
     fun set(value: T) { current.value = FeedState(value) }
-    fun refresh() { kick.tryEmit(Unit) }
+    fun refresh() { kick.trySend(Unit) }
 
     @Composable
     fun observe(): FeedState<T> {

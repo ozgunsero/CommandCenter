@@ -42,7 +42,7 @@ object Fmt {
     }
     fun scope(s: String) = when (s) {
         "telemetry.read" -> "Telemetri"; "apps.launch" -> "Uygulamalar"; "macros.run" -> "Makrolar"; "media.control" -> "Medya ve ses"
-        "power.control" -> "Güç"; "files.write" -> "Dosya gönderme"; "clipboard.rw" -> "Pano"; "screen.view" -> "Ekran"; "config.alerts" -> "Eşik ayarları"
+        "power.control" -> "Güç"; "files.write" -> "Dosya gönderme"; "clipboard.rw" -> "Pano"; "screen.view" -> "Ekran"; "config.alerts" -> "Eşik ayarları"; "pc.unlock" -> "Kilit açma"
         else -> s
     }
 }
