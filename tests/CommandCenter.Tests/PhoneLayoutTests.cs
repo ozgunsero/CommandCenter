@@ -26,7 +26,7 @@ public class PhoneLayoutTests
     [Fact]
     public void DefaultLayoutIsSoundAndSurvivesCleaning()
     {
-        Assert.Equal(21, WidgetTypes.All.Count);
+        Assert.Equal(22, WidgetTypes.All.Count);
         Assert.All(WidgetTypes.All, t => Assert.True(t.Scope is null || Scopes.IsKnown(t.Scope), t.Type));
         Assert.All(WidgetTypes.DefaultLayout.Pages, AssertSound);
         var clean = LayoutRules.Clean(WidgetTypes.DefaultLayout);
@@ -194,5 +194,16 @@ public class PhoneLayoutTests
         File.WriteAllText(path, "{ bozuk");
         Assert.True(new PhoneLayoutStore(path).IsDefault);
         Assert.True(File.Exists(path + ".bad"));
+    }
+
+    [Fact]
+    public void PlacesAreReadAndWrittenForThePhone()
+    {
+        var found = Places.Parse("""{"results":[{"name":"Berlin","latitude":52.52437,"longitude":13.41053,"country":"Almanya","admin1":"Land Berlin"},{"name":"Berlin","latitude":44.46867,"longitude":-71.18508,"country":"Amerika Birleşik Devletleri","admin1":"New Hampshire"},{"name":"X","latitude":1,"longitude":2}]}""");
+        Assert.Equal(["Berlin · Land Berlin, Almanya", "Berlin · New Hampshire, Amerika Birleşik Devletleri", "X"], found.Select(p => p.ToString()));
+        Assert.Equal("52.52,13.41,Berlin", found[0].Value);
+        Assert.Equal("Washington, D.C.", Place.NameOf("38.9,-77.04,Washington, D.C."));
+        Assert.All(new[] { null, "", "Ankara", "1,2," }, v => Assert.Null(Place.NameOf(v)));
+        Assert.Empty(Places.Parse("""{"generationtime_ms":0.2}"""));
     }
 }

@@ -5,11 +5,13 @@ Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlan�
 ## Sürüm 1.5.2
 
 - **Yeni simge seti:** PC ve telefon uygulamasındaki bütün simgeler, exe ve apk simgesi, ana ekran widget'ları ve tepsi simgesi yeni setten gelir. Simgeler yeniden çizilmedi; setin resimleri kullanılıyor. Açık temada renkleri okunaklı kalsın diye biraz koyulaşır; renk temasıyla değişmez.
-- **Widget listesinde kategori simgeleri** (PC, Telefon ekranı): Donanım, Saat ve tarih, Medya ve ses, Kontrol, Ekran, Pano ve dosya.
+- **Hava durumu widget'ı:** Dört görünümü var: Sade, Ayrıntılı, Saatlik ve Günlük. Şehir PC'de, widget'ın ayarlarında aranıp seçilir. Veriyi telefon internetten kendisi alır; PC kapalıyken de çalışır, internet yokken son bilinen havayı gösterir. (Veri: Open-Meteo.com, CC BY 4.0.)
+- **Widget listesinde kategori simgeleri** (PC, Telefon ekranı): Donanım, Saat ve hava, Medya ve ses, Kontrol, Ekran, Pano ve dosya.
 - **Kapat ile Güç'ün simgesi ayrıldı;** oynat ve duraklat, simgenin kendi halkasıyla daha büyük bir düğme oldu.
 - **Touchpad'de düğme yok:** Sol tık ve sağ tık düğmeleri kalktı, pad widget'ın bütün alanını kaplıyor; yatayda belirgin biçimde büyüdü. Dokunma sol tık, iki parmakla dokunma sağ tık, basılı tutup sürükleme taşıma, iki parmakla sürükleme kaydırmadır.
 - **Büyütme düğmesi** pad'in sağ üst köşesinde ve artık küçük touchpad'lerde de var.
 - **Ekran okuyucu:** Sol ve sağ tık, touchpad'in eylemleri olarak sunulur.
+- **USB:** Arka planda biriken `adb track-devices` süreçleri düzeldi; uygulama kapanınca ya da çökünce izleyici de kapanır.
 
 ## Sürüm 1.5.1
 

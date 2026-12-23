@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
@@ -20,7 +21,7 @@ public sealed partial class PaletteGroup(string name, IEnumerable<PaletteItem> i
     public string Icon { get; } = name switch
     {
         "Donanım" => "cat-hardware",
-        "Saat ve tarih" => "cat-clock",
+        "Saat ve hava" => "cat-clock",
         "Medya ve ses" => "cat-media",
         "Ekran" => "cat-screen",
         "Pano ve dosya" => "cat-share",
@@ -316,9 +317,11 @@ public sealed partial class PhonePage : Page
 
     // ── Widget'lar ────────────────────────────────────────────────────
     /// <summary>Tek makro ya da uygulama gösteren widget'lar ilk öğe seçili gelir; boş kart eklenmesin.</summary>
-    private static Dictionary<string, string>? StartOptions(WidgetType type, string? look)
+    private Dictionary<string, string>? StartOptions(WidgetType type, string? look)
     {
         var picked = type.Options.Where(o => o.Source is not null).Select(o => (o.Key, Choices(o).FirstOrDefault()?.Value)).Where(o => o.Value is not null).ToDictionary(o => o.Key, o => o.Value!);
+        // İkinci hava durumu widget'ında şehir yeniden aranmasın.
+        if (type.Options.Any(o => o.Source == "places") && Doc.Pages.SelectMany(p => p.Widgets).Select(w => w.Option("place")).FirstOrDefault(v => Place.NameOf(v) is not null) is { } place) picked["place"] = place;
         if (look is not null) picked["look"] = look;
         return picked.Count > 0 ? picked : null;
     }
@@ -386,6 +389,7 @@ public sealed partial class PhonePage : Page
             "macro" or "app" => new(t.Icon, Label("id") ?? "Seçilmedi", t.Title),
             "chart" => new(t.Icon, t.Title, Label("metric")),
             "volume" => new(t.Icon, t.Title, Label("target")),
+            "weather" when Place.NameOf(w.Option("place")) is null => new(t.Icon, t.Title, "Şehir seçilmedi"),
             _ => new(t.Icon, t.Title, Label("look"), t.Type, t.Look is null ? null : w.Option("look")),
         };
     }
@@ -442,6 +446,7 @@ public sealed partial class PhonePage : Page
                 Properties.Children.Add(new LookPicker { Source = new LookSource(type, w.Option(o.Key), look => Change(w.Id, x => With(x, o.Key, look))) });
                 continue;
             }
+            if (o.Source == "places") { BuildPlace(w, o); continue; }
             var choices = Choices(o);
             if (choices.Count == 0)
             {
@@ -487,6 +492,54 @@ public sealed partial class PhonePage : Page
         var settings = new HyperlinkButton { Content = "Sayfa ayarları", Padding = new Thickness(0, 4, 0, 4) };
         settings.Click += (_, _) => Phone.Select(null);
         Properties.Children.Add(settings);
+    }
+
+    /// <summary>Şehir araması: yazdıkça önerir, seçince ya da Enter'da kaydeder.</summary>
+    private void BuildPlace(LayoutWidget w, WidgetOption o)
+    {
+        var box = new AutoSuggestBox { Header = o.Label, PlaceholderText = "Şehir ya da ilçe yazın", Text = Place.NameOf(w.Option(o.Key)) ?? "", QueryIcon = new SymbolIcon(Symbol.Find), HorizontalAlignment = HorizontalAlignment.Stretch, UpdateTextOnSelect = false };
+        var status = Ui.Label("Havayı telefon internetten alır; PC kapalıyken de çalışır.");
+        AutomationProperties.SetLiveSetting(status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        CancellationTokenSource? search = null;
+
+        async Task<IReadOnlyList<Place>?> Find(string text, int delay)
+        {
+            search?.Cancel();
+            var mine = search = new CancellationTokenSource();
+            try
+            {
+                await Task.Delay(delay, mine.Token);
+                var found = await Places.FindAsync(text, mine.Token);
+                status.Text = found.Count == 0 && text.Trim().Length >= 2 ? $"\"{text.Trim()}\" bulunamadı. Başka bir ad deneyin." : "Listeden seçin.";
+                return found;
+            }
+            catch (OperationCanceledException) when (mine.IsCancellationRequested) { return null; }
+            catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+            {
+                status.Text = "Aranamadı. PC'nin internet bağlantısını denetleyin.";
+                return null;
+            }
+        }
+        void Pick(Place p)
+        {
+            search?.Cancel();
+            box.ItemsSource = null;
+            box.Text = p.Name;
+            status.Text = $"Seçildi: {p}";
+            Change(w.Id, x => With(x, o.Key, p.Value));
+        }
+        box.TextChanged += async (_, e) =>
+        {
+            if (e.Reason == AutoSuggestionBoxTextChangeReason.UserInput && await Find(box.Text, 300) is { } found) box.ItemsSource = found;
+        };
+        box.QuerySubmitted += async (_, e) =>
+        {
+            if (e.ChosenSuggestion is Place p) Pick(p);
+            else if (await Find(e.QueryText, 0) is [var first, ..]) Pick(first);
+        };
+        Properties.Children.Add(box);
+        Properties.Children.Add(status);
+        Properties.Children.Add(new HyperlinkButton { Content = "Veri: Open-Meteo.com", NavigateUri = new("https://open-meteo.com/"), Padding = new Thickness(0, 4, 0, 4) });
     }
 
     private static LayoutWidget With(LayoutWidget w, string key, string value) =>
@@ -656,5 +709,29 @@ public sealed partial class PhonePage : Page
         OpenGrid(PageGrid.Portrait);
         clock.Open = false;
         while (Undo.Count > 0) UndoLast();
+        var weather = WidgetTypes.Find("weather")!;
+        OnAddPageClick(this, new RoutedEventArgs());
+        AddWidget(weather, "now");
+        await shot("hava-yer-yok");
+        // Şehir gerçek kutuya yazılır, arama düğmesine basılır.
+        var search = Properties.Children.OfType<AutoSuggestBox>().First();
+        Find<TextBox>(search)!.Text = "Berlin";
+        for (var i = 0; i < 40 && search.ItemsSource is null; i++) await Task.Delay(100);
+        await shot("hava-arama");
+        new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(Find<Button>(search, "QueryButton")).Invoke();
+        for (var i = 0; i < 40 && Doc.Pages.SelectMany(p => p.Widgets).First(w => w.Id == _selected).Option("place") is null or ""; i++) await Task.Delay(100);
+        foreach (var look in weather.Look!.Choices.Skip(1)) AddWidget(weather, look.Value);
+        await shot("hava");
+        while (Undo.Count > 0) UndoLast();
+    }
+
+    private static T? Find<T>(DependencyObject root, string? name = null) where T : FrameworkElement
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if ((child is T t && (name is null || t.Name == name) ? t : Find<T>(child, name)) is { } found) return found;
+        }
+        return null;
     }
 }

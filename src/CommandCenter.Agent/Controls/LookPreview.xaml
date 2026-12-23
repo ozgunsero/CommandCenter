@@ -3,6 +3,7 @@
     x:Class="CommandCenter.Agent.Controls.LookPreview"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:CommandCenter.Agent.Controls"
     IsTabStop="False" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
     <UserControl.Resources>
         <!-- Her görünümün küçük resmi: anahtar "tür.görünüm". Çizim telefondakinin (ClockWidget.kt) oranlarıyladır, saat 10:09:35. -->
@@ -83,6 +84,64 @@
                 <Ellipse Canvas.Left="11" Canvas.Top="11" Width="78" Height="78" Stroke="{ThemeResource ControlStrokeColorSecondaryBrush}" StrokeThickness="6" />
                 <Path Data="M50,14 A36,36 0 1 1 20.5,29.4" Stroke="{ThemeResource WordmarkCommandBrush}" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
                 <TextBlock Canvas.Left="10" Canvas.Top="39" Width="80" Text="10:09" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" LineHeight="20" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+            </Canvas>
+        </DataTemplate>
+        <DataTemplate x:Key="weather.now">
+            <Canvas Width="300" Height="170">
+                <local:BrandIcon Canvas.Left="0" Canvas.Top="5" Icon="wx-partly" Size="150" />
+                <TextBlock Canvas.Left="160" Canvas.Top="34" Width="140" Text="12°" FontSize="84" FontWeight="SemiBold" TextAlignment="Left" LineHeight="84" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <TextBlock Canvas.Left="6" Canvas.Top="140" Width="290" Text="Parçalı bulutlu" FontSize="28" TextAlignment="Left" LineHeight="28" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Canvas>
+        </DataTemplate>
+        <DataTemplate x:Key="weather.details">
+            <Canvas Width="420" Height="190">
+                <local:BrandIcon Canvas.Left="0" Canvas.Top="10" Icon="wx-partly" Size="130" />
+                <TextBlock Canvas.Left="140" Canvas.Top="40" Width="110" Text="12°" FontSize="66" FontWeight="SemiBold" TextAlignment="Left" LineHeight="66" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <TextBlock Canvas.Left="4" Canvas.Top="154" Width="240" Text="Parçalı bulutlu" FontSize="28" TextAlignment="Left" LineHeight="28" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <local:BrandIcon Canvas.Left="262" Canvas.Top="8" Icon="humidity" Size="52" />
+                <TextBlock Canvas.Left="324" Canvas.Top="20" Width="96" Text="%64" FontSize="30" FontWeight="SemiBold" TextAlignment="Left" LineHeight="30" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <local:BrandIcon Canvas.Left="262" Canvas.Top="70" Icon="wind" Size="52" />
+                <TextBlock Canvas.Left="324" Canvas.Top="82" Width="96" Text="9 km" FontSize="30" FontWeight="SemiBold" TextAlignment="Left" LineHeight="30" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <local:BrandIcon Canvas.Left="262" Canvas.Top="132" Icon="rain-chance" Size="52" />
+                <TextBlock Canvas.Left="324" Canvas.Top="144" Width="96" Text="%20" FontSize="30" FontWeight="SemiBold" TextAlignment="Left" LineHeight="30" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+            </Canvas>
+        </DataTemplate>
+        <DataTemplate x:Key="weather.hourly">
+            <Canvas Width="420" Height="190">
+                <TextBlock Canvas.Left="0" Canvas.Top="4" Width="105" Text="12:00" FontSize="27" TextAlignment="Center" LineHeight="27" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <local:BrandIcon Canvas.Left="17" Canvas.Top="46" Icon="wx-clear" Size="72" />
+                <TextBlock Canvas.Left="0" Canvas.Top="140" Width="105" Text="12°" FontSize="38" FontWeight="SemiBold" TextAlignment="Center" LineHeight="38" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <TextBlock Canvas.Left="105" Canvas.Top="4" Width="105" Text="14:00" FontSize="27" TextAlignment="Center" LineHeight="27" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <local:BrandIcon Canvas.Left="122" Canvas.Top="46" Icon="wx-partly" Size="72" />
+                <TextBlock Canvas.Left="105" Canvas.Top="140" Width="105" Text="13°" FontSize="38" FontWeight="SemiBold" TextAlignment="Center" LineHeight="38" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <TextBlock Canvas.Left="210" Canvas.Top="4" Width="105" Text="16:00" FontSize="27" TextAlignment="Center" LineHeight="27" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <local:BrandIcon Canvas.Left="227" Canvas.Top="46" Icon="wx-drizzle" Size="72" />
+                <TextBlock Canvas.Left="210" Canvas.Top="140" Width="105" Text="10°" FontSize="38" FontWeight="SemiBold" TextAlignment="Center" LineHeight="38" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <TextBlock Canvas.Left="315" Canvas.Top="4" Width="105" Text="18:00" FontSize="27" TextAlignment="Center" LineHeight="27" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <local:BrandIcon Canvas.Left="332" Canvas.Top="46" Icon="wx-rain" Size="72" />
+                <TextBlock Canvas.Left="315" Canvas.Top="140" Width="105" Text="8°" FontSize="38" FontWeight="SemiBold" TextAlignment="Center" LineHeight="38" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+            </Canvas>
+        </DataTemplate>
+        <DataTemplate x:Key="weather.daily">
+            <Canvas Width="420" Height="220">
+                <TextBlock Canvas.Left="0" Canvas.Top="14" Width="84" Text="Çar" FontSize="32" FontWeight="SemiBold" TextAlignment="Left" LineHeight="32" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <local:BrandIcon Canvas.Left="88" Canvas.Top="0" Icon="wx-partly" Size="62" />
+                <TextBlock Canvas.Left="154" Canvas.Top="14" Width="60" Text="4°" FontSize="32" FontWeight="SemiBold" TextAlignment="Center" LineHeight="32" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Rectangle Canvas.Left="228" Canvas.Top="26" Width="120" Height="10" RadiusX="5" RadiusY="5" Fill="{ThemeResource ControlAltFillColorQuarternaryBrush}" />
+                <Rectangle Canvas.Left="248" Canvas.Top="26" Width="90" Height="10" RadiusX="5" RadiusY="5" Fill="{ThemeResource ChartLineBrush}" />
+                <TextBlock Canvas.Left="356" Canvas.Top="14" Width="64" Text="12°" FontSize="32" FontWeight="SemiBold" TextAlignment="Center" LineHeight="32" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <TextBlock Canvas.Left="0" Canvas.Top="88" Width="84" Text="Per" FontSize="32" FontWeight="SemiBold" TextAlignment="Left" LineHeight="32" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <local:BrandIcon Canvas.Left="88" Canvas.Top="74" Icon="wx-rain" Size="62" />
+                <TextBlock Canvas.Left="154" Canvas.Top="88" Width="60" Text="2°" FontSize="32" FontWeight="SemiBold" TextAlignment="Center" LineHeight="32" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Rectangle Canvas.Left="228" Canvas.Top="100" Width="120" Height="10" RadiusX="5" RadiusY="5" Fill="{ThemeResource ControlAltFillColorQuarternaryBrush}" />
+                <Rectangle Canvas.Left="228" Canvas.Top="100" Width="80" Height="10" RadiusX="5" RadiusY="5" Fill="{ThemeResource ChartLineBrush}" />
+                <TextBlock Canvas.Left="356" Canvas.Top="88" Width="64" Text="9°" FontSize="32" FontWeight="SemiBold" TextAlignment="Center" LineHeight="32" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <TextBlock Canvas.Left="0" Canvas.Top="162" Width="84" Text="Cum" FontSize="32" FontWeight="SemiBold" TextAlignment="Left" LineHeight="32" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                <local:BrandIcon Canvas.Left="88" Canvas.Top="148" Icon="wx-clear" Size="62" />
+                <TextBlock Canvas.Left="154" Canvas.Top="162" Width="60" Text="5°" FontSize="32" FontWeight="SemiBold" TextAlignment="Center" LineHeight="32" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Rectangle Canvas.Left="228" Canvas.Top="174" Width="120" Height="10" RadiusX="5" RadiusY="5" Fill="{ThemeResource ControlAltFillColorQuarternaryBrush}" />
+                <Rectangle Canvas.Left="258" Canvas.Top="174" Width="90" Height="10" RadiusX="5" RadiusY="5" Fill="{ThemeResource ChartLineBrush}" />
+                <TextBlock Canvas.Left="356" Canvas.Top="162" Width="64" Text="14°" FontSize="32" FontWeight="SemiBold" TextAlignment="Center" LineHeight="32" LineStackingStrategy="BlockLineHeight" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
             </Canvas>
         </DataTemplate>
     </UserControl.Resources>

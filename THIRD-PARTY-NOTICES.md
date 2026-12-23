@@ -27,3 +27,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Open-Meteo — hava durumu
+
+**Hava durumu** widget'ının verisi ve şehir araması [Open-Meteo.com](https://open-meteo.com/) hizmetinden gelir (veri: CC BY 4.0,
+yer adları: GeoNames). Ücretsiz hizmet yalnızca ticari olmayan kullanım içindir; ticari kullanım ücretli plan gerektirir.

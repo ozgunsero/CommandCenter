@@ -78,8 +78,8 @@ fun WidgetCard(
 
 /** İçerik yerine kısa açıklama: izin kapalı, bağlantı yok, tür tanınmıyor, liste boş. */
 @Composable
-fun WidgetMessage(icon: BrandIconDef, title: String, body: String, modifier: Modifier = Modifier) {
-    WidgetCard(modifier) {
+fun WidgetMessage(icon: BrandIconDef, title: String, body: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    WidgetCard(modifier, onClick = onClick) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BrandIcon(icon, size = 22.dp)

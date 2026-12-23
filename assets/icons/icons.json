@@ -1,5 +1,5 @@
 {
-  "$comment": "CommandCenter simgeleri: ad → etiket. Resimler kullanıcının iki simge setinden (design-system/commandcenter/brand/icon-set-1.5.2*.webp) yeniden çizilmeden kesildi: assets/icons/set/<ad>.png.",
+  "$comment": "CommandCenter simgeleri: ad → etiket. Resimler kullanıcının simge setlerinden (design-system/commandcenter/brand/icon-set-1.5.2*.webp) yeniden çizilmeden kesildi: assets/icons/set/<ad>.png.",
   "icons": {
     "cpu": "CPU",
     "ram": "RAM",
@@ -58,10 +58,26 @@
     "macros": "Makrolar",
     "app": "Uygulama",
     "cat-hardware": "Donanım",
-    "cat-clock": "Saat ve tarih",
+    "cat-clock": "Saat ve hava",
     "cat-media": "Medya ve ses",
     "cat-control": "Kontrol",
     "cat-screen": "Ekran",
-    "cat-share": "Pano ve dosya"
+    "cat-share": "Pano ve dosya",
+    "weather": "Hava durumu",
+    "place": "Konum",
+    "humidity": "Nem",
+    "wind": "Rüzgâr",
+    "rain-chance": "Yağış olasılığı",
+    "wx-clear": "Açık (gündüz)",
+    "wx-clear-night": "Açık (gece)",
+    "wx-partly": "Parçalı bulutlu (gündüz)",
+    "wx-partly-night": "Parçalı bulutlu (gece)",
+    "wx-cloudy": "Bulutlu",
+    "wx-fog": "Sis",
+    "wx-drizzle": "Hafif yağmur",
+    "wx-rain": "Yağmur",
+    "wx-sleet": "Karla karışık yağmur",
+    "wx-snow": "Kar",
+    "wx-storm": "Gök gürültülü fırtına"
   }
 }
