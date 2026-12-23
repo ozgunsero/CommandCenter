@@ -61,6 +61,7 @@ public static class Ops
     public const string ClipboardWatch = "clipboard.watch";
     public const string ClipboardChanged = "clipboard.changed";
     public const string InputText = "input.text";
+    public const string InputPointer = "input.pointer";
 
     public const string ScreenSources = "screen.sources";
     public const string ScreenCapture = "screen.capture";
@@ -88,11 +89,13 @@ public static class Scopes
     public const string ConfigAlerts = "config.alerts";
     /// <summary>Telefondan Windows kilidini açma. Varsayılan olarak kapalı; PC ayarında da ayrıca açılmalı.</summary>
     public const string Unlock = "pc.unlock";
+    /// <summary>Touchpad: telefondan fareyi yönetme. Varsayılan olarak kapalı.</summary>
+    public const string InputControl = "input.control";
 
     public static readonly IReadOnlyList<string> All =
     [
         TelemetryRead, AppsLaunch, MacrosRun, MediaControl, PowerControl,
-        FilesWrite, ClipboardRw, ScreenView, ConfigAlerts, Unlock,
+        FilesWrite, ClipboardRw, ScreenView, ConfigAlerts, Unlock, InputControl,
     ];
 
     /// <summary>Eşleştirme diyaloğunda varsayılan olarak işaretli olanlar (03-guvenlik.md §4).</summary>

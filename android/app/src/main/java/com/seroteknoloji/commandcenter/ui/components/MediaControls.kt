@@ -65,7 +65,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private const val VolumeStep = 5
+private const val VolumeStep = 2
+
+/** Sesi bir adım açar ([direction] = 1) ya da kısar (−1). Ekrandaki düğmeler ve telefonun ses tuşları aynı adımı kullanır. */
+internal fun stepVolume(volume: Int, direction: Int) = (volume + direction * VolumeStep).coerceIn(0, 100)
+
 /** Gönderilen sesin PC'de oturması için, gelen değerin beklediği süre. */
 private const val VolumeHoldMs = 1500L
 
@@ -169,13 +173,13 @@ fun VolumeControl(
             r.onFailure { if (report && it !is CancellationException) onError(it.message ?: "İşlem başarısız") }
         }
     }
-    fun step(delta: Int) { val v = (local.roundToInt() + delta).coerceIn(0, 100); local = v.toFloat(); send(v, null) }
+    fun step(direction: Int) { val v = stepVolume(local.roundToInt(), direction); local = v.toFloat(); send(v, null) }
 
     val number = "${local.roundToInt()}"
     val numberStyle = MaterialTheme.typography.titleSmall.merge(NumberStyle).copy(lineHeight = 16.sp)
     Box(modifier.fillMaxWidth().height((48 + if (labelled) volumeLabelSpace(spInDp()) else 0f).dp)) {
         Row(Modifier.align(Alignment.BottomCenter), verticalAlignment = Alignment.CenterVertically) {
-            if (steps) GlyphButton(BrandIconData.volumeDown, "$label: kıs") { step(-VolumeStep) }
+            if (steps) GlyphButton(BrandIconData.volumeDown, "$label: kıs") { step(-1) }
             val sliderState = remember { SliderState(local, 0, 0f..100f) }
             sliderState.value = local
             Slider(
@@ -199,7 +203,7 @@ fun VolumeControl(
                 },
                 modifier = Modifier.weight(1f).height(48.dp).padding(horizontal = 4.dp).semantics { contentDescription = label },
             )
-            if (steps) GlyphButton(BrandIconData.volumeUp, "$label: aç") { step(VolumeStep) }
+            if (steps) GlyphButton(BrandIconData.volumeUp, "$label: aç") { step(1) }
             // Kaydırıcı adını ve değerini zaten okutur; yazılar ikinci kez okunmasın.
             if (!labelled) Text(number, style = numberStyle, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 28.dp).clearAndSetSemantics {})
             GlyphButton(if (muted) BrandIconData.volumeMute else BrandIconData.volume, if (muted) "$label: sesi aç" else "$label: sessize al",

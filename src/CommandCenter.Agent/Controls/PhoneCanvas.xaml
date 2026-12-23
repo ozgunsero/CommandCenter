@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="CommandCenter.Agent.Controls.PhoneCanvas"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="False">
+    <UserControl.Resources>
+        <Style x:Key="CellStyle" TargetType="Rectangle">
+            <Setter Property="Fill" Value="{ThemeResource ControlAltFillColorTertiaryBrush}" />
+            <Setter Property="RadiusX" Value="3" />
+            <Setter Property="RadiusY" Value="3" />
+        </Style>
+        <Style x:Key="NavItemStyle" TargetType="Border">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <!-- "Tümü" kaymaz: altından geçen sayfa simgelerini örter. -->
+        <Style x:Key="NavAllStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource SolidBackgroundFillColorBaseBrush}" />
+        </Style>
+        <Style x:Key="NavPillStyle" TargetType="Border">
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="NavPillOnStyle" TargetType="Border" BasedOn="{StaticResource NavPillStyle}">
+            <Setter Property="Background" Value="{ThemeResource ControlAltFillColorQuarternaryBrush}" />
+        </Style>
+        <Style x:Key="TargetStyle" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{ThemeResource AccentFillColorDefaultBrush}" />
+            <Setter Property="Background" Value="{ThemeResource ControlAltFillColorQuarternaryBrush}" />
+        </Style>
+        <Style x:Key="BlockedStyle" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{ThemeResource StatusCriticalBrush}" />
+            <Setter Property="Background" Value="{ThemeResource StatusWarnBackgroundBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <!-- Telefonun çerçevesi; ölçüler dp olarak hesaplanıp ölçeklenir (PhoneCanvas.Fit). -->
+    <Border x:Name="Phone" HorizontalAlignment="Center" VerticalAlignment="Top" CornerRadius="20" BorderThickness="2"
+            BorderBrush="{ThemeResource ControlStrongStrokeColorDefaultBrush}" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">
+        <Canvas x:Name="Stage">
+            <!-- Sabit üst bilgi: düzenlenemez, yalnızca yerini gösterir -->
+            <Grid x:Name="Header" Opacity="0.75" ColumnSpacing="6" AutomationProperties.AccessibilityView="Raw">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="PcName" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <Border x:Name="PowerPill" Grid.Column="1" VerticalAlignment="Center" CornerRadius="11" Padding="10,2,10,3" Background="{ThemeResource ControlAltFillColorQuarternaryBrush}">
+                    <TextBlock x:Name="PowerText" Text="Güç" FontSize="12" FontWeight="SemiBold" />
+                </Border>
+            </Grid>
+            <Canvas x:Name="Cells" />
+            <Canvas x:Name="Surface" Background="Transparent" AllowDrop="True"
+                    DragOver="OnDragOver" DragLeave="OnDragLeave" Drop="OnDrop" PointerPressed="OnSurfacePressed">
+                <Border x:Name="Target" Visibility="Collapsed" BorderThickness="2" CornerRadius="6" IsHitTestVisible="False" Style="{StaticResource TargetStyle}">
+                    <FontIcon x:Name="BlockedMark" Glyph="&#xE711;" FontSize="16" Visibility="Collapsed" Foreground="{ThemeResource StatusCriticalBrush}" />
+                </Border>
+            </Canvas>
+            <TextBlock x:Name="EmptyHint" Text="Bu yönde widget yok. Listeden sürükleyin ya da tıklayın." TextWrapping="Wrap" TextAlignment="Center"
+                       Style="{StaticResource LabelStyle}" IsHitTestVisible="False" Visibility="Collapsed" />
+            <Canvas x:Name="NavBar" AutomationProperties.AccessibilityView="Raw" />
+        </Canvas>
+    </Border>
+</UserControl>

@@ -59,7 +59,7 @@ import com.seroteknoloji.commandcenter.ui.widgets.pageIcon
 
 private val Gap = 8.dp
 
-/** Önizleme sütunları: telefonda dikeyde 3, yatayda 4 (gezinmedeki ilk dört sayfa tek sırada); tablette genişliğe göre artar. */
+/** Önizleme sütunları: telefonda dikeyde 3, yatayda 4; tablette genişliğe göre artar. */
 fun previewColumns(widthDp: Float, landscape: Boolean): Int =
     if (landscape) (widthDp / 190f).toInt().coerceIn(4, 6) else (widthDp / 150f).toInt().coerceIn(3, 6)
 

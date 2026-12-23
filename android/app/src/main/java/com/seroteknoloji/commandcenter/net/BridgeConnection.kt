@@ -36,10 +36,13 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import java.net.InetAddress
+import java.net.Socket
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import javax.net.SocketFactory
 
 data class Endpoint(val host: String, val port: Int, val certFp: ByteArray) {
     val baseUrl: String get() = "https://${hostForUrl()}:$port"
@@ -56,8 +59,18 @@ data class Endpoint(val host: String, val port: Int, val certFp: ByteArray) {
 
 data class CloseReason(val code: Int, val reason: String, val error: Throwable? = null)
 
+/** Küçük mesajlar bekletilmeden gider (Nagle kapalı); yoksa art arda gelen touchpad hareketleri birikip geç ulaşır. */
+private object PromptSockets : SocketFactory() {
+    override fun createSocket() = Socket().apply { tcpNoDelay = true }
+    override fun createSocket(host: String?, port: Int) = Socket(host, port).apply { tcpNoDelay = true }
+    override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int) = Socket(host, port, localHost, localPort).apply { tcpNoDelay = true }
+    override fun createSocket(host: InetAddress?, port: Int) = Socket(host, port).apply { tcpNoDelay = true }
+    override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int) = Socket(address, port, localAddress, localPort).apply { tcpNoDelay = true }
+}
+
 object HttpClients {
     private val base = OkHttpClient.Builder()
+        .socketFactory(PromptSockets)
         .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)

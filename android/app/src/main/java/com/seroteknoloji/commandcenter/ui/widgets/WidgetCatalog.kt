@@ -67,7 +67,7 @@ class WidgetScope(
 }
 
 object WidgetCatalog {
-    val all: List<WidgetDef> by lazy { TelemetryWidgets + MediaWidgets + ControlWidgets + ScreenWidgets + ShareWidgets }
+    val all: List<WidgetDef> by lazy { TelemetryWidgets + MediaWidgets + ControlWidgets + PointerWidgets + ScreenWidgets + ShareWidgets }
     private val byType by lazy { all.associateBy { it.type } }
     fun find(type: String): WidgetDef? = byType[type]
 }

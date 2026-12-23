@@ -10,6 +10,7 @@ public partial class App : Application
 {
     private readonly bool _startHidden;
     private readonly string? _snapshotDir;
+    private readonly bool _snapshotPhoneOnly;
     private MainWindow? _window;
     private TrayService? _tray;
 
@@ -25,6 +26,7 @@ public partial class App : Application
         _startHidden = args.Contains("--background");
         var i = Array.IndexOf(args, "--snapshot");
         if (i >= 0 && i + 1 < args.Length) _snapshotDir = args[i + 1];
+        _snapshotPhoneOnly = i >= 0 && args.ElementAtOrDefault(i + 2) == "phone";
         InitializeComponent();
         UnhandledException += (_, e) =>
         {
@@ -39,7 +41,7 @@ public partial class App : Application
         Runtime = _snapshotDir is null ? new AgentRuntime() : SnapshotMode.CreateRuntime(_snapshotDir);
         ActivityFeed.Attach(Runtime);
         Pages.TransfersPage.Attach(Runtime);
-        Notifications.Initialize(ShowMainWindow);
+        if (_snapshotDir is null) Notifications.Initialize(ShowMainWindow);   // snapshot, kurulu uygulamanın bildirim kaydına dokunmasın
 
         _window = new MainWindow();
         ThemeService.Apply(_window, Runtime.Config.Theme);
@@ -75,7 +77,7 @@ public partial class App : Application
         if (_snapshotDir is not null)
         {
             _window.Activate();
-            await SnapshotMode.CaptureAsync(_window, _snapshotDir);
+            if (_snapshotPhoneOnly) await SnapshotMode.CapturePhoneAsync(_window, _snapshotDir); else await SnapshotMode.CaptureAsync(_window, _snapshotDir);
             await ExitAsync();
             return;
         }

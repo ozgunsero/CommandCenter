@@ -33,6 +33,7 @@ public sealed class WsSession
         [Ops.PowerAction] = Scopes.PowerControl, [Ops.SessionUnlock] = Scopes.Unlock,
         [Ops.ClipboardGet] = Scopes.ClipboardRw, [Ops.ClipboardSet] = Scopes.ClipboardRw,
         [Ops.ClipboardWatch] = Scopes.ClipboardRw, [Ops.InputText] = Scopes.ClipboardRw,
+        [Ops.InputPointer] = Scopes.InputControl,
         [Ops.ScreenSources] = Scopes.ScreenView, [Ops.ScreenCapture] = Scopes.ScreenView,
         [Ops.ScreenStreamStart] = Scopes.ScreenView, [Ops.ScreenStreamStop] = Scopes.ScreenView, [Ops.ScreenAck] = Scopes.ScreenView,
     };
@@ -53,6 +54,8 @@ public sealed class WsSession
     public DateTimeOffset ConnectedAt { get; } = DateTimeOffset.UtcNow;
     public DeviceRecord? Device { get; private set; }
     public string? SessionId { get; private set; }
+    /// <summary>Telefona bildirilen izinler.</summary>
+    public IReadOnlyList<string> GrantedScopes { get; private set; } = [];
     public bool IsAuthenticated => Device is not null;
     /// <summary>Telefon bu bağlantıda düzeni istedi.</summary>
     public bool UsesLayout { get; private set; }
@@ -127,6 +130,7 @@ public sealed class WsSession
             _cts.Cancel();
             try { await pump; } catch (Exception) { }
             if (SessionId is not null) _rt.Sessions.EndSession(SessionId);
+            _rt.Pointer.ReleaseAll(this);
             if (_watchingClipboard) { _rt.Clipboard.RemoveWatcher(); _rt.Clipboard.Changed -= OnClipboardChanged; }
             if (_streamCts is not null) { _streamCts.Cancel(); _streamCts = null; if (Device is not null) _rt.NotifyScreen(Device, "stop"); }
             _rt.Unregister(this);
@@ -172,6 +176,7 @@ public sealed class WsSession
             _rt.AuthLimiter.Reset(key);
             Device = device;
             SessionId = Ids.SessionId();
+            GrantedScopes = device.Scopes;
             var (token, info) = _rt.Sessions.Issue(SessionId, device.DeviceId);
             _rt.Devices.Touch(device.DeviceId, Transport);
             _rt.Register(this);
@@ -239,6 +244,7 @@ public sealed class WsSession
                 Ops.ClipboardGet => ClipboardGet(),
                 Ops.ClipboardSet => ClipboardSet(env.Body<ClipboardSet>()),
                 Ops.ClipboardWatch => ClipboardWatch(env.Body<ClipboardWatch>()),
+                Ops.InputPointer => _rt.Pointer.Handle(env.Body<PointerInput>(), this),
                 Ops.InputText => await InputTextAsync(env.Body<InputText>(), ct),
                 Ops.ScreenSources => new ScreenSources(_rt.Screen.Sources()),
                 Ops.ScreenCapture => await CaptureAsync(env.Body<ScreenCaptureReq>()),

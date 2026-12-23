@@ -170,6 +170,11 @@ public sealed record ClipboardSet(string Text);
 public sealed record ClipboardWatch(bool Enabled);
 public sealed record ClipboardChanged(string Kind, string? Preview, int Length);
 public sealed record InputText(string Text, bool Enter = false);
+/// <summary>Touchpad. <paramref name="Action"/>: move (piksel), scroll (tekerlek birimi; 120 = bir diş), down, up, click.</summary>
+public sealed record PointerInput(string Action, int Dx = 0, int Dy = 0, string Button = "left");
+/// <param name="Screen">İmlecin bulunduğu ekran, 1'den başlar.</param>
+/// <param name="Blocked">İmlecin altındaki pencere yönetici yetkisiyle çalışıyor; Windows tıklamayı iletmez.</param>
+public sealed record PointerState(int Screen, int Screens, bool Blocked = false);
 
 // ── Ekran (04-protokol.md §8) ────────────────────────────────────────
 public sealed record ScreenSource(string SourceId, string Kind, string Title, int Width, int Height, bool Primary);

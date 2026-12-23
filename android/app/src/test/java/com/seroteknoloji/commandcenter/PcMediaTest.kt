@@ -1,6 +1,6 @@
 package com.seroteknoloji.commandcenter
 
-import com.seroteknoloji.commandcenter.notify.stepsOf
+import com.seroteknoloji.commandcenter.ui.components.stepVolume
 import com.seroteknoloji.commandcenter.notify.volumeTarget
 import com.seroteknoloji.commandcenter.protocol.AudioState
 import com.seroteknoloji.commandcenter.protocol.MediaStatus
@@ -33,7 +33,7 @@ class PcMediaTest {
         assert(com.seroteknoloji.commandcenter.notify.trackKey(a) != com.seroteknoloji.commandcenter.notify.trackKey(b))
     }
 
-    @Test fun volumeRoundsToFiveSteps() {
-        assertEquals(0, stepsOf(0)); assertEquals(8, stepsOf(41)); assertEquals(9, stepsOf(43)); assertEquals(20, stepsOf(100)); assertEquals(20, stepsOf(130))
+    @Test fun volumeMovesByTwo() {
+        assertEquals(43, stepVolume(41, 1)); assertEquals(39, stepVolume(41, -1)); assertEquals(100, stepVolume(99, 1)); assertEquals(0, stepVolume(1, -1))
     }
 }

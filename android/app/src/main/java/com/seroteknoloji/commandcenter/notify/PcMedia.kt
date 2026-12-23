@@ -31,6 +31,7 @@ import com.seroteknoloji.commandcenter.protocol.MediaKey
 import com.seroteknoloji.commandcenter.protocol.MediaStatus
 import com.seroteknoloji.commandcenter.protocol.Ops
 import com.seroteknoloji.commandcenter.protocol.Scopes
+import com.seroteknoloji.commandcenter.ui.components.stepVolume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,17 +41,12 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Ses adımı: telefonun ses tuşu PC sesini 5'er 5'er değiştirir (0–100 → 0–20 adım). */
-internal const val PcVolumeStep = 5
-
 /** Telefon ses tuşunun dokunduğu PC sesi: oynatıcının kendi sesi varsa o, yoksa sistem sesi. */
 internal fun volumeTarget(s: MediaStatus): Pair<Boolean, Int> =
     if (s.player != null) true to s.player.volume else false to s.system.volume
 
 /** Çalan parçanın kimliği (oynatıcı + başlık); kapatılan oynatıcı parça değişince geri gelir. */
 internal fun trackKey(s: MediaStatus?): String? = s?.now?.let { "${it.app}|${it.title}|${it.artist}" }
-
-internal fun stepsOf(volume: Int) = ((volume.coerceIn(0, 100) + PcVolumeStep / 2) / PcVolumeStep)
 
 /**
  * Bildirim panelinde PC medya denetimi: Android'in kendi medya oynatıcısı (MediaSession) PC'de
@@ -72,10 +68,10 @@ class PcMediaService : Service() {
 
     private val graph get() = AppGraph.get(this)
 
-    private val volume = object : VolumeProviderCompat(VOLUME_CONTROL_ABSOLUTE, 100 / PcVolumeStep, 0) {
+    private val volume = object : VolumeProviderCompat(VOLUME_CONTROL_ABSOLUTE, 100, 0) {
         override fun onSetVolumeTo(volume: Int) = sendVolume(volume.coerceIn(0, maxVolume))
         override fun onAdjustVolume(direction: Int) {
-            if (direction != 0) sendVolume((currentVolume + direction).coerceIn(0, maxVolume))
+            if (direction != 0) sendVolume(stepVolume(currentVolume, direction))
         }
     }
 
@@ -151,12 +147,11 @@ class PcMediaService : Service() {
         render()
     }
 
-    private fun sendVolume(steps: Int) {
+    private fun sendVolume(v: Int) {
         val s = last ?: return
-        volume.currentVolume = steps
+        volume.currentVolume = v
         volumeTouchedAt = System.currentTimeMillis()
         val (player, _) = volumeTarget(s)
-        val v = steps * PcVolumeStep
         volumeJob?.cancel()
         volumeJob = scope.launch {
             delay(120) // hızlı basışları tek isteğe topla
@@ -198,7 +193,7 @@ class PcMediaService : Service() {
             .setState(if (playing) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
                 PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, if (playing) 1f else 0f)
             .build())
-        if (s != null && System.currentTimeMillis() - volumeTouchedAt > 1_500) volume.currentVolume = stepsOf(volumeTarget(s).second)
+        if (s != null && System.currentTimeMillis() - volumeTouchedAt > 1_500) volume.currentVolume = volumeTarget(s).second.coerceIn(0, 100)
         runCatching { NotificationManagerCompat.from(this).notify(ID_MEDIA, buildNotification(title, artist, app, playing)) }
     }
 

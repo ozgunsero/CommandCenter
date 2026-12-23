@@ -6,16 +6,18 @@ using Microsoft.UI.Xaml.Shapes;
 namespace CommandCenter.Agent.Controls;
 
 /// <summary>Durum rozeti: renk + şekil + metin (durum yalnızca renkle anlatılmaz).</summary>
-public sealed partial class StatusBadge : StackPanel
+public sealed partial class StatusBadge : Grid
 {
     private readonly Ellipse _dot = new() { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _text = new() { Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _text = new() { Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
     private string _role = "neutral";
 
     public StatusBadge()
     {
-        Orientation = Orientation.Horizontal;
-        Spacing = 6;
+        ColumnSpacing = 6;
+        ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+        ColumnDefinitions.Add(new());
+        SetColumn(_text, 1);
         Children.Add(_dot);
         Children.Add(_text);
         ActualThemeChanged += (_, _) => _dot.Fill = ThemeBrushes.Status(this, _role);

@@ -14,6 +14,7 @@ namespace CommandCenter.Agent.Services;
 /// <summary>
 /// Geliştirici modu: <c>CommandCenter.exe --snapshot &lt;klasör&gt;</c>. Geçici veri klasörü ve örnek verilerle
 /// her sayfayı açık/koyu temada PNG olarak kaydeder ve çıkar. Gerçek yapılandırmaya dokunmaz.
+/// Üçüncü değer <c>phone</c> ise yalnızca telefon düzeni sayfası denenir.
 /// </summary>
 public static class SnapshotMode
 {
@@ -21,9 +22,10 @@ public static class SnapshotMode
     {
         var root = Path.Combine(Path.GetTempPath(), "cc-snapshot-" + Environment.ProcessId);
         Directory.CreateDirectory(root);
+        CommandCenter.Agent.Host.Logon.LogonRegistry.Dir = Path.Combine(root, "logon");   // gerçek "telefondan giriş" kaydı silinmesin
         var cfg = new AgentConfig
         {
-            PcName = "OZGUN-WS", Port = 47899, MdnsEnabled = false, IncludeStartMenu = false,
+            PcName = "OZGUN-WS", Port = 47899, MdnsEnabled = false, UsbEnabled = false, IncludeStartMenu = false,
             Apps =
             [
                 new AppEntry { Id = "notepad", Name = "Not Defteri", Kind = "exe", Target = @"C:\Windows\System32\notepad.exe" },
@@ -56,17 +58,51 @@ public static class SnapshotMode
         return rt;
     }
 
+    private static void Paint(FrameworkElement root, ElementTheme theme)
+    {
+        root.RequestedTheme = theme;
+        // RenderTargetBitmap Mica arka planını yakalamaz; snapshot için düz zemin.
+        if (root is Microsoft.UI.Xaml.Controls.Panel panel)
+            panel.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(theme == ElementTheme.Dark ? Windows.UI.Color.FromArgb(255, 0x20, 0x20, 0x20) : Windows.UI.Color.FromArgb(255, 0xF3, 0xF3, 0xF3));
+    }
+
+    /// <summary>Telefon düzeni sayfası: her genişlikte ve yönde görünüş, gerçek sürükleme koduyla taşıma, boyutlandırma ve ekleme.</summary>
+    public static async Task CapturePhoneAsync(MainWindow window, string outDir)
+    {
+        await Task.Delay(1500);
+        var root = (FrameworkElement)window.Content;
+        var shots = 0;
+        async Task Shot(string name) { await Task.Delay(450); await SaveAsync(root, Path.Combine(outDir, $"phone-{++shots:00}-{name}.png")); }
+        Paint(root, ElementTheme.Light);
+        window.Navigate("phone");
+        await Task.Delay(1200);
+        if (window.CurrentPage is not Pages.PhonePage page) return;
+        await Shot("dikey");
+        await page.ExerciseAsync(Shot);
+        page.OpenGrid(CommandCenter.Core.Layout.PageGrid.Landscape);
+        await Shot("yatay");
+        Paint(root, ElementTheme.Dark);
+        await Shot("yatay-koyu");
+        page.OpenGrid(CommandCenter.Core.Layout.PageGrid.Portrait);
+        await Shot("dikey-koyu");
+        foreach (var (w, h) in new[] { (1900, 1000), (1000, 720), (760, 700), (560, 700) })
+        {
+            window.AppWindow.Resize(new Windows.Graphics.SizeInt32(w, h));
+            await Shot($"{w}-dikey");
+            page.OpenGrid(CommandCenter.Core.Layout.PageGrid.Landscape);
+            await Shot($"{w}-yatay");
+            page.OpenGrid(CommandCenter.Core.Layout.PageGrid.Portrait);
+        }
+    }
+
     public static async Task CaptureAsync(MainWindow window, string outDir)
     {
         await Task.Delay(3500); // telemetri geçmişi birikirken
         var root = (FrameworkElement)window.Content;
         foreach (var theme in new[] { ElementTheme.Dark, ElementTheme.Light })
         {
-            root.RequestedTheme = theme;
-            // RenderTargetBitmap Mica arka planını yakalamaz; snapshot için düz zemin.
-            if (root is Microsoft.UI.Xaml.Controls.Panel panel)
-                panel.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(theme == ElementTheme.Dark ? Windows.UI.Color.FromArgb(255, 0x20, 0x20, 0x20) : Windows.UI.Color.FromArgb(255, 0xF3, 0xF3, 0xF3));
-            foreach (var page in new[] { "overview", "devices", "apps", "transfers", "alerts", "settings" })
+            Paint(root, theme);
+            foreach (var page in new[] { "overview", "devices", "phone", "apps", "transfers", "alerts", "settings" })
             {
                 window.Navigate(page, startPairing: page == "devices");
                 await Task.Delay(page == "overview" ? 2500 : 1200);

@@ -312,6 +312,30 @@
     },
     {
       "if": {
+        "$ref": "#/$defs/sel/pointerInput"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/pointerInput"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/pointerState"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/pointerState"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "$ref": "#/$defs/sel/screenSources"
       },
       "then": {
@@ -621,6 +645,26 @@
           }
         }
       },
+      "pointerInput": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "input.pointer"
+          }
+        }
+      },
+      "pointerState": {
+        "properties": {
+          "t": {
+            "const": "res"
+          },
+          "op": {
+            "const": "input.pointer"
+          }
+        }
+      },
       "screenSources": {
         "properties": {
           "t": {
@@ -731,7 +775,9 @@
         "files.write",
         "clipboard.rw",
         "screen.view",
-        "config.alerts"
+        "config.alerts",
+        "pc.unlock",
+        "input.control"
       ]
     },
     "metricValue": {
@@ -1396,6 +1442,55 @@
           "maxLength": 4096
         },
         "enter": {
+          "type": "boolean"
+        }
+      }
+    },
+    "pointerInput": {
+      "type": "object",
+      "required": [
+        "action"
+      ],
+      "properties": {
+        "action": {
+          "enum": [
+            "move",
+            "scroll",
+            "down",
+            "up",
+            "click"
+          ]
+        },
+        "dx": {
+          "type": "integer"
+        },
+        "dy": {
+          "type": "integer"
+        },
+        "button": {
+          "enum": [
+            "left",
+            "right"
+          ]
+        }
+      }
+    },
+    "pointerState": {
+      "type": "object",
+      "required": [
+        "screen",
+        "screens"
+      ],
+      "properties": {
+        "screen": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "screens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "blocked": {
           "type": "boolean"
         }
       }

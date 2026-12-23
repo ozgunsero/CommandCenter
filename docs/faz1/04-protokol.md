@@ -223,6 +223,13 @@ Ad şablonu (varsayılan): `{date:yyyy-MM-dd_HHmmss}_{device}_{stem}{ext}`
 | `clipboard.set` | `{text}` (en fazla 256 KiB) | `clipboard.rw` |
 | `input.text` | `{text, enter?:bool}` — odaktaki pencereye Unicode olarak yazar | `clipboard.rw` |
 | `clipboard.changed` (evt) | `{kind, preview}` — yalnızca istemci `clipboard.watch` açtıysa | `clipboard.rw` |
+| `input.pointer` (1.5.1) | `{action:"move"\|"scroll"\|"down"\|"up"\|"click", dx?, dy?, button?:"left"\|"right"}` → `{screen, screens, blocked?}` | `input.control` |
+
+`input.pointer` (PC özelliği `pointer`): `move` fiziksel piksel, `scroll` tekerlek birimidir (120 = bir diş; `dy` artı = yukarı, `dx` artı = sağ).
+- Hedefi PC hesaplar: imleç bütün monitörlerin masaüstünde ilerler. Ekranların boyu farklıysa kenarın karşısı boş olan bölümünde takılmaz, yandaki ekranın en yakın satırına geçer.
+- Yanıttaki `screen` imlecin bulunduğu ekrandır (1'den başlar). `blocked: true` ise imlecin altındaki pencere yönetici yetkisiyle çalışıyordur; Windows tıklamayı ona iletmez.
+- `down` ile basılan düğme `up` gelince, bağlantı kopunca ya da 3 sn boyunca hiç `input.pointer` gelmeyince bırakılır; telefon basılı tutarken saniyede bir `move` (0, 0) gönderir.
+- PC kilitliyken ya da güvenli ekran (yönetici onayı) açıkken `unavailable` döner; `up` her zaman işlenir.
 
 ## 8. Ekran önizleme (Faz 4'te uygulandı)
 

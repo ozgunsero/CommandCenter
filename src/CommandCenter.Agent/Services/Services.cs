@@ -181,8 +181,9 @@ public static class Format
         Scopes.ScreenView => "Ekran önizleme",
         Scopes.ConfigAlerts => "Eşik kurallarını düzenleme",
         Scopes.Unlock => "Kilit açma (Windows şifresiyle)",
+        Scopes.InputControl => "Touchpad (fareyi yönetme)",
         _ => s,
     };
 
-    public static bool IsSensitive(string s) => s is Scopes.PowerControl or Scopes.ScreenView or Scopes.ClipboardRw or Scopes.Unlock;
+    public static bool IsSensitive(string s) => s is Scopes.PowerControl or Scopes.ScreenView or Scopes.ClipboardRw or Scopes.Unlock or Scopes.InputControl;
 }

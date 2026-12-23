@@ -67,8 +67,10 @@ Eşleştirme diyaloğunda PC kullanıcısı seçer; sonradan PC panelinden deği
 | `clipboard.rw` | Pano okuma/yazma, uzaktan metin girişi | Kapalı |
 | `screen.view` | Ekran önizleme / görüntü yakalama | **Kapalı** |
 | `config.alerts` | Eşik kurallarını telefondan düzenleme | Açık |
+| `input.control` | Touchpad: fareyi telefondan yönetme (1.5.1) | **Kapalı** |
 
 Ek kurallar:
+- İzinler PC'de değiştirilince cihazın açık bağlantısı kapatılır; telefon hemen yeniden bağlanıp yeni izinleri öğrenir (1.5.1).
 - `power.control` işlemleri `confirm: true` alanı ister ve PC'de 10 sn'lik iptal edilebilir bir geri sayım bildirimi gösterir (yeniden başlat/kapat için).
 - `screen.view` etkinken PC tepsi simgesi turuncu nokta ile işaretlenir ve önizleme başladığında bildirim gösterilir.
 - Makro adımları yalnızca PC arayüzünde tanımlanır; telefon yalnızca `macro_id` gönderir. Telefon makro **oluşturamaz/düzenleyemez**.

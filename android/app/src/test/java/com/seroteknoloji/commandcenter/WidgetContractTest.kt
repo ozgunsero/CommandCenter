@@ -10,6 +10,8 @@ import com.seroteknoloji.commandcenter.ui.widgets.PageSpec
 import com.seroteknoloji.commandcenter.ui.widgets.WidgetCatalog
 import com.seroteknoloji.commandcenter.ui.widgets.pageIcon
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -30,6 +32,7 @@ class WidgetContractTest {
         WidgetCatalog.all.forEach { d ->
             val w = pc.getValue(d.type); val min = w.getValue("min").jsonObject
             assertEquals(d.type, listOf(d.title, d.description, d.icon.name, d.category.label), listOf(w.text("title"), w.text("description"), w.text("icon"), w.text("category")))
+            assertEquals(d.type, d.scope, (w["scope"] as? JsonPrimitive)?.contentOrNull)
             assertEquals(d.type, d.min, CellSize(min.getValue("w").jsonPrimitive.int, min.getValue("h").jsonPrimitive.int))
             assertEquals(d.type, d.options.map { o -> listOf(o.key, o.label, o.default, o.choices) }, w.getValue("options").jsonArray.map { it.jsonObject }.map { o ->
                 listOf(o.text("key"), o.text("label"), o.text("default"), o.getValue("choices").jsonArray.map { it.jsonObject }.map { it.text("value") to it.text("label") })

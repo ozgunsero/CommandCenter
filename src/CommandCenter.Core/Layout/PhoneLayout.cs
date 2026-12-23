@@ -54,7 +54,8 @@ public sealed record WidgetSizes(CellSize Portrait, CellSize Landscape)
 }
 
 /// <summary>Bir widget türü. <paramref name="Min"/> dokunma hedeflerinin 48 dp kaldığı en küçük boy, <paramref name="Size"/> eklenirken denenen boydur.</summary>
-public sealed record WidgetType(string Type, string Title, string Description, string Icon, string Category, CellSize Min, WidgetSizes Size, IReadOnlyList<WidgetOption> Options);
+/// <param name="Scope">Telefonda çalışması için cihaza verilmesi gereken izin.</param>
+public sealed record WidgetType(string Type, string Title, string Description, string Icon, string Category, CellSize Min, WidgetSizes Size, IReadOnlyList<WidgetOption> Options, string? Scope = null);
 
 /// <summary>contracts/widgets-v1.json: telefonun bildiği widget türleri, sayfa ikonları ve hazır düzen.</summary>
 public static class WidgetTypes

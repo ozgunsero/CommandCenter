@@ -40,6 +40,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -65,12 +66,10 @@ import com.seroteknoloji.commandcenter.ui.icons.BrandIcon
 import com.seroteknoloji.commandcenter.ui.icons.BrandIconData
 import com.seroteknoloji.commandcenter.ui.shell.CompactHeightDp
 import com.seroteknoloji.commandcenter.ui.shell.NavEntry
-import com.seroteknoloji.commandcenter.ui.shell.NavPages
 import com.seroteknoloji.commandcenter.ui.shell.ShellLayout
 import com.seroteknoloji.commandcenter.ui.shell.ShellNav
 import com.seroteknoloji.commandcenter.ui.shell.ShellStrip
 import com.seroteknoloji.commandcenter.ui.shell.StripButton
-import com.seroteknoloji.commandcenter.ui.shell.allBadge
 import com.seroteknoloji.commandcenter.ui.shell.pageBadge
 import com.seroteknoloji.commandcenter.ui.shell.usesRail
 import com.seroteknoloji.commandcenter.ui.widgets.WidgetPage
@@ -80,7 +79,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** Gezinmenin son öğesi: "Tümü" ekranı. Düzendeki sayfalardan bağımsızdır, her zaman bulunur. */
+/** "Tümü" ekranının saklanan durum anahtarı. */
 private const val AllPages = "_all"
 
 fun stateLabel(s: ConnState): Pair<String, String> = when (s) {
@@ -116,7 +115,9 @@ fun HomeScreen(graph: AppGraph, actions: PcActions, snackbar: SnackbarHostState,
     // Saklı düzen okunana kadar (bir iki kare) boş zemin: hazır düzen görünüp sonra değişmesin.
     val pages = layout?.pages ?: return Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { }
 
-    val pager = rememberPagerState { pages.size }
+    // PC'den sayfa eklenip silinirken sayı ile anahtarlar aynı listeden okunur; biri eskisinde kalırsa HorizontalPager çöker.
+    val live by rememberUpdatedState(pages)
+    val pager = rememberPagerState { live.size }
     val current = pager.currentPage.coerceIn(pages.indices)
     var all by rememberSaveable { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
@@ -149,9 +150,7 @@ fun HomeScreen(graph: AppGraph, actions: PcActions, snackbar: SnackbarHostState,
     BackHandler(all) { all = false }
 
     val badges = pages.map { pageBadge(it, alerts.size, transfers) }
-    val entries = pages.take(NavPages).mapIndexed { i, p -> NavEntry(p.id, p.title, pageIcon(p.icon), badges[i]) } +
-        NavEntry(AllPages, "Tümü", BrandIconData.pages, allBadge(badges.drop(NavPages), update.version != null))
-    val selected = if (all || current >= NavPages) AllPages else pages[current].id
+    val entries = pages.mapIndexed { i, p -> NavEntry(p.id, p.title, pageIcon(p.icon), badges[i]) }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         BoxWithConstraints {
@@ -170,14 +169,14 @@ fun HomeScreen(graph: AppGraph, actions: PcActions, snackbar: SnackbarHostState,
                         else if (!all && state is ConnState.Connected) UpdateStrip(graph, hiddenUpdate, onHide = { hiddenUpdate = it }, onDetails = { settings = SettingsSection.Update })
                     }
                 },
-                nav = { if (chrome && (rail || !ime)) ShellNav(rail, entries, selected) { id -> if (id == AllPages) all = true else openPage(pages.indexOfFirst { it.id == id }) } },
+                nav = { if (chrome && (rail || !ime)) ShellNav(rail, entries, pages[current].id.takeIf { !all }, update.version != null, onSelect = { id -> openPage(pages.indexOfFirst { it.id == id }) }, onAll = { all = true }) },
                 snackbar = { SnackbarHost(snackbar, Modifier.imePadding()) },
                 page = {
                     saved.SaveableStateProvider(if (all) AllPages else "pages") {
                         if (all) AllPagesScreen(profiles.orEmpty(), profile?.pcId, pages, current, badges, update.version,
                             onSelectPc = selectPc, onAddPc = onAddPc, onOpenPage = ::openPage, onOpenSettings = { settings = it })
-                        else HorizontalPager(pager, key = { pages[it].id }, userScrollEnabled = !ime && expanded?.startsWith(pages[current].id + "/") != true) { i ->
-                            val p = pages[i]
+                        else HorizontalPager(pager, key = { live.getOrNull(it)?.id ?: it }, userScrollEnabled = !ime && expanded?.startsWith(pages[current].id + "/") != true) { i ->
+                            val p = live.getOrNull(i) ?: return@HorizontalPager
                             WidgetPage(p, graph, state, snackbar, expandedId = expanded?.takeIf { i == current && it.startsWith(p.id + "/") }?.substringAfter('/'),
                                 onExpand = { id -> expanded = id?.let { p.id + "/" + it } })
                         }

@@ -24,7 +24,7 @@ public sealed class TestClient : IAsyncDisposable
 {
     private readonly ClientWebSocket _ws = new();
     private long _id;
-    public ECDsa Key { get; } = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+    public ECDsa Key { get; }
     public byte[] ServerNonce { get; private set; } = [];
     public Hello? Hello { get; private set; }
     public byte[] PinnedFp { get; }
@@ -33,7 +33,8 @@ public sealed class TestClient : IAsyncDisposable
     public Queue<byte[]> Binary { get; } = new();
     public bool PinFailed { get; private set; }
 
-    public TestClient(string fp) => PinnedFp = Base64Url.Decode(fp);
+    /// <param name="key">Aynı telefonun yeniden bağlanması için eski anahtarı.</param>
+    public TestClient(string fp, ECDsa? key = null) => (PinnedFp, Key) = (Base64Url.Decode(fp), key ?? ECDsa.Create(ECCurve.NamedCurves.nistP256));
 
     public bool ValidateCert(X509Certificate? cert)
     {
@@ -345,6 +346,38 @@ public class EndToEndTests : IAsyncLifetime
         await c.SendAsync(Ops.PairRequest, new PairRequest("AAAAAAAAAAAAAAAAAAAAAA", "x", "a", "b", null, "x"));
         await Assert.ThrowsAsync<WebSocketException>(async () => { while (true) await c.ReceiveAsync(); });
         Assert.Equal(CloseCodes.PairingClosed, (int?)c.CloseStatus);
+    }
+
+    [Fact]
+    public async Task Pointer_NeedsItsPermission_AndLetsGoWhenThePhoneLeaves()
+    {
+        var mouse = new FakePointer(new(0, 0, 2560, 1440), new(-1920, 0, 0, 1080)) { At = (5, 1300) };
+        _rt.Pointer = new CommandCenter.Agent.Host.Desktop.PointerControl(mouse);
+        Assert.DoesNotContain(Scopes.InputControl, Scopes.Defaults);
+
+        var (c, deviceId) = await PairAsync(Scopes.Defaults);
+        await using var _ = c;
+        var session = await AuthAsync(c, deviceId);
+        Assert.Contains("pointer", session.Caps);
+        Assert.Equal(ErrorCodes.ScopeDenied, (await c.RequestAsync(Ops.InputPointer, new PointerInput("move", -10))).Body<ErrorBody>().Code);
+
+        // İzin verilince açık bağlantı kapanır: telefon yeniden bağlanıp yeni izni öğrenir.
+        _rt.Devices.SetScopes(deviceId, [.. Scopes.Defaults, Scopes.InputControl]);
+        await Assert.ThrowsAsync<WebSocketException>(async () => { while (true) await c.ReceiveAsync(); });
+        Assert.Equal(1001, (int?)c.CloseStatus);
+
+        var again = new TestClient(_rt.CertFingerprint, c.Key);
+        await using (again)
+        {
+            await again.ConnectAsync(_port);
+            Assert.Contains(Scopes.InputControl, (await AuthAsync(again, deviceId)).Scopes);
+            var s = (await again.RequestAsync(Ops.InputPointer, new PointerInput("move", -10, 4))).Body<PointerState>();
+            Assert.Equal(new PointerState(2, 2), s);
+            await again.RequestAsync(Ops.InputPointer, new PointerInput("down"));
+        }
+        for (var i = 0; i < 50 && !mouse.Text.EndsWith("-left"); i++) await Task.Delay(20);
+        Assert.Equal("-5,1079 +left -left", mouse.Text);
+        AssertMatchesSchema(c.Log.Concat(again.Log));
     }
 
     // ── Faz 4: pano, ekran, sözleşme ──────────────────────────────────

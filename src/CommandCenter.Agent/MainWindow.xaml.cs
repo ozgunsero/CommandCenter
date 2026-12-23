@@ -14,6 +14,7 @@ public sealed partial class MainWindow : Window
     [
         ("overview", "dashboard", "Genel bakış", typeof(OverviewPage), false),
         ("devices", "devices", "Cihazlar", typeof(DevicesPage), false),
+        ("phone", "phone-widgets", "Telefon ekranı", typeof(PhonePage), false),
         ("apps", "apps", "Uygulamalar ve makrolar", typeof(AppsPage), false),
         ("transfers", "transfer", "Dosya alımı", typeof(TransfersPage), false),
         ("alerts", "alert", "Eşik uyarıları", typeof(AlertsPage), false),

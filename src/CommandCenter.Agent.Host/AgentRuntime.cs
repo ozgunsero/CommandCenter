@@ -48,6 +48,7 @@ public sealed class AgentRuntime : IAsyncDisposable
     public TelemetryHub Telemetry { get; }
     public TransferManager Transfers { get; }
     public WindowsDesktop Desktop { get; } = new();
+    public PointerControl Pointer { get; internal set; }
     public AppCatalog Catalog { get; }
     public MacroRunner Macros { get; }
     public AuditLog Audit { get; }
@@ -105,6 +106,7 @@ public sealed class AgentRuntime : IAsyncDisposable
         Unlock = new RemoteUnlock(() => Config.RemoteUnlock);
         UnlockLimiter = new FailureLimiter(Clock, 5, TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(15));
         Unlock.LockChanged += OnLockChanged;
+        Pointer = new PointerControl(new WindowsPointer(), () => Unlock.Locked);
         Unlock.Diagnostic += (text, ok) => Audit.Write("unlock.provider", null, text, ok);
         AddressFilter = new AddressFilter(Config.AllowRemote, Config.ExtraCidrs);
 
@@ -288,7 +290,13 @@ public sealed class AgentRuntime : IAsyncDisposable
 
     private void OnDeviceUpdated(DeviceRecord d)
     {
-        if (!d.Revoked) return;
+        if (!d.Revoked)
+        {
+            // İzinler oturum açılırken bildirilir: değişince telefon hemen yeniden bağlanıp yenisini öğrenir.
+            foreach (var s in _sessions.Keys.Where(s => s.Device?.DeviceId == d.DeviceId && !s.GrantedScopes.ToHashSet().SetEquals(d.Scopes)))
+                _ = s.CloseAsync(1001, "permissions changed");
+            return;
+        }
         Sessions.RevokeDevice(d.DeviceId);
         foreach (var s in _sessions.Keys.Where(s => s.Device?.DeviceId == d.DeviceId)) _ = s.CloseAsync(CloseCodes.AuthFailed, "revoked");
         Audit.Write("device.revoked", d.DeviceId, d.Name);
@@ -321,7 +329,7 @@ public sealed class AgentRuntime : IAsyncDisposable
     // ── Bilgi ─────────────────────────────────────────────────────────
     public IReadOnlyList<string> Caps()
     {
-        var caps = new List<string>(Telemetry.Caps()) { "media", "power", "apps", "macros", "files", "clipboard", "screen.capture", "screen.stream", "update", "layout" };
+        var caps = new List<string>(Telemetry.Caps()) { "media", "power", "apps", "macros", "files", "clipboard", "screen.capture", "screen.stream", "update", "layout", "pointer" };
         if (Adb?.Status == "ok") caps.Add("usb.adb");
         if (Unlock.Available) caps.Add("unlock");
         // Açılışta telefondan giriş hazır: telefon bunu hatırlar ve PC'ye ulaşamadığında "Telefondan giriş yap"ı gösterir.
@@ -355,6 +363,7 @@ public sealed class AgentRuntime : IAsyncDisposable
         Clipboard.Dispose();
         await InstallLinks.DisposeAsync();
         await Unlock.DisposeAsync();
+        Pointer.Dispose();
         Updates.Dispose();
     }
 }

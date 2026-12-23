@@ -53,4 +53,5 @@ object BrandIconData {
     val bell = BrandIconDef("bell", "Bildirimler", listOf("M6.3 16v-5.5a5.7 5.7 0 0 1 11.4 0V16l1.6 2H4.7z", "M12 4.8V3"), listOf("M10.2 21h3.6"), emptyList(), emptyList())
     val update = BrandIconDef("update", "Güncelleme", listOf("M4 14.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3.5"), listOf("M12 3.5V15", "M7.5 10.5L12 15l4.5-4.5"), emptyList(), emptyList())
     val phoneWidgets = BrandIconDef("phone-widgets", "Telefon ekranı", listOf("M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z"), emptyList(), listOf("M9 6h2.5v3.4H9z", "M12.7 6h2.3v3.4h-2.3z", "M9 10.7h6v3H9z", "M9 15h6v3H9z"), emptyList())
+    val touchpad = BrandIconDef("touchpad", "Touchpad", listOf("M5 3.5h14A1.5 1.5 0 0 1 20.5 5v14a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5z", "M3.5 15.5h17M12 15.5v5"), listOf("M9.5 6.5l5.6 2.3-2.4 0.9-0.9 2.4z"), emptyList(), emptyList())
 }

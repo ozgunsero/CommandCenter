@@ -92,6 +92,7 @@ object Ops {
     const val CLIPBOARD_WATCH = "clipboard.watch"
     const val CLIPBOARD_CHANGED = "clipboard.changed"
     const val INPUT_TEXT = "input.text"
+    const val INPUT_POINTER = "input.pointer"
     const val SCREEN_SOURCES = "screen.sources"
     const val SCREEN_CAPTURE = "screen.capture"
     const val SCREEN_STREAM_START = "screen.stream.start"
@@ -114,6 +115,7 @@ object Scopes {
     const val SCREEN_VIEW = "screen.view"
     const val CONFIG_ALERTS = "config.alerts"
     const val UNLOCK = "pc.unlock"
+    const val INPUT_CONTROL = "input.control"
 }
 
 object ErrorCodes {
@@ -213,6 +215,10 @@ object CloseCodes {
 @Serializable data class ClipboardWatch(val enabled: Boolean)
 @Serializable data class ClipboardChanged(val kind: String, val preview: String? = null, val length: Int = 0)
 @Serializable data class InputText(val text: String, val enter: Boolean = false)
+/** Touchpad. [action]: move (PC pikseli), scroll (120 = tekerleğin bir dişi), down, up, click. */
+@Serializable data class PointerInput(val action: String, val dx: Int = 0, val dy: Int = 0, val button: String = "left")
+/** [screen] imlecin bulunduğu ekran (1'den başlar). [blocked]: altındaki pencere yönetici yetkisiyle çalışıyor, tıklama iletilmez. */
+@Serializable data class PointerState(val screen: Int, val screens: Int, val blocked: Boolean = false)
 @Serializable data class ScreenSource(val sourceId: String, val kind: String, val title: String, val width: Int, val height: Int, val primary: Boolean = false)
 @Serializable data class ScreenSources(val sources: List<ScreenSource>)
 @Serializable data class ScreenCaptureReq(val sourceId: String, val format: String? = "jpeg", val maxW: Int? = null)
