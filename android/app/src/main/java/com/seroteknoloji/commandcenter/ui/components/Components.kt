@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import com.seroteknoloji.commandcenter.ui.icons.BrandIcon
 import com.seroteknoloji.commandcenter.ui.icons.BrandIconDef
 import com.seroteknoloji.commandcenter.ui.theme.LocalStatus
-import com.seroteknoloji.commandcenter.ui.theme.NumberStyle
 
 val CardShape = RoundedCornerShape(8.dp)
 
@@ -79,30 +77,6 @@ fun EmptyState(icon: BrandIconDef, title: String, body: String, modifier: Modifi
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (actionLabel != null && onAction != null) { Spacer(Modifier.height(8.dp)); Button(onClick = onAction) { Text(actionLabel) } }
-    }
-}
-
-/** Telemetri kartı: ikon + başlık + durum, büyük değer (tabular), ikincil satır, çizgi grafik. */
-@Composable
-fun MetricCard(
-    icon: BrandIconDef, title: String, value: String, unit: String, secondary: String,
-    role: String, status: String, history: List<Double?>, modifier: Modifier = Modifier,
-    max: Double = 100.0, threshold: Double? = null,
-) {
-    FlatCard(modifier.semantics(mergeDescendants = true) { contentDescription = "$title $value $unit, $secondary, $status" }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            BrandIcon(icon, size = 20.dp)
-            Spacer(Modifier.width(8.dp))
-            Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1)
-            StatusPill(role, status)
-        }
-        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.Bottom) {
-            Text(value, style = MaterialTheme.typography.headlineMedium.merge(NumberStyle))
-            Spacer(Modifier.width(4.dp))
-            Text(unit, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 5.dp))
-        }
-        Text(secondary, style = MaterialTheme.typography.bodySmall.merge(NumberStyle).copy(fontWeight = null), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Sparkline(history, Modifier.fillMaxWidth().height(32.dp).padding(top = 8.dp), max, threshold)
     }
 }
 

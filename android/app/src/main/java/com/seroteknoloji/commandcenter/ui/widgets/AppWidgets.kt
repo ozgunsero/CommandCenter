@@ -91,10 +91,10 @@ import java.util.concurrent.ConcurrentHashMap
 /** Liste PC'de ağırdır (süreçler ve Başlat menüsü taranır): seyrek yoklanır, menüden elle yenilenir. */
 private fun appsFeed(graph: AppGraph): PcFeed<List<AppInfo>> = graph.shared("apps") { PcFeed(it, 120_000) { c -> loadApps(c) } }
 
-private suspend fun loadApps(c: ConnState.Connected) = c.conn.ask<Empty, AppsList>(Ops.APPS_LIST, Empty, 30_000).apps
+private suspend fun loadApps(c: ConnState.Connected) = c.conn.request<Empty, AppsList>(Ops.APPS_LIST, Empty, 30_000).apps
 
 private fun WidgetScope.launchApp(c: ConnState.Connected, a: AppInfo) =
-    act("${a.name} açılıyor") { c.conn.ask<AppsLaunch, LaunchResult>(Ops.APPS_LAUNCH, AppsLaunch(a.appId)) }
+    act("${a.name} açılıyor") { c.conn.request<AppsLaunch, LaunchResult>(Ops.APPS_LAUNCH, AppsLaunch(a.appId)) }
 
 @Composable
 internal fun WidgetScope.AppsContent() = FeedContent(appsFeed(graph)) { apps ->

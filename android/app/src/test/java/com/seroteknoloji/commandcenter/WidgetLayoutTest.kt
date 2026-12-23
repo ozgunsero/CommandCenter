@@ -22,7 +22,7 @@ class WidgetLayoutTest {
     }
 
     @Test fun defaultLayoutRespectsMinimumSizes() = DefaultLayout.pages.flatMap { it.widgets }.forEach { w ->
-        val def = WidgetCatalog.find(w.type) ?: return@forEach
+        val def = checkNotNull(WidgetCatalog.find(w.type)) { "${w.id}: ${w.type} katalogda yok" }
         listOfNotNull(w.portrait, w.landscape).forEach { assertTrue("${w.id} $it", it.w >= def.min.w && it.h >= def.min.h) }
         w.options.forEach { (k, v) ->
             val o = def.options.first { it.key == k }

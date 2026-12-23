@@ -2,7 +2,6 @@ package com.seroteknoloji.commandcenter.ui.components
 
 import android.animation.ValueAnimator
 import android.os.SystemClock
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -30,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -70,34 +68,6 @@ import kotlin.math.roundToInt
 private const val VolumeStep = 5
 /** Gönderilen sesin PC'de oturması için, gelen değerin beklediği süre. */
 private const val VolumeHoldMs = 1500L
-
-/** Eski Kontrol sekmesinin kartı; o ekranla birlikte silinecek. Widget'lar aşağıdaki parçaları kullanır. */
-@Composable
-fun MediaCard(
-    status: MediaStatus,
-    legacy: Boolean,
-    onKey: (String) -> Unit,
-    onPlayerVolume: suspend (volume: Int?, muted: Boolean?) -> Unit,
-    onSystemVolume: suspend (volume: Int?, muted: Boolean?) -> Unit,
-    onDevice: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val cs = MaterialTheme.colorScheme
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), color = cs.surfaceContainer, border = BorderStroke(1.dp, cs.outlineVariant)) {
-        Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-            val (title, details) = trackLines(status, legacy)
-            TrackInfo(title, details, TextAlign.Center)
-            Transport(status.now?.status == "playing", onKey)
-            val hint = playerHint(status, legacy)
-            if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-            else VolumeControl(playerLabel(status), status.player?.volume ?: 0, status.player?.muted ?: false, onPlayerVolume)
-            VolumeControl("Sistem sesi", status.system.volume, status.system.muted, onSystemVolume)
-            if (!legacy) DeviceButton(status, onDevice, onEmpty = {})
-        }
-    }
-}
-
-// ── Metinler ──
 
 /** Parça satırı ve alt satırı (oynatıcı · durum). */
 internal fun trackLines(status: MediaStatus, legacy: Boolean): Pair<String, String> {

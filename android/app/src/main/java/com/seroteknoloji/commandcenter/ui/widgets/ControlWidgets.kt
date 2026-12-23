@@ -78,7 +78,6 @@ import com.seroteknoloji.commandcenter.protocol.MacroRunStarted
 import com.seroteknoloji.commandcenter.protocol.MacrosList
 import com.seroteknoloji.commandcenter.protocol.MacrosRun
 import com.seroteknoloji.commandcenter.protocol.Ops
-import com.seroteknoloji.commandcenter.protocol.ProtocolException
 import com.seroteknoloji.commandcenter.protocol.Scopes
 import com.seroteknoloji.commandcenter.protocol.WindowAction
 import com.seroteknoloji.commandcenter.protocol.WindowFocus
@@ -94,7 +93,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -120,13 +118,6 @@ val ControlWidgets: List<WidgetDef> = listOf(
 )
 
 // ── Ortak ──────────────────────────────────────────────────────────
-
-/**
- * Bu bağlantıya istek. Zaman aşımı coroutine iptali olarak fırlar; PcFeed ve act iptali sessizce geçtiğinden
- * yoklama bir daha çalışmaz, hata da görünmezdi. Bu yüzden sıradan hataya çevrilir.
- */
-internal suspend inline fun <reified Req, reified Res> BridgeConnection.ask(op: String, body: Req, timeoutMs: Long = 10_000): Res =
-    try { request(op, body, timeoutMs) } catch (_: TimeoutCancellationException) { throw ProtocolException("timeout", "PC yanıt vermedi") }
 
 /** İlk yanıt gelene kadar yükleniyor göstergesi ya da hata; sonra içerik (kopmada son bilinen liste kalır). */
 @Composable
@@ -216,7 +207,7 @@ internal class MacroRuns(private val graph: AppGraph) {
         graph.scope.launch(Dispatchers.Main) {
             val message = try {
                 val done = followMacro(c.conn.events, c.conn.closed,
-                    start = { c.conn.ask<MacrosRun, MacroRunStarted>(Ops.MACROS_RUN, MacrosRun(macroId)).runId },
+                    start = { c.conn.request<MacrosRun, MacroRunStarted>(Ops.MACROS_RUN, MacrosRun(macroId)).runId },
                     onStep = { s -> current.update { it + (macroId to s) } })
                 when {
                     done == null -> "Makronun sonucu alınamadı"
@@ -233,7 +224,7 @@ internal class MacroRuns(private val graph: AppGraph) {
 }
 
 private fun macrosFeed(graph: AppGraph): PcFeed<List<MacroInfo>> =
-    graph.shared("macros") { PcFeed(it, 30_000) { c -> c.conn.ask<Empty, MacrosList>(Ops.MACROS_LIST, Empty).macros } }
+    graph.shared("macros") { PcFeed(it, 30_000) { c -> c.conn.request<Empty, MacrosList>(Ops.MACROS_LIST, Empty).macros } }
 
 private fun macroRuns(graph: AppGraph): MacroRuns = graph.shared("macroRuns") { MacroRuns(it) }
 
@@ -320,7 +311,7 @@ private fun MacroTile(m: MacroInfo, step: MacroStep?, width: Dp, height: Dp, mod
 // ── Açık pencereler ────────────────────────────────────────────────
 
 private fun windowsFeed(graph: AppGraph): PcFeed<List<WindowInfo>> =
-    graph.shared("windows") { PcFeed(it, 5_000) { c -> c.conn.ask<Empty, WindowsList>(Ops.WINDOWS_LIST, Empty).windows } }
+    graph.shared("windows") { PcFeed(it, 5_000) { c -> c.conn.request<Empty, WindowsList>(Ops.WINDOWS_LIST, Empty).windows } }
 
 @Composable
 private fun WidgetScope.WindowsContent() = FeedContent(windowsFeed(graph)) { windows ->
@@ -332,8 +323,8 @@ private fun WidgetScope.WindowsContent() = FeedContent(windowsFeed(graph)) { win
     fun send(block: suspend BridgeConnection.() -> Unit) {
         if (conn != null) act { try { conn.block(); delay(400) } finally { feed.refresh() } }
     }
-    fun focus(w: WindowInfo) = send { ask<WindowFocus, Empty>(Ops.WINDOWS_FOCUS, WindowFocus(w.hwnd)) }
-    fun minimize(w: WindowInfo) = send { ask<WindowAction, Empty>(Ops.WINDOWS_ACTION, WindowAction(w.hwnd, "minimize")) }
+    fun focus(w: WindowInfo) = send { request<WindowFocus, Empty>(Ops.WINDOWS_FOCUS, WindowFocus(w.hwnd)) }
+    fun minimize(w: WindowInfo) = send { request<WindowAction, Empty>(Ops.WINDOWS_ACTION, WindowAction(w.hwnd, "minimize")) }
 
     if (windows.isEmpty()) WidgetMessage(def.icon, def.title, "Açık pencere yok.")
     else BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -358,7 +349,7 @@ private fun WidgetScope.WindowsContent() = FeedContent(windowsFeed(graph)) { win
             onDismissRequest = { closing = null },
             title = { Text("Pencere kapatılsın mı?") },
             text = { Text("“${w.title}” kapatılacak. Uygulama kaydetmek isteyip istemediğinizi PC'de sorabilir.") },
-            confirmButton = { Button(onClick = { closing = null; send { ask<WindowAction, Empty>(Ops.WINDOWS_ACTION, WindowAction(w.hwnd, "close")) } }) { Text("Kapat") } },
+            confirmButton = { Button(onClick = { closing = null; send { request<WindowAction, Empty>(Ops.WINDOWS_ACTION, WindowAction(w.hwnd, "close")) } }) { Text("Kapat") } },
             dismissButton = { TextButton(onClick = { closing = null }) { Text("Vazgeç") } },
         )
     }
