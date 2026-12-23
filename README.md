@@ -2,6 +2,12 @@
 
 Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlanıp uygulama başlatma, telemetri izleme ve dosya aktarımı yapan iki parçalı sistem.
 
+## Sürüm 1.5.2
+
+- **Touchpad'de düğme yok:** Sol tık ve sağ tık düğmeleri kalktı, pad widget'ın bütün alanını kaplıyor; yatayda belirgin biçimde büyüdü. Dokunma sol tık, iki parmakla dokunma sağ tık, basılı tutup sürükleme taşıma, iki parmakla sürükleme kaydırmadır.
+- **Büyütme düğmesi** pad'in sağ üst köşesinde ve artık küçük touchpad'lerde de var.
+- **Ekran okuyucu:** Sol ve sağ tık, touchpad'in eylemleri olarak sunulur.
+
 ## Sürüm 1.5.1
 
 Telefonun sayfaları artık PC'den diziliyor.
