@@ -18,7 +18,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -47,7 +50,10 @@ import com.seroteknoloji.commandcenter.ui.icons.BrandIconData
 import com.seroteknoloji.commandcenter.ui.icons.BrandIconDef
 import com.seroteknoloji.commandcenter.ui.theme.LocalStatus
 import com.seroteknoloji.commandcenter.ui.theme.NumberStyle
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -100,12 +106,18 @@ internal fun weatherFace(code: Int, day: Boolean): Pair<BrandIconDef, String> = 
 internal fun degrees(t: Double) = "${t.roundToInt()}°"
 
 /** Widget'ın o an gösterdiği: geçmiş saat ve günler atılmış, yerin kendi saatine göre. */
-internal class WeatherView(val place: String, val w: Weather, nowMs: Long) {
-    private val local = w.localTime(nowMs)
+internal class WeatherView(val place: String, val w: Weather, nowMs: Long, phone: ZoneId = ZoneId.systemDefault()) {
+    val local: LocalDateTime = w.localTime(nowMs)
     val today: LocalDate = local.toLocalDate()
+    /** Verinin alındığı saat, telefonun saatiyle. */
+    val updated: String = HourText.format(Instant.ofEpochMilli(w.at).atZone(phone))
+    val stale: String? = if (nowMs - w.at >= StaleMs) "Son bilinen: $updated" else null
+    /** Yerin saati, telefonunkinden farklıysa. */
+    val localTime: String? = if (phone.rules.getOffset(Instant.ofEpochMilli(nowMs)) != w.offset) HourText.format(local) else null
+    /** İlk saat içinde bulunulandır; güncel havayla aynı şeyi söyler. */
     val hours: List<WeatherHour> = local.truncatedTo(ChronoUnit.HOURS).let { h -> w.hours.filter { it.time >= h } }
+        .mapIndexed { i, h -> if (i == 0 && stale == null) h.copy(temp = w.now.temp, code = w.now.code, day = w.now.day) else h }
     val days: List<WeatherDay> = w.days.filter { it.date >= today }
-    val stale: String? = if (nowMs - w.at >= StaleMs) "Son bilinen: ${HourText.format(w.localTime(w.at))}" else null
     val face = weatherFace(w.now.code, w.now.day)
     val range = days.firstOrNull()?.takeIf { it.date == today }?.let { "↑${degrees(it.max)} ↓${degrees(it.min)}" }
 
@@ -131,15 +143,17 @@ private fun WidgetScope.WeatherWidget() {
     val state by feed.state.collectAsState()
     val now = rememberNow()
     val weather = state.value
-        ?: return WidgetMessage(def.icon, place.name, if (state.failed) "Alınamadı. Yeniden denemek için dokunun." else "Yükleniyor…", onClick = feed::refresh)
+        ?: return WidgetMessage(def.icon, place.name, if (state.failed && !state.loading) "Alınamadı. Yeniden denemek için dokunun." else "Yükleniyor…", onClick = feed::refresh)
     val view = remember(weather, now, place) { WeatherView(place.name, weather, System.currentTimeMillis()) }
     val look = option("look")
-    BoxWithConstraints(Modifier.clearAndSetSemantics { contentDescription = view.spoken(look); onClick("Yenile") { feed.refresh(); true } }) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    if (open) WeatherSheet(view, state, onRefresh = feed::refresh, onClose = { open = false })
+    BoxWithConstraints(Modifier.clearAndSetSemantics { contentDescription = view.spoken(look); onClick("Ayrıntıları aç") { open = true; true } }) {
         val pad = 12.dp
         val width = maxWidth - pad * 2
         val height = maxHeight - pad * 2
         val text = LocalDensity.current.fontScale
-        WidgetCard(onClick = feed::refresh, padding = pad) {
+        WidgetCard(onClick = { open = true }, padding = pad) {
             when (look) {
                 "details" -> Details(view, width, height, text)
                 "hourly" -> Hourly(view, width, height, text)
@@ -225,9 +239,7 @@ private fun ColumnScope.Hourly(v: WeatherView, width: Dp, height: Dp, text: Floa
     val count = (width / (50.dp * text)).toInt().coerceIn(1, 12)
     // Az yerde ardışık saatler yerine iki saatte bir: günün gidişi görünsün.
     val step = if (count >= 9) 1 else 2
-    val hours = v.hours.filterIndexed { i, _ -> i % step == 0 }.take(count).toMutableList()
-    // İlk sütun başlıktaki güncel havayla aynı şeyi söylesin.
-    if (hours.isNotEmpty() && v.stale == null) hours[0] = hours[0].copy(temp = v.w.now.temp, code = v.w.now.code, day = v.w.now.day)
+    val hours = v.hours.filterIndexed { i, _ -> i % step == 0 }.take(count)
     val rain = room >= line * 3 + 28.dp && hours.any { (it.rain ?: 0) > 0 }
     val icon = (room - line * if (rain) 3 else 2).coerceIn(20.dp, 40.dp)
     Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
@@ -252,8 +264,6 @@ private fun ColumnScope.Daily(v: WeatherView, width: Dp, height: Dp, text: Float
     val low = days.minOfOrNull { it.min } ?: 0.0
     val high = days.maxOfOrNull { it.max } ?: 0.0
     val tiny = width < 150.dp * text       // yalnızca gün, simge ve en yüksek sıcaklık
-    val brand = LocalStatus.current.brandPrimary
-    val track = MaterialTheme.colorScheme.surfaceContainerHighest
     Column(Modifier.fillMaxWidth().weight(1f), Arrangement.SpaceEvenly) {
         for (d in days) Row(Modifier.fillMaxWidth().height(row), verticalAlignment = Alignment.CenterVertically) {
             Cell(if (d.date == v.today && !tiny) "Bugün" else DayShort.format(d.date), if (tiny) 35.dp * text else 52.dp * text, TextAlign.Start)
@@ -262,14 +272,22 @@ private fun ColumnScope.Daily(v: WeatherView, width: Dp, height: Dp, text: Float
             if (width >= 260.dp * text) Cell(d.rain?.takeIf { it > 0 }?.let { "%$it" }.orEmpty(), 46.dp * text, TextAlign.End, MaterialTheme.colorScheme.onSurfaceVariant)
             Cell(degrees(d.min), 40.dp * text, TextAlign.End, MaterialTheme.colorScheme.onSurfaceVariant)
             if (width < 210.dp * text) Spacer(Modifier.weight(1f))
-            else Canvas(Modifier.weight(1f).padding(horizontal = 10.dp).height(4.dp)) {
-                fun x(t: Double) = if (high > low) ((t - low) / (high - low) * size.width).toFloat() else 0f
-                val y = size.height / 2
-                drawLine(track, Offset(0f, y), Offset(size.width, y), size.height, StrokeCap.Round)
-                drawLine(brand, Offset(x(d.min), y), Offset(x(d.max), y), size.height, StrokeCap.Round)
-            }
+            else RangeBar(d, low, high, Modifier.weight(1f).padding(horizontal = 10.dp))
             Cell(degrees(d.max), 32.dp * text, TextAlign.End)
         }
+    }
+}
+
+/** Günün en düşük ve en yüksek sıcaklığı, gösterilen günlerin [low]–[high] aralığında. */
+@Composable
+internal fun RangeBar(d: WeatherDay, low: Double, high: Double, modifier: Modifier = Modifier) {
+    val brand = LocalStatus.current.brandPrimary
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    Canvas(modifier.height(4.dp)) {
+        fun x(t: Double) = if (high > low) ((t - low) / (high - low) * size.width).toFloat() else 0f
+        val y = size.height / 2
+        drawLine(track, Offset(0f, y), Offset(size.width, y), size.height, StrokeCap.Round)
+        drawLine(brand, Offset(x(d.min), y), Offset(x(d.max), y), size.height, StrokeCap.Round)
     }
 }
 

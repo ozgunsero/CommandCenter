@@ -37,9 +37,17 @@ data class WeatherPlace(val lat: Double, val lon: Double, val name: String) {
     }
 }
 
-data class WeatherNow(val temp: Double, val feels: Double, val humidity: Int, val wind: Double, val code: Int, val day: Boolean)
+/** Boş olabilenler yalnızca ayrıntı penceresinde görünür; servis vermezse o bilgi gösterilmez. */
+data class WeatherNow(
+    val temp: Double, val feels: Double, val humidity: Int, val wind: Double, val code: Int, val day: Boolean,
+    val gust: Double? = null, val windDirection: Int? = null, val cloud: Int? = null, val pressure: Double? = null,
+    val visibility: Double? = null, val dewPoint: Double? = null, val uv: Double? = null,
+)
 data class WeatherHour(val time: LocalDateTime, val temp: Double, val code: Int, val day: Boolean, val rain: Int?)
-data class WeatherDay(val date: LocalDate, val min: Double, val max: Double, val code: Int, val rain: Int?)
+data class WeatherDay(
+    val date: LocalDate, val min: Double, val max: Double, val code: Int, val rain: Int?,
+    val rainMm: Double? = null, val uv: Double? = null, val sunrise: LocalDateTime? = null, val sunset: LocalDateTime? = null,
+)
 
 /** [at]: alındığı an (epoch ms). Saatler ve günler yerin kendi saatiyledir; [offset] onun UTC farkı. */
 data class Weather(val now: WeatherNow, val hours: List<WeatherHour>, val days: List<WeatherDay>, val offset: ZoneOffset, val at: Long) {
@@ -53,14 +61,17 @@ data class Weather(val now: WeatherNow, val hours: List<WeatherHour>, val days: 
             val r = json.decodeFromString(Reply.serializer(), text)
             val c = r.current
             return Weather(
-                WeatherNow(c.temp, c.feels, c.humidity.toInt(), c.wind, c.code, c.day != 0),
+                WeatherNow(c.temp, c.feels, c.humidity.toInt(), c.wind, c.code, c.day != 0,
+                    c.gust, c.windDirection?.toInt(), c.cloud?.toInt(), c.pressure, c.visibility, c.dewPoint, c.uv),
                 r.hourly.time.mapIndexedNotNull { i, t ->
                     WeatherHour(LocalDateTime.parse(t), r.hourly.temp.getOrNull(i) ?: return@mapIndexedNotNull null, r.hourly.code.getOrNull(i) ?: return@mapIndexedNotNull null,
                         r.hourly.day.getOrNull(i) != 0, r.hourly.rain.getOrNull(i)?.toInt())
                 },
                 r.daily.time.mapIndexedNotNull { i, t ->
                     WeatherDay(LocalDate.parse(t), r.daily.min.getOrNull(i) ?: return@mapIndexedNotNull null, r.daily.max.getOrNull(i) ?: return@mapIndexedNotNull null,
-                        r.daily.code.getOrNull(i) ?: return@mapIndexedNotNull null, r.daily.rain.getOrNull(i)?.toInt())
+                        r.daily.code.getOrNull(i) ?: return@mapIndexedNotNull null, r.daily.rain.getOrNull(i)?.toInt(),
+                        r.daily.rainMm.getOrNull(i), r.daily.uv.getOrNull(i),
+                        r.daily.sunrise.getOrNull(i)?.let(LocalDateTime::parse), r.daily.sunset.getOrNull(i)?.let(LocalDateTime::parse))
                 },
                 ZoneOffset.ofTotalSeconds(r.offset), at)
         }
@@ -70,6 +81,9 @@ data class Weather(val now: WeatherNow, val hours: List<WeatherHour>, val days: 
     @Serializable private data class Current(
         @SerialName("temperature_2m") val temp: Double, @SerialName("apparent_temperature") val feels: Double, @SerialName("relative_humidity_2m") val humidity: Double,
         @SerialName("wind_speed_10m") val wind: Double, @SerialName("weather_code") val code: Int, @SerialName("is_day") val day: Int,
+        @SerialName("wind_gusts_10m") val gust: Double? = null, @SerialName("wind_direction_10m") val windDirection: Double? = null,
+        @SerialName("cloud_cover") val cloud: Double? = null, @SerialName("pressure_msl") val pressure: Double? = null,
+        val visibility: Double? = null, @SerialName("dew_point_2m") val dewPoint: Double? = null, @SerialName("uv_index") val uv: Double? = null,
     )
     @Serializable private data class Hourly(
         val time: List<String>, @SerialName("temperature_2m") val temp: List<Double?>, @SerialName("weather_code") val code: List<Int?>,
@@ -78,10 +92,13 @@ data class Weather(val now: WeatherNow, val hours: List<WeatherHour>, val days: 
     @Serializable private data class Daily(
         val time: List<String>, @SerialName("temperature_2m_min") val min: List<Double?>, @SerialName("temperature_2m_max") val max: List<Double?>,
         @SerialName("weather_code") val code: List<Int?>, @SerialName("precipitation_probability_max") val rain: List<Double?> = emptyList(),
+        @SerialName("precipitation_sum") val rainMm: List<Double?> = emptyList(), @SerialName("uv_index_max") val uv: List<Double?> = emptyList(),
+        val sunrise: List<String?> = emptyList(), val sunset: List<String?> = emptyList(),
     )
 }
 
-data class WeatherState(val value: Weather? = null, val failed: Boolean = false)
+/** [failed]: son deneme başarısız oldu; [value] yine de son bilinen havadır. */
+data class WeatherState(val value: Weather? = null, val failed: Boolean = false, val loading: Boolean = false)
 
 /**
  * Bir yerin havası (Open-Meteo.com, CC BY 4.0). Yalnızca widget görünürken, en çok [MaxAgeMs]'de bir sorulur; son yanıt
@@ -108,15 +125,19 @@ class WeatherFeed(scope: CoroutineScope, cacheDir: File, private val place: Weat
     fun refresh() { kick.trySend(Unit) }
 
     private suspend fun load() {
+        val last = current.value
+        current.value = last.copy(loading = true)
         current.value = try { WeatherState(runInterruptible(Dispatchers.IO) { fetch() }) }
-        catch (e: CancellationException) { throw e }
-        catch (_: Exception) { current.value.copy(failed = true) }
+        catch (e: CancellationException) { current.value = last; throw e }
+        catch (_: Exception) { last.copy(failed = true) }
     }
 
     private fun fetch(): Weather {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&timezone=auto&forecast_days=7&forecast_hours=24" +
-            "&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,wind_speed_10m" +
-            "&hourly=temperature_2m,weather_code,is_day,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+            "&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m" +
+            ",cloud_cover,pressure_msl,visibility,dew_point_2m,uv_index" +
+            "&hourly=temperature_2m,weather_code,is_day,precipitation_probability" +
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,uv_index_max,sunrise,sunset"
         val text = HttpClients.web.newCall(Request.Builder().url(url).build()).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             r.body.string()

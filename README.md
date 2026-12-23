@@ -2,6 +2,10 @@
 
 Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlanıp uygulama başlatma, telemetri izleme ve dosya aktarımı yapan iki parçalı sistem.
 
+## Sıradaki sürüm
+
+- **Hava durumu ayrıntıları:** Telefonda hava durumu widget'ına dokununca alttan ayrıntılı bir pencere açılır ve hava o anda yenilenir: hissedilen sıcaklık, rüzgâr yönü ve hamlesi, nem ve çiy noktası, yağış, UV, görüş, bulut, basınç, 24 saatlik ve 7 günlük tahmin, gün doğumu ve batımı.
+
 ## Sürüm 1.5.2
 
 - **Yeni simge seti:** PC ve telefon uygulamasındaki bütün simgeler, exe ve apk simgesi, ana ekran widget'ları ve tepsi simgesi yeni setten gelir. Simgeler yeniden çizilmedi; setin resimleri kullanılıyor. Açık temada renkleri okunaklı kalsın diye biraz koyulaşır; renk temasıyla değişmez.
