@@ -126,6 +126,18 @@ foreach (var s in new[] { 16, 20, 24, 32, 48 })
     livePngs.Add((s, ms.ToArray()));
 }
 WriteIco(Path.Combine(appAssets, "AppIcon-live.ico"), livePngs);
+// Telefonun karşılama ekranındaki logo
+using (var welcome = RenderLogo(384)) welcome.Save(Path.Combine(drawables, "logo.png"), ImageFormat.Png);
+// Kilit ekranındaki giriş kutucuğu: saydamlığı yok, koyu zemin
+using (var tile = new Bitmap(128, 128, PixelFormat.Format24bppRgb))
+{
+    using (var g = Graphics.FromImage(tile))
+    {
+        g.Clear(Color.FromArgb(0x16, 0x18, 0x1C));
+        Draw(g, logo, new RectangleF(14, 14, 100, 100));
+    }
+    tile.Save(Path.Combine(root, "src/CommandCenter.CredentialProvider/Tile.bmp"), ImageFormat.Bmp);
+}
 foreach (var s in new[] { 44, 64, 128, 256 })
 {
     using var bmp = RenderLogo(s);

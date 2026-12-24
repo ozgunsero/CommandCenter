@@ -11,6 +11,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -57,15 +58,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -80,6 +81,7 @@ import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
+import com.seroteknoloji.commandcenter.R
 import com.seroteknoloji.commandcenter.AppGraph
 import com.seroteknoloji.commandcenter.data.PairingLink
 import com.seroteknoloji.commandcenter.net.PairStep
@@ -108,7 +110,7 @@ fun Wordmark(modifier: Modifier = Modifier) {
 fun WelcomeScreen(onScan: () -> Unit, onLink: (String) -> Unit) {
     var manual by remember { mutableStateOf(false) }
     val intro: @Composable () -> Unit = {
-        LogoMark(Modifier.size(88.dp))
+        Image(painterResource(R.drawable.logo), "CommandCenter logosu", Modifier.size(96.dp))
         Spacer(Modifier.height(16.dp))
         Wordmark()
         Spacer(Modifier.height(8.dp))
@@ -158,28 +160,6 @@ private fun Step(n: Int, text: String) {
     Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
         Text("$n.", style = MaterialTheme.typography.bodyMedium.merge(NumberStyle), modifier = Modifier.widthIn(min = 22.dp), color = MaterialTheme.colorScheme.primary)
         Text(text, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-@Composable
-fun LogoMark(modifier: Modifier = Modifier) {
-    val s = LocalStatus.current
-    // assets/icons/icons.json → logo (64 birim)
-    val outer = listOf(45f to 9.5f, 22.5f to 9.5f, 9.5f to 22.5f, 9.5f to 41.5f, 22.5f to 54.5f, 45f to 54.5f)
-    val inner = listOf(40.5f to 21.5f, 28.5f to 21.5f, 22.5f to 27.5f, 22.5f to 36.5f, 28.5f to 42.5f, 40.5f to 42.5f)
-    val chevron = listOf(55f to 21f, 42.5f to 32f, 55f to 43f)
-    Canvas(modifier.semantics { contentDescription = "CommandCenter logosu" }) {
-        val k = size.minDimension / 64f
-        fun poly(pts: List<kotlin.Pair<Float, Float>>, c: Color, w: Float) {
-            val p = androidx.compose.ui.graphics.Path()
-            pts.forEachIndexed { i, (x, y) -> if (i == 0) p.moveTo(x * k, y * k) else p.lineTo(x * k, y * k) }
-            drawPath(p, c, style = Stroke(width = w * k, join = androidx.compose.ui.graphics.StrokeJoin.Miter))
-        }
-        poly(outer, s.brandPrimary, 8f)
-        poly(inner, s.brandAccent, 6.5f)
-        poly(chevron, Color(0xFF2EC5FF), 4.5f)
-        val f = androidx.compose.ui.graphics.Path().apply { moveTo(51f * k, 27.5f * k); lineTo(45f * k, 32f * k); lineTo(51f * k, 36.5f * k); close() }
-        drawPath(f, s.brandAccent)
     }
 }
 

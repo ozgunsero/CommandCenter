@@ -605,30 +605,8 @@ private:
 
     static HBITMAP MakeTileBitmap()
     {
-        // 128×128 marka mavisi kutucuk, beyaz "C" ve turuncu nokta (ikon paketinin vurgu rengi).
-        const int n = 128;
-        BITMAPINFO bi{};
-        bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
-        bi.bmiHeader.biWidth = n;
-        bi.bmiHeader.biHeight = -n;
-        bi.bmiHeader.biPlanes = 1;
-        bi.bmiHeader.biBitCount = 32;
-        bi.bmiHeader.biCompression = BI_RGB;
-        void* bits = nullptr;
-        HBITMAP bmp = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
-        if (!bmp || !bits) return bmp;
-        auto* px = static_cast<UINT32*>(bits);
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                int dx = x - n / 2, dy = y - n / 2;
-                int d2 = dx * dx + dy * dy;
-                UINT32 c = 0xFF1A66D2;
-                if (d2 < 40 * 40 && d2 > 28 * 28 && !(dx > 12 && dy > -22 && dy < 22)) c = 0xFFFFFFFF;
-                if (d2 < 9 * 9) c = 0xFFFF8A1F;
-                px[y * n + x] = c;
-            }
-        return bmp;
+        // Uygulama logosu (Tile.bmp, tools/CommandCenter.IconGen üretir). Kutucuğu LogonUI serbest bırakır.
+        return static_cast<HBITMAP>(LoadImageW(g_hinst, MAKEINTRESOURCEW(1), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION));
     }
 
     LONG _ref = 1;
