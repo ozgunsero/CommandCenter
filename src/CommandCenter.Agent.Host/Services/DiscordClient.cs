@@ -75,16 +75,15 @@ public sealed partial class DiscordClient(string path, HttpMessageHandler? http 
     }
 
     /// <summary>Discord uygulama kaydını saklar ve hemen bağlanır (Discord'da onay penceresi açılır).</summary>
-    public void Configure(string clientId, string secret) { Save(new Saved(clientId.Trim(), secret.Trim())); Restart(); }
+    public void Configure(string clientId, string secret) { lock (_lock) { Save(new Saved(clientId.Trim(), secret.Trim())); Restart(); } }
 
     /// <summary>Kaydı ve oturumu bu PC'den siler. Discord'daki izin ayrıca Ayarlar → Yetkili Uygulamalar'dan kaldırılabilir.</summary>
-    public void Forget() { if (File.Exists(path)) File.Delete(path); Restart(); }
+    public void Forget() { lock (_lock) { if (File.Exists(path)) File.Delete(path); Restart(); } }
 
     /// <summary>Reddedilen ya da kopan bağlantıyı yeniden dener.</summary>
     public void Restart()
     {
-        lock (_lock) _connection?.Cancel();
-        Kick(_changed);
+        lock (_lock) { _connection?.Cancel(); Kick(_changed); }
     }
 
     private static void Kick(SemaphoreSlim s) { try { s.Release(); } catch (SemaphoreFullException) { } }
@@ -100,11 +99,13 @@ public sealed partial class DiscordClient(string path, HttpMessageHandler? http 
         while (!stop.IsCancellationRequested)
         {
             using var c = CancellationTokenSource.CreateLinkedTokenSource(stop);
-            lock (_lock) _connection = c;
+            Saved? saved;
+            // Buraya kadarki değişiklikler zaten okunan kayıttadır; artakalan işaret reddedilen izni yeniden sordururdu.
+            lock (_lock) { _connection = c; _changed.Wait(0, CancellationToken.None); saved = Load(); }
             var wait = Timeout.InfiniteTimeSpan;
             try
             {
-                if (Load() is not { } saved) Set(new("off", "Discord bu PC'de ayarlanmamış."));
+                if (saved is null) Set(new("off", "Discord bu PC'de ayarlanmamış."));
                 else { await ConnectAsync(saved, () => failures = 0, c.Token); throw new IOException(); }
             }
             catch (OperationCanceledException) when (c.IsCancellationRequested) { wait = TimeSpan.Zero; }
@@ -121,7 +122,7 @@ public sealed partial class DiscordClient(string path, HttpMessageHandler? http 
             {
                 lock (_lock) { _connection = null; _servers = []; _notes.Clear(); _chat = null; _chatChannel = null; _canRead = false; }
             }
-            try { if (wait != TimeSpan.Zero) await _changed.WaitAsync(wait, stop); else _changed.Wait(0, CancellationToken.None); }
+            try { if (wait != TimeSpan.Zero) await _changed.WaitAsync(wait, stop); }
             catch (OperationCanceledException) { return; }
         }
     }

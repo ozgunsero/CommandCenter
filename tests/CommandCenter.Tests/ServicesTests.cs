@@ -238,6 +238,25 @@ public class DiscordTests
         }
     }
 
+    /// <summary>Kayıt tam bağlantı başlarken değişirse izin penceresi ikinci kez açılıyordu.</summary>
+    [Fact]
+    public async Task SavingWhileStartingAsksOnlyOnce()
+    {
+        using var dir = new TempDir();
+        await Task.WhenAll(Enumerable.Range(0, 200).Select(async i =>
+        {
+            var fake = new FakeDiscord { AuthorizeError = "OAuth2 Error: access_denied" };
+            await using var d = new DiscordClient(Path.Combine(dir.Sub($"d{i}"), "discord.bin"), fake, fake.OpenAsync);
+            await Task.Yield();
+            d.Start();
+            if (i % 4 != 0) Thread.SpinWait(i * 200);
+            d.Configure(Id, Secret);
+            await Until(d, s => s.Status == "refused");
+            await Task.Delay(300);
+            lock (fake.Commands) Assert.Single(fake.Commands, "AUTHORIZE");
+        }));
+    }
+
     [Theory]
     [InlineData("Missing \"redirect_uri\"", HttpStatusCode.OK, "http://127.0.0.1")]
     [InlineData("OAuth2 Error: access_denied", HttpStatusCode.OK, "izin verilmedi")]

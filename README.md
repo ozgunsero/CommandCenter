@@ -5,6 +5,7 @@ Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlan�
 ## Sürüm 1.5.7
 
 - **Güncelleme indirilirken pencere kilitlenmez:** İndirme arka planda yürür, ekran yalnızca yüzde değişince yenilenir.
+- **Discord izni bir kez sorulur:** Discord kaydı tam bağlantı kurulurken değiştirilirse izin penceresi ikinci kez açılabiliyordu.
 
 ## Sürüm 1.5.6
 
