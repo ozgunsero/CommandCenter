@@ -70,12 +70,14 @@ Eşleştirme diyaloğunda PC kullanıcısı seçer; sonradan PC panelinden deği
 | `input.control` | Touchpad: fareyi telefondan yönetme (1.5.1) | **Kapalı** |
 | `pc.manage` | İşlem sonlandırma, Bluetooth'u açma ve kapatma | **Kapalı** |
 | `discord.use` | Discord: ses kanalı, bildirimler ve iletiler | **Kapalı** |
+| `zelora.control` | Zelora Tune: oyun modu, çalışma modu, hızlandırma (1.5.8) | **Kapalı** |
 
 Ek kurallar:
 - İzinler PC'de değiştirilince cihazın açık bağlantısı kapatılır; telefon hemen yeniden bağlanıp yeni izinleri öğrenir (1.5.1).
 - `power.control` işlemleri `confirm: true` alanı ister ve PC'de 10 sn'lik iptal edilebilir bir geri sayım bildirimi gösterir (yeniden başlat/kapat için).
 - `processes.end` `confirm: true` ister; Windows'un kendi işlemleri ve CommandCenter sonlandırılamaz.
 - Discord uygulama kaydı ve oturumu PC'de DPAPI ile şifreli tutulur. İletiler ve bildirimler yalnızca bellektedir; diske ve günlüğe yazılmaz.
+- Zelora Tune yalnızca bu PC'deki yerel borusundan (`\\.\pipe\ZeloraTune.Remote.v1`) yönetilir; ağ portu açılmaz. Telefon yalnızca iki moddan birini ve hızlandırmayı isteyebilir. İki ayrı izin gerekir: CommandCenter'da `zelora.control`, Zelora'nın ayarlarında "CommandCenter'dan kontrole izin ver". Yönetici hakkı isteyen Zelora'yı CommandCenter başlatmaz ve boruya bağlanırken kimliğini kullanma hakkı vermez.
 - AI kotaları, araçların kendi kullanım raporlarından okunur; CommandCenter bu hesapların anahtarlarını okumaz.
 - `screen.view` etkinken PC tepsi simgesi turuncu nokta ile işaretlenir ve önizleme başladığında bildirim gösterilir.
 - Makro adımları yalnızca PC arayüzünde tanımlanır; telefon yalnızca `macro_id` gönderir. Telefon makro **oluşturamaz/düzenleyemez**.

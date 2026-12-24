@@ -26,7 +26,7 @@ public class PhoneLayoutTests
     [Fact]
     public void DefaultLayoutIsSoundAndSurvivesCleaning()
     {
-        Assert.Equal(31, WidgetTypes.All.Count);
+        Assert.Equal(33, WidgetTypes.All.Count);
         Assert.All(WidgetTypes.All, t => Assert.True(t.Scope is null || Scopes.IsKnown(t.Scope), t.Type));
         Assert.All(WidgetTypes.DefaultLayout.Pages, AssertSound);
         var clean = LayoutRules.Clean(WidgetTypes.DefaultLayout);

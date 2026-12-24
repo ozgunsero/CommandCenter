@@ -122,6 +122,11 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_lock_info" />
         </receiver>
 
+        <receiver android:name=".notify.GameModeWidget" android:exported="false" android:label="@string/widget_game">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_game_info" />
+        </receiver>
+
         <receiver android:name=".notify.ShortcutsWidget" android:exported="false" android:label="@string/widget_shortcuts">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_shortcuts_info" />

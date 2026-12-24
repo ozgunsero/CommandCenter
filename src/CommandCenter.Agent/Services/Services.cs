@@ -202,6 +202,7 @@ public static class Format
         Scopes.InputControl => "Touchpad (fareyi yönetme)",
         Scopes.PcManage => "İşlem sonlandırma ve Bluetooth",
         Scopes.DiscordUse => "Discord (ses, bildirim ve iletiler)",
+        Scopes.ZeloraControl => "Zelora Tune (oyun ve çalışma modu)",
         _ => s,
     };
 

@@ -39,6 +39,7 @@ public sealed class WsSession
         [Ops.ProcessesList] = Scopes.TelemetryRead, [Ops.ProcessesEnd] = Scopes.PcManage, [Ops.QuotaGet] = Scopes.TelemetryRead,
         [Ops.BluetoothGet] = Scopes.PcManage, [Ops.BluetoothSet] = Scopes.PcManage,
         [Ops.DiscordGet] = Scopes.DiscordUse, [Ops.DiscordAct] = Scopes.DiscordUse,
+        [Ops.ZeloraStatus] = Scopes.ZeloraControl, [Ops.ZeloraMode] = Scopes.ZeloraControl, [Ops.ZeloraBoost] = Scopes.ZeloraControl,
         [Ops.ScreenSources] = Scopes.ScreenView, [Ops.ScreenCapture] = Scopes.ScreenView,
         [Ops.ScreenStreamStart] = Scopes.ScreenView, [Ops.ScreenStreamStop] = Scopes.ScreenView, [Ops.ScreenAck] = Scopes.ScreenView,
     };
@@ -127,7 +128,9 @@ public sealed class WsSession
                 }
 
                 // İstekler sıralı işlenir; uzun sürenler (makro) kendi görevine ayrılır.
-                await DispatchAsync(env, ct);
+                // Zelora'nın yanıtı saniyeler sürebilir: beklerken telefonun öteki istekleri durmasın.
+                if (env.Op is Ops.ZeloraStatus or Ops.ZeloraMode or Ops.ZeloraBoost) _ = DispatchAsideAsync(env, ct);
+                else await DispatchAsync(env, ct);
             }
         }
         catch (OperationCanceledException) { }
@@ -212,6 +215,12 @@ public sealed class WsSession
     }
 
     // ── Yönlendirme ───────────────────────────────────────────────────
+    private async Task DispatchAsideAsync(Envelope env, CancellationToken ct)
+    {
+        try { await DispatchAsync(env, ct); }
+        catch (Exception e) when (e is OperationCanceledException or WebSocketException or ObjectDisposedException) { }   // telefon bu arada ayrıldı
+    }
+
     private async Task DispatchAsync(Envelope env, CancellationToken ct)
     {
         var id = env.Id!.Value;
@@ -268,6 +277,9 @@ public sealed class WsSession
                 Ops.DiscordGet => _rt.Discord.State(env.Body<DiscordGet>()),
                 Ops.DiscordAct => await DiscordAsync(env.Body<DiscordActReq>(), ct),
                 Ops.QuotaGet => _rt.Quotas.State(env.Body<QuotaGet>()),
+                Ops.ZeloraStatus => await _rt.Zelora.StatusAsync(ct),
+                Ops.ZeloraMode => await ZeloraAsync(env.Body<ZeloraMode>(), ct),
+                Ops.ZeloraBoost => await ZeloraAsync(null, ct),
                 Ops.PhoneScreenState => OnPhoneScreen(env.Body<PhoneScreenState>()),
                 Ops.UpdateInfo => _rt.Updates.Info(),
                 Ops.LayoutGet => LayoutGet(),
@@ -363,6 +375,20 @@ public sealed class WsSession
         var state = await _rt.Discord.ActAsync(r, ct);
         _rt.Audit.Write("discord." + r.Action, Device!.DeviceId, r.On?.ToString());
         return state;
+    }
+
+    /// <param name="mode">null: hızlandır.</param>
+    private async Task<ZeloraState> ZeloraAsync(ZeloraMode? mode, CancellationToken ct)
+    {
+        var deviceId = Device!.DeviceId;
+        var action = mode is null ? "zelora.boost" : $"zelora.{mode.Mode}";
+        try
+        {
+            var state = mode is null ? await _rt.Zelora.BoostAsync(ct) : await _rt.Zelora.ModeAsync(mode, ct);
+            if (state.Status == "ready") _rt.Audit.Write(action, deviceId, mode is null ? null : mode.On ? "açıldı" : "kapatıldı");
+            return state;
+        }
+        catch (ProtocolException e) when (e.Code == ErrorCodes.Unavailable) { _rt.Audit.Write(action, deviceId, e.Message, false); throw; }
     }
 
     private MacroRunStarted RunMacro(MacrosRun r, CancellationToken ct)

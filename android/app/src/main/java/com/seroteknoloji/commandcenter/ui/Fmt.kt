@@ -57,6 +57,7 @@ object Fmt {
         "telemetry.read" -> "Telemetri"; "apps.launch" -> "Uygulamalar"; "macros.run" -> "Makrolar"; "media.control" -> "Medya ve ses"
         "power.control" -> "Güç"; "files.write" -> "Dosya gönderme"; "clipboard.rw" -> "Pano"; "screen.view" -> "Ekran"; "config.alerts" -> "Eşik ayarları"; "pc.unlock" -> "Kilit açma"; "input.control" -> "Touchpad (fareyi yönetme)"
         "pc.manage" -> "İşlem sonlandırma ve Bluetooth"; "discord.use" -> "Discord (ses, bildirim ve iletiler)"
+        "zelora.control" -> "Zelora Tune (oyun ve çalışma modu)"
         else -> s
     }
 }

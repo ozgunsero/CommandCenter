@@ -17,6 +17,14 @@ import com.seroteknoloji.commandcenter.protocol.MediaKey
 import com.seroteknoloji.commandcenter.protocol.MediaStatus
 import com.seroteknoloji.commandcenter.protocol.Ops
 import com.seroteknoloji.commandcenter.protocol.PowerAction
+import com.seroteknoloji.commandcenter.protocol.Scopes
+import com.seroteknoloji.commandcenter.protocol.ZELORA_TIMEOUT_MS
+import com.seroteknoloji.commandcenter.protocol.ZeloraMode
+import com.seroteknoloji.commandcenter.protocol.ZeloraState
+import com.seroteknoloji.commandcenter.ui.Fmt
+import com.seroteknoloji.commandcenter.ui.widgets.zeloraDone
+import com.seroteknoloji.commandcenter.ui.widgets.zeloraProblem
+import com.seroteknoloji.commandcenter.ui.widgets.zeloraToggle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -144,6 +152,42 @@ class LockWidget : AppWidgetProvider() {
             } finally { pending.finish() }
         }
     }
+}
+
+/** Ana ekran widget'ı (1x1): tek dokunuşla PC'de Zelora Tune'un oyun modunu açar, açıksa kapatır. */
+class GameModeWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val v = RemoteViews(context.packageName, R.layout.widget_game).apply {
+            setOnClickPendingIntent(android.R.id.background, PendingIntent.getBroadcast(context, 0,
+                Intent(context, GameModeWidget::class.java).setAction(ACTION_TOGGLE), PendingIntent.FLAG_IMMUTABLE))
+        }
+        manager.updateAppWidget(ids, v)
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != ACTION_TOGGLE) return super.onReceive(context, intent)
+        val app = context.applicationContext
+        val pending = goAsync()
+        // Mod değişimi goAsync süresinden uzun sürebilir: iş ayrı yürür, sonucu gelince söylenir.
+        val work = widgetScope.launch {
+            var text = ""
+            val err = runOnPc(AppGraph.get(app), 7_000) { text = toggle() }
+            Toast.makeText(app, err ?: text, Toast.LENGTH_LONG).show()
+        }
+        widgetScope.launch { try { withTimeoutOrNull(9_000) { work.join() } } finally { pending.finish() } }
+    }
+
+    private suspend fun AppGraph.toggle(): String {
+        val c = connections.connected() ?: return "PC'ye bağlanılamadı"
+        if (Scopes.ZELORA_CONTROL !in c.scopes) return "İzin kapalı. PC'de Cihazlar → İzinler: ${Fmt.scope(Scopes.ZELORA_CONTROL)}"
+        if ("zelora" !in c.caps) return "Bunun için PC'deki CommandCenter'ı güncelleyin."
+        val now = connections.call<Empty, ZeloraState>(Ops.ZELORA_STATUS, Empty, ZELORA_TIMEOUT_MS)
+        zeloraProblem(now)?.let { return it }
+        val request = zeloraToggle(now, "game")
+        return zeloraDone(connections.call<ZeloraMode, ZeloraState>(Ops.ZELORA_MODE, request, ZELORA_TIMEOUT_MS), request)
+    }
+
+    private companion object { const val ACTION_TOGGLE = "com.seroteknoloji.commandcenter.WIDGET_GAME_MODE" }
 }
 
 /** Uygulamayı açıp bir işlem başlatan 1x1 widget (PC'yi aç / Kilit aç / Giriş yap). */

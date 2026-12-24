@@ -52,6 +52,9 @@ public static class ActivityFeed
         "mirror.stop" => "Telefon ekranı gösterimi durdu",
         "mirror.failed" => "Telefon ekranı gösterilemedi",
         "update.apk" => "Telefon güncellemeyi indirdi",
+        "zelora.game" => "Zelora Tune: oyun modu",
+        "zelora.work" => "Zelora Tune: çalışma modu",
+        "zelora.boost" => "Zelora Tune: hızlandırma",
         var a when a.StartsWith("power.") => "Güç komutu: " + Format.PowerAction(a[6..]),
         _ => e.Action,
     };
@@ -67,6 +70,7 @@ public static class ActivityFeed
         var a when a.StartsWith("clipboard") || a.StartsWith("input") => "clipboard",
         var a when a.StartsWith("screen") => "window",
         var a when a.StartsWith("mirror") => "monitor",
+        var a when a.StartsWith("zelora") => "dashboard",
         _ => "history",
     };
 }

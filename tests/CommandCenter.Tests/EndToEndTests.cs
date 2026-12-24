@@ -432,6 +432,46 @@ public class EndToEndTests : IAsyncLifetime
         AssertMatchesSchema(c.Log.Concat(plain.Log));
     }
 
+    [Fact]
+    public async Task ZeloraNeedsItsOwnScopeAndDoesNotBlockOthers()
+    {
+        await using var zelora = new FakeZelora { BoostTime = TimeSpan.FromSeconds(2) };
+        _rt.Zelora = zelora.Client;
+        var audit = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        _rt.Audit.Written += e => audit.Enqueue($"{e.Action}:{e.Detail}");
+        Assert.DoesNotContain(Scopes.ZeloraControl, Scopes.Defaults);
+
+        var (plain, plainId) = await PairAsync(Scopes.Defaults);
+        await using (plain)
+        {
+            Assert.Contains("zelora", (await AuthAsync(plain, plainId)).Caps);
+            foreach (var (op, body) in new (string, object)[] { (Ops.ZeloraStatus, new Empty()), (Ops.ZeloraMode, new ZeloraMode("game", true)), (Ops.ZeloraBoost, new Empty()) })
+                Assert.Equal(ErrorCodes.ScopeDenied, (await plain.RequestAsync(op, body)).Body<ErrorBody>().Code);
+            Assert.Empty(zelora.Requests);
+        }
+
+        var (c, id) = await PairAsync(Scopes.All);
+        await using var _ = c;
+        await AuthAsync(c, id);
+        Assert.Equal("none", (await c.RequestAsync(Ops.ZeloraStatus, new Empty())).Body<ZeloraState>().Mode);
+        Assert.Equal("game", (await c.RequestAsync(Ops.ZeloraMode, new ZeloraMode("game", true))).Body<ZeloraState>().Mode);
+        Assert.Equal(ErrorCodes.BadRequest, (await c.RequestAsync(Ops.ZeloraMode, new ZeloraMode("turbo", true))).Body<ErrorBody>().Code);
+
+        // Hızlandırma sürerken telefonun öteki istekleri yanıtlanır.
+        var boost = await c.SendAsync(Ops.ZeloraBoost, new Empty());
+        var ping = await c.SendAsync(Ops.Ping, new Empty());
+        Assert.Equal(ping, (await c.ReceiveAsync()).Id);
+        var boosted = await c.ReceiveAsync();
+        Assert.Equal(boost, boosted.Id);
+        Assert.Equal("ready", boosted.Body<ZeloraState>().Status);
+        Assert.Contains("zelora.game:açıldı", audit);
+        Assert.Contains("zelora.boost:", audit);
+
+        zelora.Error = "disabled";
+        Assert.Equal("disabled", (await c.RequestAsync(Ops.ZeloraStatus, new Empty())).Body<ZeloraState>().Status);
+        AssertMatchesSchema(c.Log.Concat(plain.Log).Where(m => !m.Contains("turbo")));
+    }
+
     // ── Faz 4: pano, ekran, sözleşme ──────────────────────────────────
 
     [Fact]

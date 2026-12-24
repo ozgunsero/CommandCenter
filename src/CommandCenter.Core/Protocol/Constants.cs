@@ -85,6 +85,9 @@ public static class Ops
     public const string DiscordGet = "discord.get";
     public const string DiscordAct = "discord.act";
     public const string QuotaGet = "quota.get";
+    public const string ZeloraStatus = "zelora.status";
+    public const string ZeloraMode = "zelora.mode";
+    public const string ZeloraBoost = "zelora.boost";
 
     public const string LayoutGet = "layout.get";
     public const string LayoutChanged = "layout.changed";
@@ -109,11 +112,13 @@ public static class Scopes
     public const string PcManage = "pc.manage";
     /// <summary>Discord: ses kanalı düğmeleri, bildirim ve iletiler. Varsayılan olarak kapalı.</summary>
     public const string DiscordUse = "discord.use";
+    /// <summary>Zelora Tune: oyun modu, çalışma modu ve hızlandırma. Varsayılan olarak kapalı.</summary>
+    public const string ZeloraControl = "zelora.control";
 
     public static readonly IReadOnlyList<string> All =
     [
         TelemetryRead, AppsLaunch, MacrosRun, MediaControl, PowerControl,
-        FilesWrite, ClipboardRw, ScreenView, ConfigAlerts, Unlock, InputControl, PcManage, DiscordUse,
+        FilesWrite, ClipboardRw, ScreenView, ConfigAlerts, Unlock, InputControl, PcManage, DiscordUse, ZeloraControl,
     ];
 
     /// <summary>Eşleştirme diyaloğunda varsayılan olarak işaretli olanlar (03-guvenlik.md §4).</summary>

@@ -252,6 +252,14 @@ public sealed record QuotaProvider(string Id, string Name, string Status, IReadO
 /// <param name="ResetText">Kaynak yenilenme anını yalnızca yazıyla veriyorsa.</param>
 public sealed record QuotaLimit(string Label, double UsedPct, long? ResetsAt = null, string? ResetText = null);
 
+// ── Zelora Tune ──────────────────────────────────────────────────────
+/// <param name="Status">ready | busy (başka işlem sürüyor) | not_running | disabled (Zelora'nın ayarlarında CommandCenter'a izin verilmemiş)</param>
+/// <param name="Mode">none | game | work; yalnızca ready ve busy'de dolu.</param>
+/// <param name="Message">Zelora'nın kendi dilinde kısa sonuç metni.</param>
+public sealed record ZeloraState(string Status, string? Mode = null, string? Version = null, string? Message = null);
+/// <param name="Mode">game | work. Biri açılırken Zelora ötekini kapatır.</param>
+public sealed record ZeloraMode(string Mode, bool On);
+
 // ── Telefon düzeni ───────────────────────────────────────────────────
 /// <summary>Bu PC'nin telefon düzeni. Değişince telefona gövdesiz <c>layout.changed</c> gider, telefon yeniden ister.</summary>
 public sealed record LayoutState(Layout.LayoutDoc Layout);

@@ -6,6 +6,8 @@
     <string name="widget_media_desc">PC\'de çalanı gösterir; önceki, oynat/duraklat ve sonraki düğmeleri</string>
     <string name="widget_lock">PC\'yi kilitle</string>
     <string name="widget_lock_desc">Tek dokunuşla PC\'yi kilitler</string>
+    <string name="widget_game">PC oyun modu</string>
+    <string name="widget_game_desc">Tek dokunuşla Zelora Tune\'un oyun modunu açar ya da kapatır</string>
     <string name="widget_wake">PC\'yi aç</string>
     <string name="widget_wake_desc">Kapalı PC\'yi uyandırır</string>
     <string name="widget_unlock">PC kilidini aç</string>

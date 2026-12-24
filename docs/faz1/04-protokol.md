@@ -313,9 +313,9 @@ Telefonun sayfaları ve widget'ları PC'de dizilir ve PC'de saklanır (`phone-la
 - Telefon son düzeni saklar ve çevrimdışıyken onu gösterir. Tanımadığı bir türün yerinde "güncelleme gerekli" iletisi durur.
 - Güç menüsü ve "Tümü" ekranı düzende yer almaz; telefonda her zaman bulunur.
 
-## 10. İşlemler, Bluetooth, Discord ve AI kotaları
+## 10. İşlemler, Bluetooth, Discord, AI kotaları ve Zelora Tune
 
-PC özellikleri: `processes`, `bluetooth`, `discord`, `quota`. Alanların tamamı `contracts/protocol-v1.schema.json` dosyasındadır.
+PC özellikleri: `processes`, `bluetooth`, `discord`, `quota`, `zelora`. Alanların tamamı `contracts/protocol-v1.schema.json` dosyasındadır.
 
 | İşlem | Gövde → yanıt | Kapsam |
 |---|---|---|
@@ -325,6 +325,10 @@ PC özellikleri: `processes`, `bluetooth`, `discord`, `quota`. Alanların tamam�
 | `discord.get` | `{channels?, chat?}` → `{status, voice?, servers?, notes?, chat?, …}` | `discord.use` |
 | `discord.act` | `{action:"mute"\|"deafen"\|"leave"\|"join"\|"chat"\|"clear", on?, channel?}` → `discord.get` yanıtı | `discord.use` |
 | `quota.get` | `{provider?, refresh?}` → `{providers}` (PC'de Ayarlar → Hizmetler'deki sırayla) | `telemetry.read` |
+| `zelora.status`, `zelora.boost` | `{}` → `{status, mode?, version?, message?}` | `zelora.control` |
+| `zelora.mode` | `{mode:"game"\|"work", on}` → `zelora.status` yanıtı | `zelora.control` |
+
+Zelora Tune'un `status` değeri: `ready`, `busy`, `not_running` (PC'de açık değil), `disabled` (Zelora'nın ayarlarında izin verilmemiş). `mode` (`none`, `game`, `work`) yalnızca ilk ikisinde vardır. Yapılamayan mod değişimi ve hızlandırma `unavailable` hatası döndürür. Yanıt 17 saniyeyi bulabilir; bu istekler ayrı yürür, sonraki isteklerin yanıtı önce gelebilir.
 
 Kotalar yalnızca bir telefon ya da PC'nin Ayarlar sayfası sorduğunda okunur; yanıt 5 dakika saklanır, `refresh` en çok 30 saniyede bir yeniden okutur.
 

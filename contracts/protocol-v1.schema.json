@@ -645,6 +645,30 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/zeloraState"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/zeloraState"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/zeloraMode"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/zeloraMode"
+          }
+        }
+      }
     }
   ],
   "$defs": {
@@ -1128,6 +1152,30 @@
             "const": "discord.act"
           }
         }
+      },
+      "zeloraState": {
+        "properties": {
+          "t": {
+            "const": "res"
+          },
+          "op": {
+            "enum": [
+              "zelora.status",
+              "zelora.mode",
+              "zelora.boost"
+            ]
+          }
+        }
+      },
+      "zeloraMode": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "zelora.mode"
+          }
+        }
       }
     },
     "b64url": {
@@ -1153,7 +1201,8 @@
         "pc.unlock",
         "input.control",
         "pc.manage",
-        "discord.use"
+        "discord.use",
+        "zelora.control"
       ]
     },
     "metricValue": {
@@ -2749,6 +2798,53 @@
               }
             }
           }
+        }
+      }
+    },
+    "zeloraState": {
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "ready",
+            "busy",
+            "not_running",
+            "disabled"
+          ]
+        },
+        "mode": {
+          "enum": [
+            "none",
+            "game",
+            "work"
+          ]
+        },
+        "version": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "zeloraMode": {
+      "type": "object",
+      "required": [
+        "mode",
+        "on"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "game",
+            "work"
+          ]
+        },
+        "on": {
+          "type": "boolean"
         }
       }
     }

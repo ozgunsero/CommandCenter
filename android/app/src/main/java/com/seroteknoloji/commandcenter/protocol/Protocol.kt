@@ -111,6 +111,9 @@ object Ops {
     const val DISCORD_GET = "discord.get"
     const val DISCORD_ACT = "discord.act"
     const val QUOTA_GET = "quota.get"
+    const val ZELORA_STATUS = "zelora.status"
+    const val ZELORA_MODE = "zelora.mode"
+    const val ZELORA_BOOST = "zelora.boost"
     const val LAYOUT_GET = "layout.get"
     const val LAYOUT_CHANGED = "layout.changed"
 }
@@ -129,6 +132,7 @@ object Scopes {
     const val INPUT_CONTROL = "input.control"
     const val PC_MANAGE = "pc.manage"
     const val DISCORD_USE = "discord.use"
+    const val ZELORA_CONTROL = "zelora.control"
 }
 
 /** Bu uygulamanın PC'ye bildirdiği yetenekler. */
@@ -281,6 +285,12 @@ object CloseCodes {
 @Serializable data class DiscordNote(val id: String, val ts: Long, val title: String, val body: String)
 @Serializable data class DiscordChat(val channel: String? = null, val name: String? = null, val server: String? = null, val followsVoice: Boolean = true, val messages: List<DiscordMessage> = emptyList(), val message: String? = null)
 @Serializable data class DiscordMessage(val id: String, val author: String, val text: String, val ts: Long, val attachments: Int = 0)
+
+/** PC, Zelora Tune'un yanıtını en çok 17 sn bekler. */
+const val ZELORA_TIMEOUT_MS = 20_000L
+/** [status]: ready, busy, not_running, disabled. [mode]: none, game, work (yalnızca ready ve busy'de). */
+@Serializable data class ZeloraState(val status: String, val mode: String? = null, val version: String? = null, val message: String? = null)
+@Serializable data class ZeloraMode(val mode: String, val on: Boolean)
 
 @Serializable data class QuotaGet(val provider: String? = null, val refresh: Boolean = false)
 @Serializable data class QuotaState(val providers: List<QuotaProvider>)

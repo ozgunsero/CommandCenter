@@ -2,6 +2,15 @@
 
 Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlanıp uygulama başlatma, telemetri izleme ve dosya aktarımı yapan iki parçalı sistem.
 
+## Sürüm 1.5.8
+
+- **Zelora Tune telefondan yönetilir:** Yeni "Zelora Tune" widget'ında üç büyük düğme var: Oyun modu, Çalışma modu ve Hızlandır. Açık olan mod renkli görünür; yeniden dokununca kapanır.
+- **Zelora Tune düğmesi:** Bu üç işlevden yalnızca biri için küçük widget.
+- **Ana ekrandan tek dokunuş:** Telefonun ana ekranına eklenen "PC oyun modu" widget'ı, uygulamayı açmadan oyun modunu açar ya da kapatır.
+- **İki izin gerekir, ikisi de varsayılan olarak kapalı:** PC'de CommandCenter → Cihazlar → İzinler'den "Zelora Tune" ve Zelora Tune → Ayarlar'dan "CommandCenter'dan kontrole izin ver".
+
+Zelora Tune 2.0.0.7 ya da sonrası gerekir ve PC'de açık olmalıdır. Hem PC hem telefon uygulaması 1.5.8 olmalıdır.
+
 ## Sürüm 1.5.7
 
 - **Güncelleme indirilirken pencere kilitlenmez:** İndirme arka planda yürür, ekran yalnızca yüzde değişince yenilenir.

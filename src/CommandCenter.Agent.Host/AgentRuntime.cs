@@ -61,6 +61,8 @@ public sealed class AgentRuntime : IAsyncDisposable
     public Services.DiscordClient Discord { get; }
     /// <summary>Claude, Codex ve Antigravity'nin kalan kullanımı; yalnızca telefon sorunca okunur.</summary>
     public Services.QuotaService Quotas { get; internal set; }
+    /// <summary>Bu PC'deki Zelora Tune; yalnızca telefon isteyince sorulur.</summary>
+    public Services.ZeloraClient Zelora { get; internal set; } = new();
     /// <summary>Uygulaması olmayan telefona APK'yı QR ile indirtme bağlantıları.</summary>
     public InstallLinkServer InstallLinks { get; }
     /// <summary>Telefondan Windows kilidini açma (kilit ekranı bileşeniyle).</summary>
@@ -343,7 +345,7 @@ public sealed class AgentRuntime : IAsyncDisposable
     // ── Bilgi ─────────────────────────────────────────────────────────
     public IReadOnlyList<string> Caps()
     {
-        var caps = new List<string>(Telemetry.Caps()) { "media", "power", "apps", "macros", "files", "clipboard", "screen.capture", "screen.stream", "update", "layout", "pointer", "processes", "bluetooth", "discord", "quota" };
+        var caps = new List<string>(Telemetry.Caps()) { "media", "power", "apps", "macros", "files", "clipboard", "screen.capture", "screen.stream", "update", "layout", "pointer", "processes", "bluetooth", "discord", "quota", "zelora" };
         if (Adb?.Status == "ok") caps.Add("usb.adb");
         if (Unlock.Available) caps.Add("unlock");
         // Açılışta telefondan giriş hazır: telefon bunu hatırlar ve PC'ye ulaşamadığında "Telefondan giriş yap"ı gösterir.

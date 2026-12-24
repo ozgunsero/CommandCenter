@@ -5,12 +5,17 @@ import com.seroteknoloji.commandcenter.protocol.DiskMetrics
 import com.seroteknoloji.commandcenter.protocol.GpuMetrics
 import com.seroteknoloji.commandcenter.protocol.QuotaLimit
 import com.seroteknoloji.commandcenter.protocol.TelemetryFrame
+import com.seroteknoloji.commandcenter.protocol.ZeloraMode
+import com.seroteknoloji.commandcenter.protocol.ZeloraState
 import com.seroteknoloji.commandcenter.ui.Fmt
 import com.seroteknoloji.commandcenter.ui.widgets.TileMetrics
 import com.seroteknoloji.commandcenter.ui.widgets.cpuText
 import com.seroteknoloji.commandcenter.ui.widgets.messageTime
 import com.seroteknoloji.commandcenter.ui.widgets.metricValue
 import com.seroteknoloji.commandcenter.ui.widgets.resetText
+import com.seroteknoloji.commandcenter.ui.widgets.zeloraDone
+import com.seroteknoloji.commandcenter.ui.widgets.zeloraProblem
+import com.seroteknoloji.commandcenter.ui.widgets.zeloraToggle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -38,6 +43,23 @@ class ServiceWidgetsTest {
         assertEquals("Yenileniyor", at(0)); assertEquals("37 dk sonra yenilenir", at(37)); assertEquals("9 sa sonra yenilenir", at(539))
         assertEquals("3 gün sonra yenilenir", at(3 * 1440L)); assertNull(resetText(QuotaLimit("x", 1.0)))
         assertEquals("Yenilenme: 5pm", resetText(QuotaLimit("x", 1.0, resetText = "5pm")))
+    }
+
+    @Test fun zeloraStatesSayWhatToDo() {
+        assertNull(zeloraProblem(ZeloraState("ready", "none"))); assertNull(zeloraProblem(ZeloraState("busy", "game")))
+        assertEquals("Zelora Tune çalışmıyor. PC'de açın.", zeloraProblem(ZeloraState("not_running")))
+        assertEquals(true, zeloraProblem(ZeloraState("disabled"))!!.contains("CommandCenter'dan kontrole izin ver"))
+        assertEquals("Yeni durum", zeloraProblem(ZeloraState("baska", message = "Yeni durum")))
+    }
+
+    @Test fun zeloraModesToggle() {
+        assertEquals(ZeloraMode("game", true), zeloraToggle(ZeloraState("ready", "none"), "game"))
+        assertEquals(ZeloraMode("game", false), zeloraToggle(ZeloraState("ready", "game"), "game"))
+        assertEquals(ZeloraMode("work", true), zeloraToggle(ZeloraState("ready", "game"), "work"))
+        assertEquals("Oyun modu açıldı", zeloraDone(ZeloraState("ready", "game"), ZeloraMode("game", true)))
+        assertEquals("Çalışma modu kapatıldı", zeloraDone(ZeloraState("ready", "none", message = " "), ZeloraMode("work", false)))
+        assertEquals("1,2 GB boşaltıldı", zeloraDone(ZeloraState("ready", message = "1,2 GB boşaltıldı"), null))
+        assertEquals("Zelora Tune çalışmıyor. PC'de açın.", zeloraDone(ZeloraState("not_running"), null))
     }
 
     @Test fun oldMessagesShowTheirDay() {
