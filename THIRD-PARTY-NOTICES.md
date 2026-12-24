@@ -31,6 +31,39 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## scrcpy — ekran yansıtma sunucusu
+
+PC'deki **Ekran yansıtma** sayfası, telefonun ekranını göstermek için scrcpy'nin sunucu dosyasını değiştirmeden kullanır. Dosya kurulumla birlikte gelir
+(`scrcpy/scrcpy-server`), yansıtma başlayınca telefona geçici olarak kopyalanır ve bitince silinir. İstemci tarafı (`src/CommandCenter.PhoneMirror`)
+CommandCenter'a aittir; scrcpy'nin istemcisi, FFmpeg ve SDL dağıtılmaz.
+
+- Sürüm: 5.2 — <https://github.com/Genymobile/scrcpy/releases/tag/v5.2>
+- SHA-256: `24c077cb675b72adfa759e9d46a561585201a999fba172e196de85c71aae7e56`
+- Lisans: Apache License 2.0. Tam metin [`src/CommandCenter.PhoneMirror/scrcpy/LICENSE.txt`](src/CommandCenter.PhoneMirror/scrcpy/LICENSE.txt),
+  kurulumda `scrcpy/LICENSE.txt`.
+
+```
+Copyright (C) 2018 Genymobile
+Copyright (C) 2018-2026 Romain Vimont
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+```
+
+## NAudio — PC'de ses
+
+Ses düzeyi, ses çıkışı seçimi ve ekran yansıtmada telefonun sesinin çalınması NAudio (`NAudio.Wasapi` 3.3.0) ile yapılır.
+<https://naudio.github.io/NAudio/> — Copyright © Mark Heath 2026. MIT License: metni yukarıda, PhoneBox bölümündekiyle aynıdır.
+
 ## Open-Meteo — hava durumu
 
 **Hava durumu** widget'ının verisi ve şehir araması [Open-Meteo.com](https://open-meteo.com/) hizmetinden gelir (veri: CC BY 4.0,

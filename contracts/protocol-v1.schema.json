@@ -420,6 +420,54 @@
     },
     {
       "if": {
+        "$ref": "#/$defs/sel/phoneScreenStart"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/phoneScreenStart"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/phoneScreenStop"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/phoneScreenStop"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/phoneScreenAck"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/phoneScreenAck"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "$ref": "#/$defs/sel/phoneScreenState"
+      },
+      "then": {
+        "properties": {
+          "d": {
+            "$ref": "#/$defs/phoneScreenState"
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "$ref": "#/$defs/sel/updateInfo"
       },
       "then": {
@@ -891,6 +939,46 @@
           }
         }
       },
+      "phoneScreenStart": {
+        "properties": {
+          "t": {
+            "const": "evt"
+          },
+          "op": {
+            "const": "phone.screen.start"
+          }
+        }
+      },
+      "phoneScreenStop": {
+        "properties": {
+          "t": {
+            "const": "evt"
+          },
+          "op": {
+            "const": "phone.screen.stop"
+          }
+        }
+      },
+      "phoneScreenAck": {
+        "properties": {
+          "t": {
+            "const": "evt"
+          },
+          "op": {
+            "const": "phone.screen.ack"
+          }
+        }
+      },
+      "phoneScreenState": {
+        "properties": {
+          "t": {
+            "const": "req"
+          },
+          "op": {
+            "const": "phone.screen.state"
+          }
+        }
+      },
       "updateInfo": {
         "properties": {
           "t": {
@@ -1273,6 +1361,12 @@
         "proto": {
           "type": "integer",
           "minimum": 1
+        },
+        "caps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },
@@ -1946,6 +2040,101 @@
             "capture_failed",
             "no_ack"
           ]
+        }
+      }
+    },
+    "phoneScreenStart": {
+      "type": "object",
+      "required": [
+        "stream_id",
+        "max_side",
+        "fps",
+        "bit_rate"
+      ],
+      "properties": {
+        "stream_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "max_side": {
+          "type": "integer",
+          "minimum": 320,
+          "maximum": 3840
+        },
+        "fps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 120
+        },
+        "bit_rate": {
+          "type": "integer",
+          "minimum": 100000
+        }
+      }
+    },
+    "phoneScreenStop": {
+      "type": "object",
+      "required": [
+        "stream_id"
+      ],
+      "properties": {
+        "stream_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      }
+    },
+    "phoneScreenAck": {
+      "type": "object",
+      "required": [
+        "stream_id",
+        "seq"
+      ],
+      "properties": {
+        "stream_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "phoneScreenState": {
+      "type": "object",
+      "required": [
+        "stream_id",
+        "state"
+      ],
+      "properties": {
+        "stream_id": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "state": {
+          "enum": [
+            "asking",
+            "live",
+            "ended"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "app",
+            "notification",
+            "denied",
+            "stopped",
+            "hidden",
+            "failed"
+          ]
+        },
+        "message": {
+          "type": "string"
         }
       }
     },

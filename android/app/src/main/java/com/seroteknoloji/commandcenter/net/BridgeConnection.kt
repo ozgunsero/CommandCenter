@@ -9,6 +9,7 @@ import com.seroteknoloji.commandcenter.protocol.Ops
 import com.seroteknoloji.commandcenter.protocol.PairPending
 import com.seroteknoloji.commandcenter.protocol.PairRequest
 import com.seroteknoloji.commandcenter.protocol.PairResult
+import com.seroteknoloji.commandcenter.protocol.PhoneScreenAck
 import com.seroteknoloji.commandcenter.protocol.ProtocolException
 import com.seroteknoloji.commandcenter.protocol.ProtocolInfo
 import com.seroteknoloji.commandcenter.protocol.ProtocolJson
@@ -25,7 +26,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -36,6 +39,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import okio.ByteString.Companion.toByteString
 import java.net.InetAddress
 import java.net.Socket
 import java.security.SecureRandom
@@ -107,6 +111,9 @@ class BridgeConnection(
     private val _frames = MutableSharedFlow<com.seroteknoloji.commandcenter.protocol.ScreenFrameData>(extraBufferCapacity = 2, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
     /** Ekran önizleme kareleri (ikili WS çerçeveleri). */
     val frames: SharedFlow<com.seroteknoloji.commandcenter.protocol.ScreenFrameData> = _frames
+    private val _screenAck = MutableStateFlow(PhoneScreenAck(0, 0))
+    /** PC'nin gösterdiği son telefon ekranı karesi. Durum akışıdır: [events]'in aksine en son onay hiç kaybolmaz. */
+    val screenAck: StateFlow<PhoneScreenAck> = _screenAck
     private var ws: WebSocket? = null
 
     val events: SharedFlow<Envelope> = _events
@@ -198,6 +205,9 @@ class BridgeConnection(
         }
     }
 
+    /** Telefon ekranının bir karesini kuyruğa koyar; bağlantı kapalıysa false. */
+    fun sendFrame(frame: ByteArray): Boolean = ws?.send(frame.toByteString()) ?: false
+
     fun close(code: Int = 1000, reason: String = "bye") {
         ws?.close(code, reason)
         finish(CloseReason(code, reason))
@@ -218,6 +228,7 @@ class BridgeConnection(
             when {
                 env.op == Ops.HELLO && env.t == Envelope.EVT -> runCatching { helloDeferred.complete(env.body<Hello>()) }
                 env.id != null && (env.t == Envelope.RES || env.t == Envelope.ERR) -> pending[env.id]?.complete(env)
+                env.op == Ops.PHONE_SCREEN_ACK -> runCatching { _screenAck.value = env.body() }
                 else -> _events.tryEmit(env)
             }
         }

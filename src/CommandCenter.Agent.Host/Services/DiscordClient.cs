@@ -294,6 +294,7 @@ public sealed partial class DiscordClient(string path, HttpMessageHandler? http 
                 }
                 catch (Exception e) when (e is RpcException or TimeoutException) { }
             }
+            Kick(_poll);   // kanal adları geldi: sunucu adı ve iletilerdeki #kanal hemen tamamlanır
         }
         catch (Exception e) when (e is RpcException or TimeoutException or IOException or OperationCanceledException) { }
 

@@ -181,7 +181,7 @@ public class DiscordTests
             await Until(d, s => s.Status == "off");
             d.Configure(Id, Secret);
             Assert.DoesNotContain(Secret, File.ReadAllText(file));
-            var s = await Until(d, s => s.Servers?.Count == 1 && s.Voice?.Server == "Ekip" && s.Chat?.Messages.Count == 1);
+            var s = await Until(d, s => s.Servers?.Count == 1 && s.Voice?.Server == "Ekip" && s.Chat?.Messages.Count == 1 && !s.Chat.Messages[0].Text.Contains("#kanal"));
             Assert.Equal(("ready", "Ali", "Oyun"), (s.Status, s.User, s.Voice!.Name));
             Assert.Equal(new DiscordMember("1", "Veli", true, false), Assert.Single(s.Voice.Members));
             Assert.Equal(["20", "21"], s.Servers![0].Voice.Select(c => c.Id));

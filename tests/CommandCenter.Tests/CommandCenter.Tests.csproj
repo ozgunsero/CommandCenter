@@ -19,8 +19,10 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\CommandCenter.Core\CommandCenter.Core.csproj" />
     <ProjectReference Include="..\..\src\CommandCenter.Agent.Host\CommandCenter.Agent.Host.csproj" />
+    <ProjectReference Include="..\..\src\CommandCenter.PhoneMirror\CommandCenter.PhoneMirror.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <EmbeddedResource Include="Fixtures\*.h264" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

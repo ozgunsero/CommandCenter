@@ -30,6 +30,7 @@
             <SolidColorBrush x:Key="ChartLineBrush" Color="#1A66D2" />
             <SolidColorBrush x:Key="ChartFillBrush" Color="#1A66D2" Opacity="0.10" />
             <SolidColorBrush x:Key="ChartGridBrush" Color="#D9DCE1" />
+            <SolidColorBrush x:Key="MirrorStageBrush" Color="#0F1114" />
             <SolidColorBrush x:Key="WordmarkCommandBrush" Color="#D9650B" />
             <SolidColorBrush x:Key="WordmarkCenterBrush" Color="#1570DB" />
         </ResourceDictionary>
@@ -54,6 +55,7 @@
             <SolidColorBrush x:Key="ChartLineBrush" Color="#5B9BFF" />
             <SolidColorBrush x:Key="ChartFillBrush" Color="#5B9BFF" Opacity="0.10" />
             <SolidColorBrush x:Key="ChartGridBrush" Color="#2C3036" />
+            <SolidColorBrush x:Key="MirrorStageBrush" Color="#0F1114" />
             <SolidColorBrush x:Key="WordmarkCommandBrush" Color="#FF8A1F" />
             <SolidColorBrush x:Key="WordmarkCenterBrush" Color="#2EC5FF" />
         </ResourceDictionary>
@@ -70,6 +72,7 @@
             <SolidColorBrush x:Key="ChartLineBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="ChartFillBrush" Color="Transparent" />
             <SolidColorBrush x:Key="ChartGridBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
+            <SolidColorBrush x:Key="MirrorStageBrush" Color="{ThemeResource SystemColorWindowColor}" />
             <SolidColorBrush x:Key="WordmarkCommandBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="WordmarkCenterBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
         </ResourceDictionary>

@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Telefonun ekranını PC'de göstermek için; paylaşırken ekran kendiliğinden kapanmaz -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- PC üzerinden gelen uygulama güncellemesini kurmak için (kullanıcı onayıyla) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
@@ -78,6 +81,18 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Eşleşmiş PC'de çalan medyayı bildirim panelinde göstermek ve telefonun ses tuşlarıyla PC sesini değiştirmek için yerel ağ bağlantısını açık tutar" />
         </service>
+
+        <activity
+            android:name=".share.ScreenShareActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/Theme.CommandCenter.Transparent" />
+        <service
+            android:name=".share.ScreenShareService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <service
             android:name=".notify.PlayPauseTile"

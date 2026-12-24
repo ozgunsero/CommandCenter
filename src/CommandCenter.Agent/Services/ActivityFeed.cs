@@ -48,6 +48,9 @@ public static class ActivityFeed
         "input.text" => "Uzaktan metin yazıldı",
         "screen.capture" => "Ekran görüntüsü alındı",
         "screen.stream" => "Ekran önizleme başladı",
+        "mirror.start" => "Telefon ekranı gösterimi başladı",
+        "mirror.stop" => "Telefon ekranı gösterimi durdu",
+        "mirror.failed" => "Telefon ekranı gösterilemedi",
         "update.apk" => "Telefon güncellemeyi indirdi",
         var a when a.StartsWith("power.") => "Güç komutu: " + Format.PowerAction(a[6..]),
         _ => e.Action,
@@ -63,6 +66,7 @@ public static class ActivityFeed
         var a when a.StartsWith("power") => "power",
         var a when a.StartsWith("clipboard") || a.StartsWith("input") => "clipboard",
         var a when a.StartsWith("screen") => "window",
+        var a when a.StartsWith("mirror") => "monitor",
         _ => "history",
     };
 }

@@ -44,6 +44,13 @@ dotnet publish src/CommandCenter.SensorHost -c Release -r win-x64 --self-contain
 dotnet publish src/CommandCenter.LogonService -c Release -r win-x64 --self-contained -p:Version=$Version -o $publish --nologo -v q; Check $LASTEXITCODE "LogonService publish"
 Get-ChildItem $publish -Filter *.pdb | Remove-Item
 
+Step "Ekran yansıtma: scrcpy sunucusu (SHA-256 doğrulaması)"
+# Dosyayı PhoneMirror projesi resmî sürümden indirir ve doğrular; burada pakete giren kopya bir kez daha denetlenir.
+$mirror = ([xml](Get-Content src/CommandCenter.PhoneMirror/CommandCenter.PhoneMirror.csproj -Raw)).SelectSingleNode("//ScrcpyServerSha256").InnerText
+$server = Join-Path $publish "scrcpy\scrcpy-server"
+if (-not (Test-Path $server) -or (Get-FileHash $server -Algorithm SHA256).Hash.ToLowerInvariant() -ne $mirror) { throw "scrcpy-server pakette yok ya da özeti beklenenle uyuşmuyor" }
+if (-not (Test-Path (Join-Path $publish "scrcpy\LICENSE.txt"))) { throw "scrcpy lisans metni pakette yok" }
+
 Step "Kilit ekranı bileşeni (C++ credential provider)"
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 $msbuild = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find "MSBuild\**\Bin\amd64\MSBuild.exe" | Select-Object -First 1

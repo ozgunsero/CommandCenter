@@ -17,12 +17,30 @@ namespace CommandCenter.Agent.Services;
 public static class ThemeService
 {
     /// <summary>Gündüz/gece seçimi ve renk teması birlikte uygulanır.</summary>
-    public static void Apply(Window window, string theme) => ThemePalettes.Apply(window, App.Runtime.Config.Palette, theme);
+    public static void Apply(Window window, string theme)
+    {
+        ThemePalettes.Apply(window, App.Runtime.Config.Palette, theme);
+        foreach (var w in PhoneMirrors.Windows) ThemePalettes.Apply(w, App.Runtime.Config.Palette, theme);
+    }
 }
 
 public static partial class WindowHelper
 {
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool SetForegroundWindow(nint hWnd);
+
+    [LibraryImport("user32.dll")] private static partial nint GetForegroundWindow();
+
+    public static bool IsInFront(Window w) => GetForegroundWindow() == WinRT.Interop.WindowNative.GetWindowHandle(w);
+
+    /// <summary>Snapshot: pencereler odağı almadan en arkada açılır, bu sırada PC kullanılabilir.</summary>
+    public static bool Quiet { get; set; }
+
+    public static void Show(Window w)
+    {
+        if (!Quiet) { w.Activate(); return; }
+        w.AppWindow.Show(activateWindow: false);
+        w.AppWindow.MoveInZOrderAtBottom();
+    }
 
     public static void BringToFront(Window w) => SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(w));
 }

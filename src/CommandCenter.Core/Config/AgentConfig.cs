@@ -37,6 +37,7 @@ public sealed class AgentConfig
     public List<MacroDef> Macros { get; set; } = [];
     public List<AlertRule> AlertRules { get; set; } = DefaultAlertRules();
     public TransferSettings Transfers { get; set; } = new();
+    public MirrorSettings Mirror { get; set; } = new();
 
     /// <summary>Güncellemelerin denetlendiği GitHub deposu (owner/name).</summary>
     public string UpdateRepo { get; set; } = "ozgunsero/CommandCenter";
@@ -49,6 +50,17 @@ public sealed class AgentConfig
         new() { RuleId = "gpu-temp", Metric = "gpu.temp", Op = ">", Value = 83, ForMs = 10000, ClearBelow = 78, Severity = "warn" },
         new() { RuleId = "ram-used", Metric = "ram.used_pct", Op = ">", Value = 92, ForMs = 30000, ClearBelow = 85, Severity = "warn" },
     ];
+}
+
+/// <summary>Ekran yansıtma (telefon → PC): görüntünün yanında neler yapılsın.</summary>
+public sealed class MirrorSettings
+{
+    /// <summary>Telefon bu PC'nin fare ve klavyesiyle yönetilir.</summary>
+    public bool Control { get; set; } = true;
+    /// <summary>Telefonun sesi bu PC'den çalar (telefonun hoparlörü susar).</summary>
+    public bool Sound { get; set; } = true;
+    /// <summary>Telefonda kopyalanan metin PC panosuna gelir; pencerede Ctrl+V PC'deki metni telefona yapıştırır.</summary>
+    public bool Clipboard { get; set; } = true;
 }
 
 public sealed class AppEntry

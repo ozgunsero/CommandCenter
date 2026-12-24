@@ -99,6 +99,10 @@ object Ops {
     const val SCREEN_STREAM_STOP = "screen.stream.stop"
     const val SCREEN_ACK = "screen.ack"
     const val SCREEN_STREAM_ENDED = "screen.stream.ended"
+    const val PHONE_SCREEN_START = "phone.screen.start"
+    const val PHONE_SCREEN_STOP = "phone.screen.stop"
+    const val PHONE_SCREEN_ACK = "phone.screen.ack"
+    const val PHONE_SCREEN_STATE = "phone.screen.state"
     const val UPDATE_INFO = "update.info"
     const val PROCESSES_LIST = "processes.list"
     const val PROCESSES_END = "processes.end"
@@ -125,6 +129,12 @@ object Scopes {
     const val INPUT_CONTROL = "input.control"
     const val PC_MANAGE = "pc.manage"
     const val DISCORD_USE = "discord.use"
+}
+
+/** Bu uygulamanın PC'ye bildirdiği yetenekler. */
+object PhoneCaps {
+    const val SCREEN = "phone.screen"
+    val ALL = listOf(SCREEN)
 }
 
 object ErrorCodes {
@@ -158,7 +168,7 @@ object CloseCodes {
 @Serializable data class PairPending(val verifyCode: String)
 @Serializable data class EndpointInfo(val addr: String, val kind: String)
 @Serializable data class PairResult(val deviceId: String, val scopes: List<String>, val pcName: String, val endpoints: List<EndpointInfo> = emptyList())
-@Serializable data class AuthResponse(val deviceId: String, val clientNonce: String, val ts: Long, val sig: String, val proto: Int)
+@Serializable data class AuthResponse(val deviceId: String, val clientNonce: String, val ts: Long, val sig: String, val proto: Int, val caps: List<String> = PhoneCaps.ALL)
 @Serializable data class SessionReady(val sessionId: String, val sessionToken: String, val expiresIn: Int, val scopes: List<String>, val caps: List<String>)
 @Serializable data class AuthRefreshed(val sessionToken: String, val expiresIn: Int)
 
@@ -238,6 +248,11 @@ object CloseCodes {
 @Serializable data class ScreenAck(val streamId: Int, val seq: Long)
 @Serializable data class ScreenStreamEnded(val streamId: Int, val reason: String)
 
+@Serializable data class PhoneScreenStart(val streamId: Int, val maxSide: Int, val fps: Int, val bitRate: Int)
+@Serializable data class PhoneScreenStop(val streamId: Int)
+@Serializable data class PhoneScreenAck(val streamId: Int, val seq: Long)
+@Serializable data class PhoneScreenState(val streamId: Int, val state: String, val reason: String? = null, val message: String? = null)
+
 @Serializable data class PcUpdateInfo(val current: String, val latest: String? = null, val updateAvailable: Boolean = false, val checkedAt: Long? = null)
 @Serializable data class AndroidUpdateInfo(val version: String, val size: Long, val sha256: String, val url: String, val notes: String? = null)
 @Serializable data class UpdateInfo(val pc: PcUpdateInfo, val android: AndroidUpdateInfo? = null)
@@ -288,6 +303,22 @@ class ScreenFrameData(val streamId: Int, val seq: Long, val tsMs: Long, val widt
                 jpeg = b.copyOfRange(24, b.size),
             )
         }
+    }
+}
+
+/** Telefonun gönderdiği ikili ekran karesi (04-protokol.md §8.1, little-endian): bir H.264 erişim birimi. */
+object PhoneScreenFrame {
+    const val HEADER = 24
+
+    /** [config]: SPS/PPS; anahtar karenin önüne eklenir. */
+    fun encode(streamId: Int, seq: Long, ptsUs: Long, width: Int, height: Int, keyFrame: Boolean, config: ByteArray, h264: java.nio.ByteBuffer): ByteArray {
+        val extra = if (keyFrame) config.size else 0
+        val out = ByteArray(HEADER + extra + h264.remaining())
+        val b = java.nio.ByteBuffer.wrap(out).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        b.put(0xCB.toByte()).put(0x02).putShort(streamId.toShort()).putInt(seq.toInt()).putLong(ptsUs)
+            .putShort(width.toShort()).putShort(height.toShort()).put(3).put(if (keyFrame) 1 else 0).putShort(0)
+        b.put(config, 0, extra).put(h264)
+        return out
     }
 }
 

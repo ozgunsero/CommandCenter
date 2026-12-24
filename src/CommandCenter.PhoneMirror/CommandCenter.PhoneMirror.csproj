@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Telefon ekranını PC'de gösterme (docs/ekran-yansitma/tasarim.md). Arayüz içermez; sayfa ve pencere CommandCenter.Agent'tadır. -->
+  <PropertyGroup>
+    <TargetFramework>$(WinTfm)</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!-- scrcpy sunucusu: sürüm ve özet yalnızca burada. Protokol sürüme bağlıdır; yükseltirken ScrcpyStream.cs'i de denetleyin. -->
+  <PropertyGroup>
+    <ScrcpyVersion>5.2</ScrcpyVersion>
+    <ScrcpyServerSha256>24c077cb675b72adfa759e9d46a561585201a999fba172e196de85c71aae7e56</ScrcpyServerSha256>
+    <ScrcpyServerDir>$(MSBuildThisFileDirectory)..\..\artifacts\thirdparty\</ScrcpyServerDir>
+    <ScrcpyServerFile>$(ScrcpyServerDir)scrcpy-server-v$(ScrcpyVersion)</ScrcpyServerFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="ScrcpyVersion" Value="$(ScrcpyVersion)" />
+    <AssemblyMetadata Include="ScrcpyServerSha256" Value="$(ScrcpyServerSha256)" />
+    <None Include="$(ScrcpyServerFile)" Link="scrcpy\scrcpy-server" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Update="scrcpy\LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="GetScrcpyServer" BeforeTargets="PrepareForBuild">
+    <DownloadFile Condition="!Exists('$(ScrcpyServerFile)')" DestinationFolder="$(ScrcpyServerDir)" Retries="2"
+                  SourceUrl="https://github.com/Genymobile/scrcpy/releases/download/v$(ScrcpyVersion)/scrcpy-server-v$(ScrcpyVersion)" />
+    <!-- Özet uymazsa derleme durur. Dosya yarım indiyse artifacts/thirdparty altından silip yeniden derleyin. -->
+    <VerifyFileHash File="$(ScrcpyServerFile)" Algorithm="SHA256" Hash="$(ScrcpyServerSha256)" />
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.382" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="CommandCenter.Tests" />
+  </ItemGroup>
+</Project>

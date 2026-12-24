@@ -70,6 +70,12 @@ public static class Ops
     public const string ScreenAck = "screen.ack";
     public const string ScreenStreamEnded = "screen.stream.ended";
 
+    // Telefonun ekranı PC'de: yukarıdakinin tersi. PC'nin istekleri olaydır, telefon durumunu istekle bildirir.
+    public const string PhoneScreenStart = "phone.screen.start";
+    public const string PhoneScreenStop = "phone.screen.stop";
+    public const string PhoneScreenAck = "phone.screen.ack";
+    public const string PhoneScreenState = "phone.screen.state";
+
     public const string UpdateInfo = "update.info";
 
     public const string ProcessesList = "processes.list";

@@ -9,6 +9,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using CommandCenter.Agent.Host;
+using CommandCenter.Agent.Host.Server;
 using CommandCenter.Core.Config;
 using CommandCenter.Core.Pairing;
 using CommandCenter.Core.Protocol;
@@ -63,6 +64,8 @@ public sealed class TestClient : IAsyncDisposable
         await _ws.SendAsync(bytes, WebSocketMessageType.Text, true, default);
         return id;
     }
+
+    public Task SendBinaryAsync(byte[] data) => _ws.SendAsync(data, WebSocketMessageType.Binary, true, default);
 
     public async Task<Envelope> ReceiveAsync(TimeSpan? timeout = null)
     {
@@ -207,12 +210,12 @@ public class EndToEndTests : IAsyncLifetime
         finally { _rt.Pairing.ApprovalRequested -= Approve; }
     }
 
-    private static async Task<SessionReady> AuthAsync(TestClient c, string deviceId, long? tsOverride = null)
+    private static async Task<SessionReady> AuthAsync(TestClient c, string deviceId, long? tsOverride = null, string[]? caps = null)
     {
         var clientNonce = RandomNumberGenerator.GetBytes(32);
         var ts = tsOverride ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var sig = c.Key.SignData(SignaturePayloads.Auth(c.ServerNonce, clientNonce, c.PinnedFp, deviceId, ts), HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
-        var res = await c.RequestAsync(Ops.AuthResponse, new AuthResponse(deviceId, Base64Url.Encode(clientNonce), ts, Base64Url.Encode(sig), 1));
+        var res = await c.RequestAsync(Ops.AuthResponse, new AuthResponse(deviceId, Base64Url.Encode(clientNonce), ts, Base64Url.Encode(sig), 1, caps));
         Assert.True(res.T == Envelope.Response, res.D?.ToString());
         return res.Body<SessionReady>();
     }
@@ -517,6 +520,122 @@ public class EndToEndTests : IAsyncLifetime
         var bad = await c.RequestAsync(Ops.ScreenStreamStart, new ScreenStreamStart("w:12345", 2, 640, 50));
         Assert.Equal(Envelope.Error, bad.T);
         AssertMatchesSchema(c.Log);
+    }
+
+    /// <summary>Telefonun gönderdiği ikili kare (04-protokol.md §8.1).</summary>
+    private static byte[] PhoneFrame(int streamId, uint seq, int w, int h, bool key, params byte[] h264)
+    {
+        var b = new byte[24 + h264.Length];
+        (b[0], b[1], b[20], b[21]) = (0xCB, 0x02, 3, key ? (byte)1 : (byte)0);
+        BitConverter.TryWriteBytes(b.AsSpan(2), (ushort)streamId);
+        BitConverter.TryWriteBytes(b.AsSpan(4), seq);
+        BitConverter.TryWriteBytes(b.AsSpan(8), 1000UL * seq);
+        BitConverter.TryWriteBytes(b.AsSpan(16), (ushort)w);
+        BitConverter.TryWriteBytes(b.AsSpan(18), (ushort)h);
+        h264.CopyTo(b, 24);
+        return b;
+    }
+
+    private static async Task<T> NextAsync<T>(TestClient c, string op)
+    {
+        Envelope e;
+        do e = await c.ReceiveAsync(); while (e.Op != op);
+        return e.Body<T>();
+    }
+
+    [Fact]
+    public async Task PhoneScreen_AsksThenStreamsFramesUntilEitherSideStops()
+    {
+        var (c, deviceId) = await PairAsync([]);   // PC kapsamı gerekmez: izni telefon verir
+        await using var _ = c;
+        await AuthAsync(c, deviceId, caps: [PhoneCaps.Screen]);
+        Assert.True(Assert.Single(_rt.ConnectedSessions).SharesScreen);
+
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var stream = _rt.OpenPhoneScreen(deviceId, 1280, 60, 4_000_000)!;
+        var items = stream.ReadAsync(limit.Token).GetAsyncEnumerator();
+        var start = await NextAsync<PhoneScreenStart>(c, Ops.PhoneScreenStart);
+        Assert.Equal(new PhoneScreenStart(stream.StreamId, 1280, 60, 4_000_000), start);
+
+        await c.RequestAsync(Ops.PhoneScreenState, new PhoneScreenState(start.StreamId, "asking", "notification"));
+        Assert.True(await items.MoveNextAsync());
+        Assert.Equal(new PhoneScreenAsking(true), items.Current);
+        await c.RequestAsync(Ops.PhoneScreenState, new PhoneScreenState(start.StreamId, "live"));
+
+        await c.SendBinaryAsync(PhoneFrame(start.StreamId + 1, 1, 8, 8, true, 9));   // eski bir akıştan gecikmiş kare: atılır
+        var big = new byte[1_500_000];   // anahtar kare, metin iletisi sınırından (1 MB) büyük olabilir
+        big[^1] = 7;
+        await c.SendBinaryAsync(PhoneFrame(start.StreamId, 1, 576, 1280, true, big));
+        await c.SendBinaryAsync(PhoneFrame(start.StreamId, 2, 1280, 576, false, 1, 2));
+        Assert.True(await items.MoveNextAsync());
+        var first = Assert.IsType<PhoneScreenFrame>(items.Current);
+        Assert.Equal((1u, 1000L, 576, 1280, true), (first.Seq, first.PtsMicroseconds, first.Width, first.Height, first.IsKeyFrame));
+        Assert.True(first.H264.Span.SequenceEqual(big));
+        Assert.True(await items.MoveNextAsync());
+        var second = Assert.IsType<PhoneScreenFrame>(items.Current);
+        Assert.Equal((2u, 1280, 576, false), (second.Seq, second.Width, second.Height, second.IsKeyFrame));
+        Assert.Equal(new byte[] { 1, 2 }, second.H264.ToArray());
+        await stream.AckAsync(2);
+        Assert.Equal(new PhoneScreenAck(start.StreamId, 2), await NextAsync<PhoneScreenAck>(c, Ops.PhoneScreenAck));
+
+        // Telefonda durdurulunca akış nedeniyle biter ve telefona yankı gitmez
+        await c.RequestAsync(Ops.PhoneScreenState, new PhoneScreenState(start.StreamId, "ended", "stopped"));
+        Assert.False(await items.MoveNextAsync());
+        Assert.Equal("stopped", stream.EndReason);
+        stream.Dispose();
+
+        // PC penceresi kapanınca telefona söylenir; yoldaki kare bağlantıyı bozmaz
+        var again = _rt.OpenPhoneScreen(deviceId, 1280, 60, 4_000_000)!;
+        Assert.Equal(again.StreamId, (await NextAsync<PhoneScreenStart>(c, Ops.PhoneScreenStart)).StreamId);
+        again.Dispose();
+        Assert.Equal(again.StreamId, (await NextAsync<PhoneScreenStop>(c, Ops.PhoneScreenStop)).StreamId);
+        await c.SendBinaryAsync(PhoneFrame(again.StreamId, 1, 8, 8, true, 1));
+        Assert.Equal(Envelope.Response, (await c.RequestAsync(Ops.Ping, new { })).T);
+        AssertMatchesSchema(c.Log);
+    }
+
+    [Fact]
+    public async Task PhoneScreen_EndsWhenThePhoneIsSilentFloodsOrLeaves()
+    {
+        var (c, deviceId) = await PairAsync([]);
+        await using var _ = c;
+        await AuthAsync(c, deviceId, caps: [PhoneCaps.Screen]);
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        async Task<string?> EndOf(PhoneScreenStream s) { await foreach (var item in s.ReadAsync(limit.Token)) { } return s.EndReason; }
+
+        var silent = _rt.OpenPhoneScreen(deviceId, 1280, 60, 4_000_000, TimeSpan.FromMilliseconds(200))!;
+        Assert.Equal("no_answer", await EndOf(silent));
+        Assert.Equal(silent.StreamId, (await NextAsync<PhoneScreenStop>(c, Ops.PhoneScreenStop)).StreamId);
+
+        // Soru göründükten sonra süre işlemez; yeni istek eskisinin yerine geçer
+        var asked = _rt.OpenPhoneScreen(deviceId, 1280, 60, 4_000_000, TimeSpan.FromMilliseconds(400))!;
+        await c.RequestAsync(Ops.PhoneScreenState, new PhoneScreenState(asked.StreamId, "asking", "app"));
+        await Task.Delay(700);
+        Assert.Null(asked.EndReason);
+        var flood = _rt.OpenPhoneScreen(deviceId, 1280, 60, 4_000_000)!;
+        Assert.Equal("replaced", await EndOf(asked));
+
+        for (uint i = 1; i <= 80; i++) await c.SendBinaryAsync(PhoneFrame(flood.StreamId, i, 8, 8, i == 1, 1));
+        await c.RequestAsync(Ops.Ping, new { });
+        Assert.Equal("overflow", await EndOf(flood));
+
+        var left = _rt.OpenPhoneScreen(deviceId, 1280, 60, 4_000_000)!;
+        await c.DisposeAsync();
+        Assert.Equal("disconnected", await EndOf(left));
+        Assert.Null(_rt.OpenPhoneScreen(deviceId, 1280, 60, 4_000_000));
+    }
+
+    [Fact]
+    public async Task PhoneScreen_OldPhoneAppIsNotAsked_AndItsBinaryStillClosesTheConnection()
+    {
+        var (c, deviceId) = await PairAsync([]);
+        await using var _ = c;
+        await AuthAsync(c, deviceId);
+        Assert.False(Assert.Single(_rt.ConnectedSessions).SharesScreen);
+        Assert.Null(_rt.OpenPhoneScreen(deviceId, 1280, 60, 4_000_000));
+        await c.SendBinaryAsync(PhoneFrame(1, 1, 8, 8, true, 1));
+        await Assert.ThrowsAsync<WebSocketException>(async () => { while (true) await c.ReceiveAsync(); });
+        Assert.Equal(CloseCodes.ProtocolError, (int)c.CloseStatus!);
     }
 
     [Fact]
