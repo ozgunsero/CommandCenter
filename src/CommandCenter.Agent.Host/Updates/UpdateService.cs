@@ -99,7 +99,10 @@ public sealed class UpdateService : IDisposable
     });
 
     /// <summary>En son sürümü denetler; <paramref name="download"/> ise yeni sürümü indirip doğrular.</summary>
-    public async Task CheckAsync(bool download)
+    /// <remarks>İş, çağıran arayüz olsa da arka planda yürür: indirme pencereyi kilitlemez.</remarks>
+    public Task CheckAsync(bool download) => Task.Run(() => CheckCoreAsync(download));
+
+    private async Task CheckCoreAsync(bool download)
     {
         if (!await _gate.WaitAsync(0)) return;
         try
@@ -118,6 +121,7 @@ public sealed class UpdateService : IDisposable
             if (Prepared is { } p && p.Version >= latest.Version) { Set(newer ? UpdateState.Ready : UpdateState.UpToDate, null); return; }
             if (!download) { Set(UpdateState.Available, null); return; }
 
+            DownloadProgress = 0;
             Set(UpdateState.Downloading, null);
             Prepared = await DownloadAsync(token, latest, _cts.Token);
             Set(newer ? UpdateState.Ready : UpdateState.UpToDate, null);
@@ -183,7 +187,7 @@ public sealed class UpdateService : IDisposable
             if (!File.Exists(path) || await Sha256HexAsync(path, ct) != expected)
             {
                 var tmp = path + ".part";
-                await DownloadToFileAsync(token, a, tmp, p => { DownloadProgress = weightStart + p * weight; Changed?.Invoke(); }, ct);
+                await DownloadToFileAsync(token, a, tmp, p => Progress(weightStart + p * weight), ct);
                 var actual = await Sha256HexAsync(tmp, ct);
                 if (actual != expected) { File.Delete(tmp); throw new InvalidDataException($"{a.Name} özeti uyuşmuyor; indirme reddedildi"); }
                 File.Move(tmp, path, overwrite: true);
@@ -199,6 +203,14 @@ public sealed class UpdateService : IDisposable
         await File.WriteAllTextAsync(Path.Combine(_dir, "prepared.json"), JsonSerializer.Serialize(prepared with { }, PreparedJson), ct);
         Cleanup(r.Version);
         return prepared;
+    }
+
+    /// <summary>Yalnızca yüzde değişince bildirir; her okumada bildirmek ekranı binlerce kez çizdirirdi.</summary>
+    private void Progress(double p)
+    {
+        var step = (int)(p * 100) != (int)(DownloadProgress * 100);
+        DownloadProgress = p;
+        if (step) Changed?.Invoke();
     }
 
     private async Task<byte[]> DownloadBytesAsync(string token, ReleaseAsset a, CancellationToken ct)

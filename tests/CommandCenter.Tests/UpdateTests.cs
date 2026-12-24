@@ -37,6 +37,13 @@ public sealed class FakeGitHub : HttpMessageHandler
     /// <summary>/releases/latest yanıtı (GitHub'da liste önbellekten gelir; yeni sürüm yalnızca burada görünebilir).</summary>
     public object? Latest { get; set; }
 
+    /// <summary>Gerçek bağlantıdaki gibi her okumada 4 KB verir.</summary>
+    public bool SmallReads { get; set; }
+    private sealed class Trickle(byte[] data) : MemoryStream(data)
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> b, CancellationToken ct = default) { await Task.Yield(); return Read(b.Span[..Math.Min(b.Length, 4096)]); }
+    }
+
     public long AddAsset(string name, byte[] data) { var id = Assets.Count + 100; Assets[id] = (name, data); return id; }
 
     public void AddRelease(string tag, bool prerelease = false, string? sumsOverride = null, bool includeSums = true, params string[] assetNames)
@@ -65,7 +72,7 @@ public sealed class FakeGitHub : HttpMessageHandler
         if (path.Contains("/releases/assets/") && long.TryParse(idPart, out var id) && Assets.TryGetValue(id, out var a))
         {
             Assert.Contains("application/octet-stream", req.Headers.Accept.ToString());
-            var c = new ByteArrayContent(a.Data);
+            HttpContent c = SmallReads ? new StreamContent(new Trickle(a.Data)) : new ByteArrayContent(a.Data);
             c.Headers.ContentLength = a.Data.Length;
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = c });
         }
@@ -91,6 +98,39 @@ public class UpdateServiceTests
         await svc.CheckAsync(download: true);
         Assert.Equal(UpdateState.NoToken, svc.State);
         Assert.Empty(gh.Requests);
+    }
+
+    private sealed class CountingContext : SynchronizationContext
+    {
+        public int Posts;
+        public override void Post(SendOrPostCallback d, object? state) { Interlocked.Increment(ref Posts); base.Post(d, state); }
+    }
+
+    /// <summary>1.5.5'te "indiriliyor" ekranı kilitleniyordu: indirme arayüz iş parçacığında sürüyor, her parçada ekran yeniden çiziliyordu.</summary>
+    [Fact]
+    public async Task DownloadDoesNotFloodTheUi()
+    {
+        var (svc, gh, dir) = Make();
+        using var _ = dir;
+        gh.SmallReads = true;
+        gh.AddAsset("CommandCenter-0.5.0-x64.msi", RandomNumberGenerator.GetBytes(6_000_000));
+        gh.AddAsset("CommandCenter-0.5.0.apk", RandomNumberGenerator.GetBytes(2_000_000));
+        gh.AddRelease("v0.5.0", assetNames: ["CommandCenter-0.5.0-x64.msi", "CommandCenter-0.5.0.apk"]);
+        svc.SetToken("ghp_test");
+        var changes = 0; var last = 0.0;
+        svc.Changed += () => { Interlocked.Increment(ref changes); last = svc.DownloadProgress; };
+
+        var ui = new CountingContext();
+        var before = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(ui);
+        Task check;
+        try { check = svc.CheckAsync(download: true); } finally { SynchronizationContext.SetSynchronizationContext(before); }
+        await check;
+
+        Assert.Equal(UpdateState.Ready, svc.State);
+        Assert.Equal(1, last, 3);
+        Assert.InRange(changes, 50, 110);
+        Assert.Equal(0, ui.Posts);
     }
 
     [Fact]
