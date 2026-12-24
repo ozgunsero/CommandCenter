@@ -2,6 +2,10 @@
 
 Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlanıp uygulama başlatma, telemetri izleme ve dosya aktarımı yapan iki parçalı sistem.
 
+## Sürüm 1.5.7
+
+- **Güncelleme indirilirken pencere kilitlenmez:** İndirme arka planda yürür, ekran yalnızca yüzde değişince yenilenir.
+
 ## Sürüm 1.5.6
 
 - **Discord widget'ları menülü:** Sunucu adları ☰ simgeli başlıklar oldu; dokununca altında metin ve ses kanalları açılır. Ses kanalına dokununca katılırsınız, metin kanalına dokununca son iletileri açılır. Bulunduğunuz kanal belirgin görünür. Kanaldakiler ve Bildirimler de aynı biçimde açılıp kapanır. Discord hızlı bakış'ta kanal ☰ menüsünden seçilir.
