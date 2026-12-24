@@ -39,6 +39,9 @@ public sealed class AgentConfig
     public TransferSettings Transfers { get; set; } = new();
     public MirrorSettings Mirror { get; set; } = new();
 
+    /// <summary>AI kotalarının sırası (claude, codex, antigravity); listede olmayanlar sona kalır.</summary>
+    public List<string> QuotaOrder { get; set; } = [];
+
     /// <summary>Güncellemelerin denetlendiği GitHub deposu (owner/name).</summary>
     public string UpdateRepo { get; set; } = "ozgunsero/CommandCenter";
     public bool AutoUpdateCheck { get; set; } = true;

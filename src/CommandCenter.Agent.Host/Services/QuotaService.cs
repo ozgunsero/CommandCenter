@@ -8,7 +8,7 @@ namespace CommandCenter.Agent.Host.Services;
 /// AI kotaları. Okumak saniyeler sürdüğü için telefona hep son bilinen yanıt verilir, yenisi arkada okunur;
 /// telefon sormadıkça hiçbir araç çalıştırılmaz.
 /// </summary>
-public sealed class QuotaService(IReadOnlyList<IQuotaSource>? sources = null, TimeProvider? clock = null) : IDisposable
+public sealed class QuotaService(IReadOnlyList<IQuotaSource>? sources = null, TimeProvider? clock = null, Func<IReadOnlyList<string>>? order = null) : IDisposable
 {
     private static readonly TimeSpan Every = TimeSpan.FromMinutes(5), AtMostEvery = TimeSpan.FromSeconds(30);
 
@@ -25,7 +25,9 @@ public sealed class QuotaService(IReadOnlyList<IQuotaSource>? sources = null, Ti
 
     public QuotaState State(QuotaGet r)
     {
-        var wanted = _sources.Where(s => string.IsNullOrEmpty(r.Provider) || s.Id == r.Provider).ToList();
+        var first = order?.Invoke() ?? [];
+        var wanted = _sources.Where(s => string.IsNullOrEmpty(r.Provider) || s.Id == r.Provider)
+            .OrderBy(s => { var i = first.ToList().IndexOf(s.Id); return i < 0 ? int.MaxValue : i; }).ToList();
         if (wanted.Count == 0) throw new ProtocolException(ErrorCodes.NotFound, $"bilinmeyen sağlayıcı: {r.Provider}");
         return new QuotaState([.. wanted.Select(s => Read(s, r.Refresh))]);
     }

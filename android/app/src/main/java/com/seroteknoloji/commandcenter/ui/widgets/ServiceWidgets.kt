@@ -4,8 +4,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,18 +18,26 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.CallEnd
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ClearAll
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Headset
 import androidx.compose.material.icons.filled.HeadsetOff
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,6 +49,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,19 +66,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.seroteknoloji.commandcenter.AppGraph
 import com.seroteknoloji.commandcenter.protocol.BluetoothSet
 import com.seroteknoloji.commandcenter.protocol.BluetoothState
 import com.seroteknoloji.commandcenter.protocol.DiscordAct
+import com.seroteknoloji.commandcenter.protocol.DiscordChannel
+import com.seroteknoloji.commandcenter.protocol.DiscordChat
 import com.seroteknoloji.commandcenter.protocol.DiscordGet
 import com.seroteknoloji.commandcenter.protocol.DiscordMessage
 import com.seroteknoloji.commandcenter.protocol.DiscordNote
+import com.seroteknoloji.commandcenter.protocol.DiscordServer
 import com.seroteknoloji.commandcenter.protocol.DiscordState
 import com.seroteknoloji.commandcenter.protocol.DiscordVoice
 import com.seroteknoloji.commandcenter.protocol.Empty
@@ -82,14 +100,16 @@ import com.seroteknoloji.commandcenter.ui.icons.BrandIconData
 import com.seroteknoloji.commandcenter.ui.shell.MenuSheetHeader
 import com.seroteknoloji.commandcenter.ui.theme.LocalStatus
 import com.seroteknoloji.commandcenter.ui.theme.NumberStyle
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Bluetooth, Discord ve AI kotaları. */
 val ServiceWidgets: List<WidgetDef> = listOf(
@@ -205,7 +225,7 @@ private fun placeOf(v: DiscordVoice) = listOfNotNull(v.server, "${v.members.size
 
 @Composable
 private fun VoiceText(v: DiscordVoice?, modifier: Modifier = Modifier) = Column(modifier) {
-    Text(v?.name ?: "Ses kanalında değilsiniz", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(v?.name ?: "Ses kanalında değilsiniz", style = if (v == null) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     if (v != null) Text(placeOf(v), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
@@ -231,12 +251,14 @@ private fun WidgetScope.DiscordBarWidget() {
 }
 
 @Composable
-private fun Group(text: String) = Text(text, Modifier.padding(top = 12.dp, bottom = 4.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge,
+private fun Group(text: String) = Text(text, Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge,
     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
 @Composable
 private fun WidgetScope.DiscordWidget() {
     val feed = discordFeed(graph, channels = true)
+    var reading by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     DiscordContent(feed) { d ->
         WidgetCard(title = "Discord", icon = def.icon, trailing = {
             Text(d.user.orEmpty(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -247,41 +269,96 @@ private fun WidgetScope.DiscordWidget() {
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             val list = rememberLazyListState()
-            LazyColumn(Modifier.fillMaxWidth().weight(1f).scrollThumb(list), list) {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f).scrollThumb(list).padding(top = 8.dp), list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val servers = d.servers
+                if (servers == null) item(key = "wait") { Text("Sunucular alınıyor…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                itemsIndexed(servers.orEmpty(), key = { _, s -> "s" + s.id }) { i, s ->
+                    // Açılan sunucu en üste gelir; kısa widget'ta da kanalları hemen görünür.
+                    ServerSection(s, here = d.voice?.id, onOpen = { scope.launch { list.animateScrollToItem(i) } }, onVoice = { discord(feed, "join", channel = it.id) }, onText = { reading = it.id; discord(feed, "chat", channel = it.id) })
+                }
                 val members = d.voice?.members.orEmpty()
-                if (members.isNotEmpty()) {
-                    item(key = "m") { Group("Kanaldakiler") }
-                    items(members, key = { "m" + it.id }) { m ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(m.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (m.deafened) Icon(Icons.Filled.HeadsetOff, "sesi kapalı", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            else if (m.muted) Icon(Icons.Filled.MicOff, "mikrofonu kapalı", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (members.isNotEmpty()) item(key = "m") {
+                    Section(Icons.Filled.Group, "Kanaldakiler", "${members.size} kişi", openAtFirst = true) {
+                        members.forEach { m ->
+                            Row(Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(start = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(m.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (m.deafened) Icon(Icons.Filled.HeadsetOff, "sesi kapalı", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                else if (m.muted) Icon(Icons.Filled.MicOff, "mikrofonu kapalı", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }
                 val notes = d.notes.orEmpty()
-                if (notes.isNotEmpty()) {
-                    item(key = "n") {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Group("Bildirimler"); Spacer(Modifier.weight(1f))
-                            TextButton({ discord(feed, "clear") }, Modifier.heightIn(min = 48.dp)) { Text("Temizle") }
-                        }
-                    }
-                    items(notes, key = { "n" + it.id }) { NoteText(it, 2, Modifier.padding(bottom = 8.dp)) }
-                }
-                d.servers.orEmpty().filter { it.voice.isNotEmpty() }.forEach { s ->
-                    item(key = "s" + s.id) { Group(s.name) }
-                    items(s.voice, key = { "c" + it.id }) { c ->
-                        val here = c.id == d.voice?.id
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = !here, onClickLabel = "Kanala katıl") { discord(feed, "join", channel = c.id) }, verticalAlignment = Alignment.CenterVertically) {
-                            BrandIcon(BrandIconData.speaker, size = 20.dp); Spacer(Modifier.width(12.dp))
-                            Text(c.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (here) Text("Buradasınız", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                if (notes.isNotEmpty()) item(key = "n") {
+                    Section(Icons.Filled.Notifications, "Bildirimler", "${notes.size} yeni", openAtFirst = true) {
+                        notes.forEach { NoteText(it, 2, Modifier.padding(start = 12.dp, top = 8.dp, end = 8.dp)) }
+                        TextButton({ discord(feed, "clear") }, Modifier.heightIn(min = 48.dp)) { Text("Bildirimleri temizle") }
                     }
                 }
             }
         }
+    }
+    reading?.let { id -> ChatSheet(id) { reading = null } }
+}
+
+/** Açılır başlık: dokununca altındakiler görünür. */
+@Composable
+private fun Section(glyph: ImageVector, title: String, note: String, openAtFirst: Boolean = false, onOpen: () -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable { mutableStateOf(openAtFirst) }
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(8.dp), color = cs.surfaceContainerHighest) {
+            Row(Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Kapat" else "Aç", role = Role.Button) { open = !open; if (open) onOpen() }.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 4.dp)
+                .semantics(mergeDescendants = true) { heading(); stateDescription = if (open) "açık" else "kapalı" }, verticalAlignment = Alignment.CenterVertically) {
+                Icon(glyph, null, Modifier.size(22.dp), tint = cs.primary); Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall, color = cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(note, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = cs.onSurfaceVariant)
+            }
+        }
+        if (open) content()
+    }
+}
+
+/** Bir sunucu: başlığın altında metin ve ses kanalları. [here] bulunulan ses kanalı, [chosen] iletileri gösterilen kanal; [onVoice] yoksa ses kanalları listelenmez. */
+@Composable
+private fun ServerSection(s: DiscordServer, here: String? = null, chosen: String? = null, openAtFirst: Boolean = false, onOpen: () -> Unit = {}, onVoice: ((DiscordChannel) -> Unit)? = null, onText: (DiscordChannel) -> Unit) {
+    val current = s.voice.firstOrNull { it.id == here }
+    val count = listOfNotNull(s.text.size.takeIf { it > 0 }?.let { "$it metin" }, s.voice.size.takeIf { it > 0 && onVoice != null }?.let { "$it ses" }).joinToString(" · ")
+    Section(Icons.Filled.Menu, s.name, current?.let { "${it.name} kanalındasınız" } ?: count.ifEmpty { "Kanal yok" }, openAtFirst, onOpen) {
+        if (s.text.isNotEmpty()) Group("Metin kanalları")
+        s.text.forEach { c -> ChannelRow(Icons.Filled.Tag, c.name, "İletilerini göster", if (c.id == chosen) "Seçili" else null) { onText(c) } }
+        if (onVoice != null && s.voice.isNotEmpty()) {
+            Group("Ses kanalları")
+            s.voice.forEach { c -> ChannelRow(Icons.AutoMirrored.Filled.VolumeUp, c.name, "Kanala katıl", if (c.id == here) "Buradasınız" else null, enabled = c.id != here) { onVoice(c) } }
+        }
+    }
+}
+
+@Composable
+private fun ChannelRow(glyph: ImageVector, name: String, action: String, mark: String?, enabled: Boolean = true, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(8.dp), color = if (mark != null) cs.secondaryContainer else Color.Transparent, contentColor = if (mark != null) cs.onSecondaryContainer else cs.onSurface) {
+        Row(Modifier.fillMaxWidth().clickable(enabled, onClickLabel = action, role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(glyph, null, Modifier.size(20.dp), tint = if (mark != null) cs.onSecondaryContainer else cs.onSurfaceVariant); Spacer(Modifier.width(12.dp))
+            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (mark != null) Text(mark, style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+/** Widget'ta dokunulan metin kanalının son iletileri. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WidgetScope.ChatSheet(channel: String, onClose: () -> Unit) {
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val c = discordFeed(graph, chat = true).observe().value?.chat?.takeIf { it.channel == channel }
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, sheetMaxWidth = 720.dp, dragHandle = null) {
+        MenuSheetHeader(listOfNotNull(c?.name?.let { "# $it" }, c?.server).joinToString(" · ").ifEmpty { "Kanal" }, "İletileri kapat", onClose = { scope.launch { sheet.hide(); onClose() } })
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.7f).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { Messages(c) }
     }
 }
 
@@ -338,21 +415,27 @@ private fun WidgetScope.DiscordChatWidget() {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 BrandIcon(def.icon, size = 22.dp); Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(c?.name ?: "Discord", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(c?.name?.let { if (c.followsVoice) it else "# $it" } ?: "Discord", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (c?.server != null) Text(c.server, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                TextButton({ choosing = true }, Modifier.heightIn(min = 48.dp)) { Text("Kanal seç") }
+                IconButton({ choosing = true }) { Icon(Icons.Filled.Menu, "Kanal seç") }
             }
-            val list = rememberLazyListState()
-            SideEffect { if (!list.canScrollBackward) list.requestScrollToItem(0) }   // en alttayken yeni ileti görünür kalsın
-            if (c == null || c.messages.isEmpty()) Column(Modifier.fillMaxWidth().weight(1f), Arrangement.Center) {
-                Text(c?.message ?: if (c == null) "İletiler alınıyor…" else "Bu kanalda ileti yok.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else LazyColumn(Modifier.fillMaxWidth().weight(1f), list, reverseLayout = true, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(c.messages.asReversed(), key = { it.id }) { MessageText(it) }
-            }
+            Messages(c)
         }
     }
     if (choosing) ChannelSheet(onClose = { choosing = false }) { id -> discord(feed, "chat", channel = id) }
+}
+
+/** En yeni ileti altta. null: henüz gelmedi. */
+@Composable
+private fun ColumnScope.Messages(c: DiscordChat?) {
+    val list = rememberLazyListState()
+    SideEffect { if (!list.canScrollBackward) list.requestScrollToItem(0) }   // en alttayken yeni ileti görünür kalsın
+    if (c == null || c.messages.isEmpty()) Column(Modifier.fillMaxWidth().weight(1f), Arrangement.Center) {
+        Text(c?.message ?: if (c == null) "İletiler alınıyor…" else "Bu kanalda ileti yok.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    } else LazyColumn(Modifier.fillMaxWidth().weight(1f), list, reverseLayout = true, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(c.messages.asReversed(), key = { it.id }) { MessageText(it) }
+    }
 }
 
 @Composable
@@ -376,21 +459,15 @@ private fun WidgetScope.ChannelSheet(onClose: () -> Unit, onPick: (String?) -> U
     fun close(then: () -> Unit = {}) { scope.launch { sheet.hide(); onClose(); then() } }
     ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, sheetMaxWidth = 720.dp, dragHandle = null) {
         MenuSheetHeader("Hangi kanal?", "Kanal seçimini kapat", onClose = { close() })
-        LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            item(key = "voice") { ChannelRow("Bulunduğum ses kanalı", chosen?.followsVoice == true) { close { onPick(null) } } }
-            d?.servers.orEmpty().filter { it.text.isNotEmpty() }.forEach { s ->
-                item(key = "s" + s.id) { Group(s.name) }
-                items(s.text, key = { "c" + it.id }) { c -> ChannelRow("# ${c.name}", chosen?.followsVoice == false && chosen.channel == c.id) { close { onPick(c.id) } } }
+        LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 16.dp)) {
+            item(key = "voice") { ChannelRow(Icons.AutoMirrored.Filled.VolumeUp, "Bulunduğum ses kanalı", "İletilerini göster", if (chosen?.followsVoice == true) "Seçili" else null) { close { onPick(null) } } }
+            val picked = chosen?.channel?.takeIf { !chosen.followsVoice }
+            items(d?.servers.orEmpty().filter { it.text.isNotEmpty() }, key = { "s" + it.id }) { s ->
+                ServerSection(s, chosen = picked, openAtFirst = s.text.any { it.id == picked }) { close { onPick(it.id) } }
             }
             if (d?.servers.isNullOrEmpty()) item(key = "none") { Text("Kanal listesi alınıyor…", Modifier.padding(vertical = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
-}
-
-@Composable
-private fun ChannelRow(name: String, chosen: Boolean, onClick: () -> Unit) = Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-    Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    if (chosen) Icon(Icons.Filled.Check, "seçili", tint = MaterialTheme.colorScheme.primary)
 }
 
 // ── AI kotaları ───────────────────────────────────────────────────────

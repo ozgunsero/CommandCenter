@@ -235,22 +235,29 @@
                     </Expander>
 
                     <TextBlock Style="{StaticResource SettingsGroupHeaderStyle}" Text="AI kotaları" />
-                    <controls:SettingRow Icon="claude" Header="Claude" Description="Claude Code'un kendi kullanım raporundan okunur. Claude masaüstü uygulamasının oturumu kullanılamaz; Claude Code'da ayrıca bir kez oturum açın.">
-                        <Button Content="Oturum aç…" Click="OnClaudeLogin" />
-                        <controls:SettingRow.Footer>
-                            <controls:StatusBadge x:Name="ClaudeBadge" />
-                        </controls:SettingRow.Footer>
-                    </controls:SettingRow>
-                    <controls:SettingRow Icon="codex" Header="Codex" Description="Codex'in hesap sınırı raporundan okunur; oturumu codex login ile açılır">
-                        <controls:SettingRow.Footer>
-                            <controls:StatusBadge x:Name="CodexBadge" />
-                        </controls:SettingRow.Footer>
-                    </controls:SettingRow>
-                    <controls:SettingRow Icon="antigravity" Header="Antigravity" Description="Antigravity'nin komut satırı aracının (agy) kullanım raporundan okunur">
-                        <controls:SettingRow.Footer>
-                            <controls:StatusBadge x:Name="AntigravityBadge" />
-                        </controls:SettingRow.Footer>
-                    </controls:SettingRow>
+                    <TextBlock Text="Telefondaki AI kotaları widget'ında da bu sıra kullanılır." Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="2,0,0,8" />
+                    <StackPanel x:Name="QuotaRows" Spacing="4">
+                        <controls:SettingRow x:Name="ClaudeRow" Icon="claude" Header="Claude" Description="Claude Code'un kendi kullanım raporundan okunur. Claude masaüstü uygulamasının oturumu kullanılamaz; Claude Code'da ayrıca bir kez oturum açın.">
+                            <StackPanel x:Name="ClaudeTools" Orientation="Horizontal" Spacing="4">
+                                <Button Content="Oturum aç…" Click="OnClaudeLogin" Margin="0,0,4,0" />
+                            </StackPanel>
+                            <controls:SettingRow.Footer>
+                                <controls:StatusBadge x:Name="ClaudeBadge" />
+                            </controls:SettingRow.Footer>
+                        </controls:SettingRow>
+                        <controls:SettingRow x:Name="CodexRow" Icon="codex" Header="Codex" Description="Codex'in hesap sınırı raporundan okunur; oturumu codex login ile açılır">
+                            <StackPanel x:Name="CodexTools" Orientation="Horizontal" Spacing="4" />
+                            <controls:SettingRow.Footer>
+                                <controls:StatusBadge x:Name="CodexBadge" />
+                            </controls:SettingRow.Footer>
+                        </controls:SettingRow>
+                        <controls:SettingRow x:Name="AntigravityRow" Icon="antigravity" Header="Antigravity" Description="Antigravity'nin komut satırı aracının (agy) kullanım raporundan okunur">
+                            <StackPanel x:Name="AntigravityTools" Orientation="Horizontal" Spacing="4" />
+                            <controls:SettingRow.Footer>
+                                <controls:StatusBadge x:Name="AntigravityBadge" />
+                            </controls:SettingRow.Footer>
+                        </controls:SettingRow>
+                    </StackPanel>
                 </StackPanel>
 
                 <StackPanel x:Name="PanelSecurity" Spacing="4" Visibility="Collapsed">

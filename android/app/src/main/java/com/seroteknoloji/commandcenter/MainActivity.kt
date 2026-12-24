@@ -67,7 +67,8 @@ class MainActivity : FragmentActivity() {
         val prefs = getPreferences(MODE_PRIVATE)
         val key = arrayOf<Any?>(taskId, intent.action, intent.dataString, intent.getStringExtra(EXTRA_UNLOCK), intent.getStringExtra(EXTRA_WIDGET)).contentHashCode()
         // 1.5.0 öncesi bu iz tutulmuyordu; güncellemeden sonraki ilk açılışta gelen istek eski görevden kalmadır.
-        val firstAfterUpdate = !prefs.contains(OPENED_BY) &&
+        // Hiç PC eşleşmemişse uygulama daha kullanılmamış demektir: istek yenidir (ilk eşleştirme bağlantısı kayboluyordu).
+        val firstAfterUpdate = !prefs.contains(OPENED_BY) && filesDir.resolve("datastore/profiles.preferences_pb").exists() &&
             packageManager.getPackageInfo(packageName, 0).let { it.lastUpdateTime != it.firstInstallTime }
         val replayed = firstAfterUpdate || prefs.getInt(OPENED_BY, 0) == key ||
             intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0

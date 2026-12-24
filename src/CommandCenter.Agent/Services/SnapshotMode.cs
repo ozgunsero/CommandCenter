@@ -244,6 +244,15 @@ public static partial class SnapshotMode
                 await Task.Delay(900);
                 await SaveAsync(root, Path.Combine(outDir, $"settings-{tab}-{(theme == ElementTheme.Dark ? "dark" : "light")}.png"));
             }
+            // AI kotalarının sırası: düğmelere basılınca satırlar yer değiştirir.
+            window.Navigate("settings", param: "services");
+            await Task.Delay(900);
+            if (window.CurrentPage is Pages.SettingsPage services)
+            {
+                services.MoveQuotaForSnapshot();
+                await Task.Delay(400);
+                await SaveAsync(root, Path.Combine(outDir, $"settings-quota-order-{(theme == ElementTheme.Dark ? "dark" : "light")}.png"));
+            }
             // Makro düzenleme penceresi (ContentDialog açılır katmanda olduğu için ayrıca yakalanır).
             window.Navigate("apps");
             await Task.Delay(1200);

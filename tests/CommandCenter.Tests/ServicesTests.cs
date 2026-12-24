@@ -78,6 +78,24 @@ public class QuotaTests
     }
 
     [Fact]
+    public void ProvidersFollowTheChosenOrder()
+    {
+        IReadOnlyList<string> order = [];
+        using var q = new QuotaService(order: () => order, sources: [new Named("claude"), new Named("codex"), new Named("antigravity")]);
+        string Ids(string? only = null) => string.Join(",", q.State(new(only)).Providers.Select(p => p.Id));
+        Assert.Equal("claude,codex,antigravity", Ids());
+        order = ["antigravity", "eski", "claude"];   // bilinmeyen ad atlanır, listede olmayan sona kalır
+        Assert.Equal("antigravity,claude,codex", Ids());
+        Assert.Equal("codex", Ids("codex"));
+    }
+
+    private sealed class Named(string id) : IQuotaSource
+    {
+        public string Id => id; public string Name => id;
+        public Task<QuotaProvider> ReadAsync(CancellationToken ct) => Task.FromResult(new QuotaProvider(id, id, "ok", []));
+    }
+
+    [Fact]
     public async Task ReadsOnlyWhenAskedAndKeepsTheLastGoodAnswer()
     {
         var s = new Source();

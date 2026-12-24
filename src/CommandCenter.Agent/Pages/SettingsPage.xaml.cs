@@ -165,13 +165,67 @@ public sealed partial class SettingsPage : Page
             _quotaTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
             _quotaTimer.Tick += (_, _) => RenderQuotas();
         }
+        if (_quotaMoves.Count == 0) AddQuotaMoves();
         RenderQuotas();
         _quotaTimer.Start();
     }
 
+    private readonly Dictionary<string, (Button Up, Button Down)> _quotaMoves = [];
+
+    private SettingRow QuotaRow(string id) => id switch { "claude" => ClaudeRow, "codex" => CodexRow, _ => AntigravityRow };
+
+    private void AddQuotaMoves()
+    {
+        foreach (var (id, name, tools) in new[] { ("claude", "Claude", ClaudeTools), ("codex", "Codex", CodexTools), ("antigravity", "Antigravity", AntigravityTools) })
+        {
+            var up = Ui.IconButton("\uE74A", $"{name}: yukarı taşı", (_, _) => MoveQuota(id, -1));
+            var down = Ui.IconButton("\uE74B", $"{name}: aşağı taşı", (_, _) => MoveQuota(id, 1));
+            tools.Children.Add(up);
+            tools.Children.Add(down);
+            _quotaMoves[id] = (up, down);
+        }
+    }
+
+    /// <summary>Son satırın "yukarı taşı" düğmesine basar ve listeyi görünür yapar (snapshot modu için).</summary>
+    public void MoveQuotaForSnapshot()
+    {
+        var up = _quotaMoves.Values.First(x => x.Up.IsEnabled && !x.Down.IsEnabled).Up;
+        ((Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider)new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(up)).Invoke();
+        Scroller.UpdateLayout();
+        Scroller.ChangeView(null, Scroller.ScrollableHeight, null, disableAnimation: true);
+    }
+
+    private void MoveQuota(string id, int by)
+    {
+        var ids = App.Runtime.Quotas.State(new Core.Protocol.QuotaGet()).Providers.Select(p => p.Id).ToList();
+        var from = ids.IndexOf(id);
+        var to = from + by;
+        if (from < 0 || to < 0 || to >= ids.Count) return;
+        (ids[from], ids[to]) = (ids[to], ids[from]);
+        App.Runtime.ConfigStore.Update(c => c.QuotaOrder = ids);
+        RenderQuotas();
+        // Klavyeyle taşırken odak satırla birlikte gider.
+        var (up, down) = _quotaMoves[id];
+        var pressed = by < 0 ? up : down;
+        QuotaRows.UpdateLayout();
+        (pressed.IsEnabled ? pressed : by < 0 ? down : up).Focus(FocusState.Programmatic);
+    }
+
     private void RenderQuotas()
     {
-        foreach (var p in App.Runtime.Quotas.State(new Core.Protocol.QuotaGet()).Providers)
+        var providers = App.Runtime.Quotas.State(new Core.Protocol.QuotaGet()).Providers;
+        for (var i = 0; i < providers.Count; i++)
+        {
+            var row = QuotaRow(providers[i].Id);
+            if (QuotaRows.Children.IndexOf(row) != i)
+            {
+                QuotaRows.Children.Remove(row);
+                QuotaRows.Children.Insert(i, row);
+            }
+            var (up, down) = _quotaMoves[providers[i].Id];
+            (up.IsEnabled, down.IsEnabled) = (i > 0, i < providers.Count - 1);
+        }
+        foreach (var p in providers)
         {
             var badge = p.Id switch { "claude" => ClaudeBadge, "codex" => CodexBadge, _ => AntigravityBadge };
             var (role, text) = p.Status switch

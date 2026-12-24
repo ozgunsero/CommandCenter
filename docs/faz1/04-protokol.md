@@ -324,7 +324,7 @@ PC özellikleri: `processes`, `bluetooth`, `discord`, `quota`. Alanların tamam�
 | `bluetooth.get`, `bluetooth.set` | `{}` / `{on}` → `{available, on, devices, message?}` | `pc.manage` |
 | `discord.get` | `{channels?, chat?}` → `{status, voice?, servers?, notes?, chat?, …}` | `discord.use` |
 | `discord.act` | `{action:"mute"\|"deafen"\|"leave"\|"join"\|"chat"\|"clear", on?, channel?}` → `discord.get` yanıtı | `discord.use` |
-| `quota.get` | `{provider?, refresh?}` → `{providers}` | `telemetry.read` |
+| `quota.get` | `{provider?, refresh?}` → `{providers}` (PC'de Ayarlar → Hizmetler'deki sırayla) | `telemetry.read` |
 
 Kotalar yalnızca bir telefon ya da PC'nin Ayarlar sayfası sorduğunda okunur; yanıt 5 dakika saklanır, `refresh` en çok 30 saniyede bir yeniden okutur.
 

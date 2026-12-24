@@ -2,6 +2,13 @@
 
 Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlanıp uygulama başlatma, telemetri izleme ve dosya aktarımı yapan iki parçalı sistem.
 
+## Sürüm 1.5.6
+
+- **Discord widget'ları menülü:** Sunucu adları ☰ simgeli başlıklar oldu; dokununca altında metin ve ses kanalları açılır. Ses kanalına dokununca katılırsınız, metin kanalına dokununca son iletileri açılır. Bulunduğunuz kanal belirgin görünür. Kanaldakiler ve Bildirimler de aynı biçimde açılıp kapanır. Discord hızlı bakış'ta kanal ☰ menüsünden seçilir.
+- **AI kotalarının sırası:** PC'de Ayarlar → Hizmetler'de Claude, Codex ve Antigravity oklarla yukarı ya da aşağı taşınır. Telefondaki AI kotaları widget'ı da aynı sırayı kullanır.
+- **Yeni logo her yerde:** Telefonun karşılama ekranında ve Windows kilit ekranındaki giriş kutucuğunda eski logo kalmıştı.
+- **Eşleştirme bağlantısı kaybolmuyor:** Güncellendikten sonra hiç eşleşmemiş uygulamada dışarıdan açılan ilk eşleştirme bağlantısı yok sayılıyordu.
+
 ## Sürüm 1.5.5
 
 - **Ekran yansıtma (PC, sol menü):** Android telefonun canlı ekranı PC'de ayrı bir pencerede açılır; telefonla birlikte döner, boyutlandırılır, F11 ile tam ekran olur. PC'ye eşleşmiş telefonun ekranı uygulamanın kendi bağlantısından (Wi-Fi, USB, VPN) gelir; ikinci bir eşleştirme gerekmez, telefon her seferinde izin sorar (telefon uygulamasının da güncel olması gerekir). USB hata ayıklaması açık telefon kabloyla takılırsa PC'nin fare ve klavyesiyle de yönetilir (Türkçe harfler dahil), sesi PC'den çalar (Android 11+), kopyalanan metin iki yönde taşınır; üçü de sayfadan ayrı ayrı kapatılabilir. (scrcpy sunucusu, Apache-2.0; bkz. [tasarım notu](docs/ekran-yansitma/tasarim.md) ve THIRD-PARTY-NOTICES.md.)
