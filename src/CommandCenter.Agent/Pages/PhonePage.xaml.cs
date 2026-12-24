@@ -25,7 +25,7 @@ public sealed partial class PaletteGroup(string name, IEnumerable<PaletteItem> i
         "Medya ve ses" => "cat-media",
         "Ekran" => "cat-screen",
         "Pano ve dosya" => "cat-share",
-        "Hizmetler" => "globe",
+        "Hizmetler" => "cat-services",
         _ => "cat-control",
     };
 }

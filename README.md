@@ -6,6 +6,7 @@ Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlan�
 
 - **Ekran yansıtma (PC, sol menü):** Android telefonun canlı ekranı PC'de ayrı bir pencerede açılır; telefonla birlikte döner, boyutlandırılır, F11 ile tam ekran olur. PC'ye eşleşmiş telefonun ekranı uygulamanın kendi bağlantısından (Wi-Fi, USB, VPN) gelir; ikinci bir eşleştirme gerekmez, telefon her seferinde izin sorar (telefon uygulamasının da güncel olması gerekir). USB hata ayıklaması açık telefon kabloyla takılırsa PC'nin fare ve klavyesiyle de yönetilir (Türkçe harfler dahil), sesi PC'den çalar (Android 11+), kopyalanan metin iki yönde taşınır; üçü de sayfadan ayrı ayrı kapatılabilir. (scrcpy sunucusu, Apache-2.0; bkz. [tasarım notu](docs/ekran-yansitma/tasarim.md) ve THIRD-PARTY-NOTICES.md.)
 - **Dokuz yeni widget:** Metrik kutucuğu, En çok kaynak kullananlar, İşlemler, Bluetooth, Discord, Discord'da bulunduğunuz kanal, Discord hızlı bakış, Discord bildirim şeridi ve AI kotaları (Claude, Codex, Antigravity). (Discord ve kota okuma PhoneBox'tan uyarlandı, MIT; bkz. THIRD-PARTY-NOTICES.md.)
+- **Yeni simgeler:** Yeni widget'ların, AI uygulamalarının ve Hizmetler kategorisinin kendi simgeleri var.
 - **İki yeni izin, ikisi de varsayılan olarak kapalı:** "İşlem sonlandırma ve Bluetooth" ile "Discord". PC'de Cihazlar → İzinler'den verilir.
 - **Ayarlar → Hizmetler (PC):** Discord bağlantısı, Claude Code oturumu ve kotaların durumu. Discord için kendi Discord uygulama kaydınız gerekir; adımlar aynı sayfadadır.
 - **Hava durumu ayrıntıları:** Telefonda hava durumu widget'ına dokununca alttan ayrıntılı bir pencere açılır ve hava o anda yenilenir: hissedilen sıcaklık, rüzgâr yönü ve hamlesi, nem ve çiy noktası, yağış, UV, görüş, bulut, basınç, 24 saatlik ve 7 günlük tahmin, gün doğumu ve batımı.
@@ -82,7 +83,7 @@ Telefon uygulamasını açmadan PC'yi ana ekrandan yönetmek için:
 
 > Arayüz kuralı: PC (WinUI 3) ve Android (Jetpack Compose) arayüzleri **`ui-ux-pro-max` skill'i** ile tasarlanır ve yazılır. Tasarım sistemi: [design-system/commandcenter/MASTER.md](design-system/commandcenter/MASTER.md).
 
-Marka ve ikonlar: [assets/icons/preview.html](assets/icons/preview.html) (kaynak: `assets/icons/icons.json`, simge setleri: `design-system/commandcenter/brand/icon-set-1.5.2*.webp`).
+Marka ve ikonlar: [assets/icons/preview.html](assets/icons/preview.html) (kaynak: `assets/icons/icons.json`, simge setleri: `design-system/commandcenter/brand/icon-set-*.webp`).
 
 ## Faz 1 belgeleri
 

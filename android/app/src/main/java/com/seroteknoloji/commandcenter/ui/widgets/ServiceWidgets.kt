@@ -93,17 +93,17 @@ import kotlin.math.roundToInt
 
 /** Bluetooth, Discord ve AI kotaları. */
 val ServiceWidgets: List<WidgetDef> = listOf(
-    WidgetDef("bluetooth", "Bluetooth", "PC'nin Bluetooth'unu açar ve kapatır, bağlı aygıtları gösterir.", BrandIconData.wifiLink, WidgetCategory.Control,
+    WidgetDef("bluetooth", "Bluetooth", "PC'nin Bluetooth'unu açar ve kapatır, bağlı aygıtları gösterir.", BrandIconData.bluetooth, WidgetCategory.Control,
         CellSize(2, 2), scope = Scopes.PC_MANAGE, cap = "bluetooth") { BluetoothWidget() },
-    WidgetDef("discord", "Discord", "Ses kanalı ve oradakiler, sessize alma, kanala katılma ve son bildirimler.", BrandIconData.globe, WidgetCategory.Services,
+    WidgetDef("discord", "Discord", "Ses kanalı ve oradakiler, sessize alma, kanala katılma ve son bildirimler.", BrandIconData.discord, WidgetCategory.Services,
         CellSize(4, 4), scope = Scopes.DISCORD_USE, cap = "discord") { DiscordWidget() },
-    WidgetDef("discord-bar", "Discord'da bulunduğunuz kanal", "Bulunduğunuz ses kanalı; mikrofonu ve sesi kapatma, ayrılma.", BrandIconData.speaker, WidgetCategory.Services,
+    WidgetDef("discord-bar", "Discord'da bulunduğunuz kanal", "Bulunduğunuz ses kanalı; mikrofonu ve sesi kapatma, ayrılma.", BrandIconData.discordChannel, WidgetCategory.Services,
         CellSize(4, 2), scope = Scopes.DISCORD_USE, cap = "discord") { DiscordBarWidget() },
-    WidgetDef("discord-chat", "Discord hızlı bakış", "Ses kanalınızın ya da seçtiğiniz yazı kanalının son iletileri.", BrandIconData.keyboard, WidgetCategory.Services,
+    WidgetDef("discord-chat", "Discord hızlı bakış", "Ses kanalınızın ya da seçtiğiniz yazı kanalının son iletileri.", BrandIconData.discordChat, WidgetCategory.Services,
         CellSize(4, 3), scope = Scopes.DISCORD_USE, cap = "discord") { DiscordChatWidget() },
-    WidgetDef("discord-pings", "Discord bildirim şeridi", "Son özel iletiler ve bahsetmeler arasında döner.", BrandIconData.bell, WidgetCategory.Services,
+    WidgetDef("discord-pings", "Discord bildirim şeridi", "Son özel iletiler ve bahsetmeler arasında döner.", BrandIconData.discordBell, WidgetCategory.Services,
         CellSize(3, 2), scope = Scopes.DISCORD_USE, cap = "discord") { DiscordPingsWidget() },
-    WidgetDef("quota", "AI kotaları", "Claude, Codex ve Antigravity'nin kullanım sınırları.", BrandIconData.dashboard, WidgetCategory.Services,
+    WidgetDef("quota", "AI kotaları", "Claude, Codex ve Antigravity'nin kullanım sınırları.", BrandIconData.quota, WidgetCategory.Services,
         CellSize(3, 2), scope = Scopes.TELEMETRY_READ, cap = "quota", options = listOf(WidgetOption("provider", "Hangisi", "all",
             listOf("all" to "Hepsi", "claude" to "Claude", "codex" to "Codex", "antigravity" to "Antigravity")))) { QuotaWidget() },
 )
@@ -406,6 +406,13 @@ internal fun resetText(l: QuotaLimit, now: Long = System.currentTimeMillis()): S
     }
 }
 
+private fun providerIcon(p: QuotaProvider) = when (p.id) {
+    "claude" -> BrandIconData.claude
+    "codex" -> BrandIconData.codex
+    "antigravity" -> BrandIconData.antigravity
+    else -> BrandIconData.quota
+}
+
 @Composable
 private fun WidgetScope.QuotaWidget() {
     val provider = option("provider").takeIf { it != "all" }
@@ -416,10 +423,10 @@ private fun WidgetScope.QuotaWidget() {
         }
         val one = q.providers.singleOrNull()
         if (one != null && one.limits.isEmpty()) {
-            WidgetMessage(def.icon, one.name, when (one.status) { "loading" -> "Okunuyor…"; "missing" -> "Kurulu değil"; else -> one.message ?: "Okunamadı." }, onClick = refresh)
+            WidgetMessage(providerIcon(one), one.name, when (one.status) { "loading" -> "Okunuyor…"; "missing" -> "Kurulu değil"; else -> one.message ?: "Okunamadı." }, onClick = refresh)
             return@FeedContent
         }
-        WidgetCard(title = one?.name ?: def.title, icon = def.icon, onClick = refresh, trailing = {
+        WidgetCard(title = one?.name ?: def.title, icon = one?.let(::providerIcon) ?: def.icon, onClick = refresh, trailing = {
             Text(one?.plan ?: "kullanılan", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }) {
             val scroll = rememberScrollState()
@@ -434,7 +441,10 @@ private fun WidgetScope.QuotaWidget() {
 private fun ProviderBlock(p: QuotaProvider, named: Boolean) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     val type = MaterialTheme.typography
     val soft = MaterialTheme.colorScheme.onSurfaceVariant
-    if (named) Text(listOfNotNull(p.name, p.plan).joinToString(" · "), Modifier.semantics { heading() }, style = type.labelLarge)
+    if (named) Row(Modifier, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        BrandIcon(providerIcon(p), size = 20.dp)
+        Text(listOfNotNull(p.name, p.plan).joinToString(" · "), Modifier.semantics { heading() }, style = type.labelLarge)
+    }
     if (p.limits.isEmpty()) Text(if (p.status == "loading") "Okunuyor…" else p.message ?: "Okunamadı.", style = type.bodySmall, color = soft)
     p.limits.forEach { l ->
         val reset = resetText(l)

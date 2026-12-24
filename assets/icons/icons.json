@@ -1,5 +1,5 @@
 {
-  "$comment": "CommandCenter simgeleri: ad → etiket. Resimler kullanıcının simge setlerinden (design-system/commandcenter/brand/icon-set-1.5.2*.webp) yeniden çizilmeden kesildi: assets/icons/set/<ad>.png.",
+  "$comment": "CommandCenter simgeleri: ad → etiket. Resimler kullanıcının simge setlerinden (design-system/commandcenter/brand/icon-set-*.webp) yeniden çizilmeden kesildi: assets/icons/set/<ad>.png.",
   "icons": {
     "cpu": "CPU",
     "ram": "RAM",
@@ -78,6 +78,19 @@
     "wx-rain": "Yağmur",
     "wx-sleet": "Karla karışık yağmur",
     "wx-snow": "Kar",
-    "wx-storm": "Gök gürültülü fırtına"
+    "wx-storm": "Gök gürültülü fırtına",
+    "metric": "Metrik kutucuğu",
+    "top-processes": "En çok kaynak kullananlar",
+    "processes": "İşlemler",
+    "bluetooth": "Bluetooth",
+    "discord": "Discord",
+    "discord-channel": "Discord kanalı",
+    "discord-chat": "Discord sohbeti",
+    "discord-bell": "Discord bildirimi",
+    "quota": "AI kotaları",
+    "claude": "Claude",
+    "codex": "Codex",
+    "antigravity": "Antigravity",
+    "cat-services": "Hizmetler"
   }
 }

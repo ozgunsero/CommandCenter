@@ -84,5 +84,18 @@ public static class BrandIconSet
         ["wx-sleet"] = "Karla karışık yağmur",
         ["wx-snow"] = "Kar",
         ["wx-storm"] = "Gök gürültülü fırtına",
+        ["metric"] = "Metrik kutucuğu",
+        ["top-processes"] = "En çok kaynak kullananlar",
+        ["processes"] = "İşlemler",
+        ["bluetooth"] = "Bluetooth",
+        ["discord"] = "Discord",
+        ["discord-channel"] = "Discord kanalı",
+        ["discord-chat"] = "Discord sohbeti",
+        ["discord-bell"] = "Discord bildirimi",
+        ["quota"] = "AI kotaları",
+        ["claude"] = "Claude",
+        ["codex"] = "Codex",
+        ["antigravity"] = "Antigravity",
+        ["cat-services"] = "Hizmetler",
     };
 }

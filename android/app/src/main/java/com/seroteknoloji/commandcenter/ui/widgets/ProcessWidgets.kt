@@ -69,12 +69,12 @@ private val SortChoices = listOf("cpu" to "İşlemci", "mem" to "Bellek")
 
 /** Tek ölçüm kutucuğu ve çalışan işlemler. */
 val ProcessWidgets: List<WidgetDef> = listOf(
-    WidgetDef("metric", "Metrik kutucuğu", "Tek ölçümü büyük rakamla gösterir.", BrandIconData.activity, WidgetCategory.Telemetry,
+    WidgetDef("metric", "Metrik kutucuğu", "Tek ölçümü büyük rakamla gösterir.", BrandIconData.metric, WidgetCategory.Telemetry,
         CellSize(2, 2), scope = Scopes.TELEMETRY_READ, needsConnection = false,
         options = listOf(WidgetOption("metric", "Ölçüm", "cpu.load", TileMetrics.map { it to Fmt.metricName(it) }))) { MetricWidget() },
-    WidgetDef("topprocs", "En çok kaynak kullananlar", "İşlemciyi ya da belleği en çok kullanan işlemler.", BrandIconData.cpu, WidgetCategory.Telemetry,
+    WidgetDef("topprocs", "En çok kaynak kullananlar", "İşlemciyi ya da belleği en çok kullanan işlemler.", BrandIconData.topProcesses, WidgetCategory.Telemetry,
         CellSize(3, 2), scope = Scopes.TELEMETRY_READ, cap = "processes", options = listOf(WidgetOption("sort", "Neye göre", "cpu", SortChoices))) { TopProcessesWidget() },
-    WidgetDef("processes", "İşlemler", "Çalışan bütün işlemler. İzin varsa telefondan sonlandırılır.", BrandIconData.ram, WidgetCategory.Telemetry,
+    WidgetDef("processes", "İşlemler", "Çalışan bütün işlemler. İzin varsa telefondan sonlandırılır.", BrandIconData.processes, WidgetCategory.Telemetry,
         CellSize(4, 3), scope = Scopes.TELEMETRY_READ, cap = "processes", options = listOf(WidgetOption("sort", "Açılışta sıralama", "cpu", SortChoices))) { ProcessesWidget() },
 )
 
@@ -150,7 +150,7 @@ private fun WidgetScope.TopProcessesWidget() {
             val shown = list.processes.take(rows)
             // İşlemcide çubuk bütün işlemciye, bellekte listenin en büyüğüne göredir.
             val full = if (sort == "mem") shown.maxOfOrNull { it.memMb } ?: 1.0 else 100.0
-            WidgetCard(title = if (sort == "mem") "En çok bellek" else "En çok işlemci", icon = if (sort == "mem") BrandIconData.ram else def.icon) {
+            WidgetCard(title = if (sort == "mem") "En çok bellek" else "En çok işlemci", icon = def.icon) {
                 Column(Modifier.fillMaxSize().padding(top = 4.dp), Arrangement.SpaceEvenly) {
                     shown.forEach { p ->
                         val part = ((if (sort == "mem") p.memMb else p.cpu) / full).toFloat().coerceIn(0f, 1f)
