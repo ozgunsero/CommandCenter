@@ -28,7 +28,7 @@ public sealed partial class SettingsPage : Page
 
     private void ApplyTabIcons()
     {
-        foreach (var (item, icon) in new[] { (TabGeneral, "settings"), (TabNetwork, "network"), (TabUsb, "usb"), (TabSensors, "temperature"), (TabServices, "globe"), (TabUpdates, "restart"), (TabSecurity, "shield") })
+        foreach (var (item, icon) in new[] { (TabGeneral, "settings"), (TabNetwork, "network"), (TabUsb, "usb"), (TabSensors, "temperature"), (TabServices, "cat-services"), (TabUpdates, "restart"), (TabSecurity, "shield") })
             item.Icon = BrandIcon.Element(icon, ActualTheme);
     }
 
