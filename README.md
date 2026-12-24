@@ -5,6 +5,7 @@ Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlan�
 ## Sürüm 1.5.6
 
 - **Discord widget'ları menülü:** Sunucu adları ☰ simgeli başlıklar oldu; dokununca altında metin ve ses kanalları açılır. Ses kanalına dokununca katılırsınız, metin kanalına dokununca son iletileri açılır. Bulunduğunuz kanal belirgin görünür. Kanaldakiler ve Bildirimler de aynı biçimde açılıp kapanır. Discord hızlı bakış'ta kanal ☰ menüsünden seçilir.
+- **Sayfa simgeleri çoğaldı:** Telefon ekranı bölümünde bir sayfaya setteki 91 simgenin hepsi verilebilir (önceden 12).
 - **AI kotalarının sırası:** PC'de Ayarlar → Hizmetler'de Claude, Codex ve Antigravity oklarla yukarı ya da aşağı taşınır. Telefondaki AI kotaları widget'ı da aynı sırayı kullanır.
 - **Yeni logo her yerde:** Telefonun karşılama ekranında ve Windows kilit ekranındaki giriş kutucuğunda eski logo kalmıştı.
 - **Eşleştirme bağlantısı kaybolmuyor:** Güncellendikten sonra hiç eşleşmemiş uygulamada dışarıdan açılan ilk eşleştirme bağlantısı yok sayılıyordu.

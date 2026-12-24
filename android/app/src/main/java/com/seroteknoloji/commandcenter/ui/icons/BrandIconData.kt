@@ -95,4 +95,6 @@ object BrandIconData {
     val codex = BrandIconDef("codex", "Codex", R.drawable.set_codex, R.drawable.set_codex_light)
     val antigravity = BrandIconDef("antigravity", "Antigravity", R.drawable.set_antigravity, R.drawable.set_antigravity_light)
     val catServices = BrandIconDef("cat-services", "Hizmetler", R.drawable.set_cat_services, R.drawable.set_cat_services_light)
+
+    val all = listOf(cpu, ram, gpu, network, disk, power, shutdown, restart, media, volume, photo, folder, clipboard, macro, settings, dashboard, phone, devices, usb, wifiLink, pair, alert, apps, transfer, shield, sleep, signout, window, monitor, activity, temperature, keyboard, globe, history, volumeDown, volumeUp, volumeMute, prev, next, play, pause, unlock, lockClosed, signin, wake, speaker, pages, palette, bell, update, phoneWidgets, touchpad, clock, nowplaying, macros, app, catHardware, catClock, catMedia, catControl, catScreen, catShare, weather, place, humidity, wind, rainChance, wxClear, wxClearNight, wxPartly, wxPartlyNight, wxCloudy, wxFog, wxDrizzle, wxRain, wxSleet, wxSnow, wxStorm, metric, topProcesses, processes, bluetooth, discord, discordChannel, discordChat, discordBell, quota, claude, codex, antigravity, catServices)
 }

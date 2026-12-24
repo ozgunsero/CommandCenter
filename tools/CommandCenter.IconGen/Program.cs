@@ -55,11 +55,15 @@ kt.AppendLine();
 kt.AppendLine("import com.seroteknoloji.commandcenter.R");
 kt.AppendLine();
 kt.AppendLine("object BrandIconData {");
+var ids = new List<string>();
 foreach (var (name, label) in icons)
 {
     var id = string.Concat(name.Split('-').Select((w, i) => i == 0 ? w : char.ToUpperInvariant(w[0]) + w[1..]));
     kt.AppendLine($"    val {id} = BrandIconDef(\"{name}\", \"{label}\", R.drawable.{Res(name)}, R.drawable.{Res(name)}_light)");
+    ids.Add(id);
 }
+kt.AppendLine();
+kt.AppendLine($"    val all = listOf({string.Join(", ", ids)})");
 kt.AppendLine("}");
 var androidIcons = Directory.CreateDirectory(Path.Combine(root, "android/app/src/main/java/com/seroteknoloji/commandcenter/ui/icons")).FullName;
 File.WriteAllText(Path.Combine(androidIcons, "BrandIconData.kt"), kt.ToString());

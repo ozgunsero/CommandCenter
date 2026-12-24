@@ -9,6 +9,7 @@ import com.seroteknoloji.commandcenter.ui.widgets.LayoutDoc
 import com.seroteknoloji.commandcenter.ui.widgets.LayoutState
 import com.seroteknoloji.commandcenter.ui.widgets.PageSpec
 import com.seroteknoloji.commandcenter.ui.widgets.WidgetCatalog
+import com.seroteknoloji.commandcenter.ui.icons.BrandIconData
 import com.seroteknoloji.commandcenter.ui.widgets.pageIcon
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -43,7 +44,9 @@ class WidgetContractTest {
 
     @Test fun defaultLayoutAndPageIconsMatch() {
         assertEquals(DefaultLayout, ProtocolJson.decodeFromJsonElement(LayoutDoc.serializer(), contract.getValue("default_layout")))
-        contract.getValue("page_icons").jsonArray.map { it.jsonPrimitive.content }.forEach { assertEquals(it, pageIcon(it).name) }
+        val icons = contract.getValue("page_icons").jsonArray.map { it.jsonPrimitive.content }
+        icons.forEach { assertEquals(it, pageIcon(it).name) }
+        assertEquals("setteki her simge sayfa için seçilebilir", BrandIconData.all.map { it.name }.sorted(), icons.sorted())
     }
 
     @Test fun unusableLayoutsAreRefused() {

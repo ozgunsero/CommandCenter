@@ -3,11 +3,8 @@ package com.seroteknoloji.commandcenter.ui.widgets
 import com.seroteknoloji.commandcenter.ui.icons.BrandIconData
 import com.seroteknoloji.commandcenter.ui.icons.BrandIconDef
 
-/** Sayfa ikonları: düzen dosyası ikonu adıyla taşır; tanınmayan ad genel ikona düşer. */
-private val PageIcons: Map<String, BrandIconDef> = listOf(
-    BrandIconData.dashboard, BrandIconData.apps, BrandIconData.monitor, BrandIconData.window, BrandIconData.transfer, BrandIconData.media,
-    BrandIconData.macro, BrandIconData.activity, BrandIconData.keyboard, BrandIconData.clipboard, BrandIconData.photo, BrandIconData.globe,
-).associateBy { it.name }
+/** Sayfa ikonu setteki her simge olabilir: düzen dosyası ikonu adıyla taşır; tanınmayan ad genel ikona düşer. */
+private val PageIcons: Map<String, BrandIconDef> = BrandIconData.all.associateBy { it.name }
 
 fun pageIcon(name: String): BrandIconDef = PageIcons[name] ?: BrandIconData.dashboard
 

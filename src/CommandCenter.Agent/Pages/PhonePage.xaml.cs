@@ -607,7 +607,7 @@ public sealed partial class PhonePage : Page
         name.KeyDown += (_, e) => { if (e.Key == VirtualKey.Enter) { e.Handled = true; Rename(); } };
         Properties.Children.Add(name);
 
-        var icons = new GridView { SelectionMode = ListViewSelectionMode.Single, Header = null, Margin = new Thickness(0, 4, 0, 0) };
+        var icons = new GridView { SelectionMode = ListViewSelectionMode.Single, MaxHeight = 264, Margin = new Thickness(0, 4, 0, 0) };
         AutomationProperties.SetName(icons, "Sayfa simgesi");
         foreach (var icon in WidgetTypes.PageIcons)
         {
@@ -623,6 +623,8 @@ public sealed partial class PhonePage : Page
             if (icons.SelectedItem is GridViewItem { Tag: string icon } && Doc.Pages.FirstOrDefault(p => p.Id == page.Id) is { } now && now.Icon != icon)
                 Commit(LayoutRules.SetPage(Doc, now with { Icon = icon }));
         };
+        // Liste kendi içinde kayar; seçili simge görünür başlar.
+        icons.Loaded += (_, _) => { if (icons.SelectedItem is { } chosen) icons.ScrollIntoView(chosen); };
         var iconBlock = new StackPanel();
         iconBlock.Children.Add(Ui.Body("Simge"));
         iconBlock.Children.Add(icons);
@@ -700,6 +702,11 @@ public sealed partial class PhonePage : Page
         AddWidget(WidgetTypes.Find("macro")!);
         AddWidget(WidgetTypes.Find("chart")!);
         await shot("yeni-sayfa");
+        _selected = null;
+        Commit(LayoutRules.SetPage(Doc, Current with { Icon = "discord" }));
+        await shot("sayfa-simgesi");
+        UndoLast();
+        _selected = Current.Widgets[^1].Id;
         Change(_selected!, w => w.At(_grid, null));
         _selected = null;
         Render();
