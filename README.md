@@ -128,3 +128,7 @@ Marka ve ikonlar: [assets/icons/preview.html](assets/icons/preview.html) (kaynak
 - **adb dağıtımı:** Platform Tools paketle gelmiyor; kullanıcının kurulu adb'si aranacak. Paketlenmesi istenirse lisans ayrıca incelenmeli.
 - **Sensör sürücüsü:** LibreHardwareMonitor'ün PawnIO sürücüsü servis kurulumunda yönetici onayı ister; kurulmazsa sınırlı mod (CPU sıcaklığı yok).
 - **Kod imzalama:** Servis + sürücü içeren bir kurulum için Authenticode sertifikası SmartScreen uyarılarını azaltır (Faz 4 paketlemede).
+
+## Lisans
+
+[Apache License 2.0](LICENSE). Üçüncü taraf bileşenlerin lisansları için [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) dosyasına bakın.
