@@ -2,6 +2,12 @@
 
 Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlanıp uygulama başlatma, telemetri izleme ve dosya aktarımı yapan iki parçalı sistem.
 
+## Sürüm 1.5.9
+
+- **Zelora Tune düğmeleri adını hep gösterir:** Zelora kapalıyken ya da izin yokken küçük düğmelerin üçü de aynı görünüyordu. Artık her biri kendi simgesini ve adını, altında da kısa nedeni gösterir; dokununca ne yapılacağı yazar.
+
+Telefondan yönetmek için Zelora Tune 2.0.0.8 ya da sonrası gerekir: 2.0.0.7 yalnızca ilk isteği yanıtlıyor.
+
 ## Sürüm 1.5.8
 
 - **Zelora Tune telefondan yönetilir:** Yeni "Zelora Tune" widget'ında üç büyük düğme var: Oyun modu, Çalışma modu ve Hızlandır. Açık olan mod renkli görünür; yeniden dokununca kapanır.

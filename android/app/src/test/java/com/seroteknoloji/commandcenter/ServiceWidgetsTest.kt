@@ -15,6 +15,7 @@ import com.seroteknoloji.commandcenter.ui.widgets.metricValue
 import com.seroteknoloji.commandcenter.ui.widgets.resetText
 import com.seroteknoloji.commandcenter.ui.widgets.zeloraDone
 import com.seroteknoloji.commandcenter.ui.widgets.zeloraProblem
+import com.seroteknoloji.commandcenter.ui.widgets.zeloraProblemNote
 import com.seroteknoloji.commandcenter.ui.widgets.zeloraToggle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -49,6 +50,7 @@ class ServiceWidgetsTest {
         assertNull(zeloraProblem(ZeloraState("ready", "none"))); assertNull(zeloraProblem(ZeloraState("busy", "game")))
         assertEquals("Zelora Tune çalışmıyor. PC'de açın.", zeloraProblem(ZeloraState("not_running")))
         assertEquals(true, zeloraProblem(ZeloraState("disabled"))!!.contains("CommandCenter'dan kontrole izin ver"))
+        assertEquals(listOf("Zelora kapalı", "İzin kapalı", "Ulaşılamıyor"), listOf("not_running", "disabled", "baska").map { zeloraProblemNote(ZeloraState(it)) })
         assertEquals("Yeni durum", zeloraProblem(ZeloraState("baska", message = "Yeni durum")))
     }
 

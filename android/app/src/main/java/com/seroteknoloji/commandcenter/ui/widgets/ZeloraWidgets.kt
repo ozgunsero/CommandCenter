@@ -64,6 +64,13 @@ internal fun zeloraProblem(s: ZeloraState): String? = when (s.status) {
     else -> s.message ?: "Zelora Tune'a ulaşılamadı."
 }
 
+/** Aynı nedenin tek düğmelik widget'a sığan kısa hali. */
+internal fun zeloraProblemNote(s: ZeloraState): String = when (s.status) {
+    "not_running" -> "Zelora kapalı"
+    "disabled" -> "İzin kapalı"
+    else -> "Ulaşılamıyor"
+}
+
 /** Moda dokununca gönderilecek istek: açıksa kapatır, değilse açar (açık olan öteki modu Zelora kapatır). */
 internal fun zeloraToggle(s: ZeloraState, mode: String) = ZeloraMode(mode, on = s.mode != mode)
 
@@ -95,8 +102,14 @@ private fun WidgetScope.ZeloraContent(actions: List<ZeloraAction>) {
     }
 
     FeedContent(feed) { s ->
-        // Küçük düğmede metin sığmaz; dokununca tamamı alttan çıkar ve durum yeniden sorulur.
-        zeloraProblem(s)?.let { WidgetMessage(def.icon, "Zelora Tune", it) { toast(it); feed.refresh() }; return@FeedContent }
+        zeloraProblem(s)?.let { text ->
+            // Dokununca nedenin tamamı alttan çıkar ve durum yeniden sorulur.
+            val explain = { toast(text); feed.refresh() }
+            // Tek düğme hata durumunda da hangi işlev olduğunu göstersin; uzun metin oraya sığmaz.
+            actions.singleOrNull()?.let { ZeloraButton(it, on = false, working = false, enabled = true, Modifier, problem = zeloraProblemNote(s), onClick = explain) }
+                ?: WidgetMessage(def.icon, "Zelora Tune", text, onClick = explain)
+            return@FeedContent
+        }
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val button: @Composable (ZeloraAction, Modifier) -> Unit = { a, m ->
                 ZeloraButton(a, on = s.mode == a.id, working = running == a, enabled = running == null, m) { run(a, s) }
@@ -108,25 +121,25 @@ private fun WidgetScope.ZeloraContent(actions: List<ZeloraAction>) {
 }
 
 @Composable
-private fun ZeloraButton(action: ZeloraAction, on: Boolean, working: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun ZeloraButton(action: ZeloraAction, on: Boolean, working: Boolean, enabled: Boolean, modifier: Modifier, problem: String? = null, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val isMode = action != ZeloraAction.Boost
     Surface(onClick, enabled = enabled, shape = WidgetShape, color = if (on) cs.primaryContainer else cs.surfaceContainer, contentColor = if (on) cs.onPrimaryContainer else cs.onSurface,
         border = BorderStroke(if (on) 2.dp else 1.dp, if (on) cs.primary else cs.outlineVariant),
         modifier = modifier.fillMaxSize().clearAndSetSemantics {
             contentDescription = action.label
-            role = if (isMode) Role.Switch else Role.Button
-            stateDescription = when { working -> "Çalışıyor"; !isMode -> ""; on -> "Açık"; else -> "Kapalı" }
-            if (enabled) onClick(if (!isMode) "Çalıştır" else if (on) "Kapat" else "Aç") { onClick(); true } else disabled()
+            role = if (isMode && problem == null) Role.Switch else Role.Button
+            stateDescription = when { problem != null -> problem; working -> "Çalışıyor"; !isMode -> ""; on -> "Açık"; else -> "Kapalı" }
+            if (enabled) onClick(if (problem != null) "Nedenini göster" else if (!isMode) "Çalıştır" else if (on) "Kapat" else "Aç") { onClick(); true } else disabled()
         }) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(4.dp), contentAlignment = Alignment.Center) {
             val scale = LocalDensity.current.fontScale
             val tall = maxHeight / scale >= 84.dp   // iki satır ad ve durum sığar
             val roomy = tall && maxWidth / scale >= 88.dp
             val wordsFit = maxWidth / scale >= 52.dp
-            val note = when { working -> "Sürüyor"; !isMode -> null; on -> "Açık"; else -> "Kapalı" }
+            val note = when { problem != null -> problem; working -> "Sürüyor"; !isMode -> null; on -> "Açık"; else -> "Kapalı" }
             // Yazıdan kalan yere göre: ince çizgili simge olabildiğince büyük dursun.
-            val textLines = (if (roomy) 20.dp else if (maxWidth / scale < 88.dp) 32.dp else 16.dp) + if (tall) 20.dp else 0.dp
+            val textLines = (if (roomy) 20.dp else if (maxWidth / scale < 88.dp) 32.dp else 16.dp) + if (tall || problem != null) 20.dp else 0.dp
             val glyph = minOf(maxHeight - textLines * scale - 12.dp, maxWidth - 8.dp).coerceIn(28.dp, 80.dp)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (working) CircularProgressIndicator(Modifier.size(glyph), strokeWidth = 3.dp, color = if (on) cs.onPrimaryContainer else cs.primary)
@@ -135,7 +148,7 @@ private fun ZeloraButton(action: ZeloraAction, on: Boolean, working: Boolean, en
                 // En dar düğmede büyütülmüş yazı sözcüğü ortadan böler; orada yazı büyümez.
                 Text(action.label, style = if (roomy) MaterialTheme.typography.titleSmall else if (wordsFit) small else small.copy(fontSize = small.fontSize / scale, lineHeight = small.lineHeight / scale), textAlign = TextAlign.Center,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (tall && note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = if (on) cs.onPrimaryContainer else cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if ((tall || problem != null) && note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = if (on) cs.onPrimaryContainer else cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
