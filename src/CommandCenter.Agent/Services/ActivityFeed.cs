@@ -70,7 +70,7 @@ public static class ActivityFeed
         var a when a.StartsWith("clipboard") || a.StartsWith("input") => "clipboard",
         var a when a.StartsWith("screen") => "window",
         var a when a.StartsWith("mirror") => "monitor",
-        var a when a.StartsWith("zelora") => "dashboard",
+        var a when a.StartsWith("zelora") => "boost",
         _ => "history",
     };
 }

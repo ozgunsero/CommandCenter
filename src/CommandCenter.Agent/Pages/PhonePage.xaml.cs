@@ -393,7 +393,7 @@ public sealed partial class PhonePage : Page
             "metric" => new(t.Icon, Label("metric") ?? t.Title, t.Title),
             "topprocs" or "processes" => new(t.Icon, t.Title, Label("sort")),
             "quota" => new(t.Icon, t.Title, Label("provider")),
-            "zelora-button" => new(t.Icon, Label("action") ?? t.Title, "Zelora Tune"),
+            "zelora-button" => new(w.Option("action") switch { "work" => "mode-work", "boost" => "boost", _ => "mode-game" }, Label("action") ?? t.Title, "Zelora Tune"),
             "weather" when Place.NameOf(w.Option("place")) is null => new(t.Icon, t.Title, "Şehir seçilmedi"),
             _ => new(t.Icon, t.Title, Label("look"), t.Type, t.Look is null ? null : w.Option("look")),
         };

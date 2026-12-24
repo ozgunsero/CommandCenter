@@ -97,5 +97,8 @@ public static class BrandIconSet
         ["codex"] = "Codex",
         ["antigravity"] = "Antigravity",
         ["cat-services"] = "Hizmetler",
+        ["mode-game"] = "Oyun modu",
+        ["mode-work"] = "Çalışma modu",
+        ["boost"] = "Hızlandır",
     };
 }

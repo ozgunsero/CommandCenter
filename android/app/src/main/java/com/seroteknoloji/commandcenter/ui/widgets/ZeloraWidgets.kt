@@ -8,12 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.RocketLaunch
-import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,7 +17,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -40,24 +34,26 @@ import com.seroteknoloji.commandcenter.protocol.Scopes
 import com.seroteknoloji.commandcenter.protocol.ZELORA_TIMEOUT_MS
 import com.seroteknoloji.commandcenter.protocol.ZeloraMode
 import com.seroteknoloji.commandcenter.protocol.ZeloraState
+import com.seroteknoloji.commandcenter.ui.icons.BrandIcon
 import com.seroteknoloji.commandcenter.ui.icons.BrandIconData
+import com.seroteknoloji.commandcenter.ui.icons.BrandIconDef
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** PC'deki Zelora Tune: oyun modu, çalışma modu, hızlandırma. */
 val ZeloraWidgets: List<WidgetDef> = listOf(
-    WidgetDef("zelora", "Zelora Tune", "Oyun modu, çalışma modu ve hızlandırma düğmeleri.", BrandIconData.dashboard, WidgetCategory.Control,
+    WidgetDef("zelora", "Zelora Tune", "Oyun modu, çalışma modu ve hızlandırma düğmeleri.", BrandIconData.boost, WidgetCategory.Control,
         CellSize(4, 2), scope = Scopes.ZELORA_CONTROL, cap = "zelora") { ZeloraContent(ZeloraAction.entries) },
-    WidgetDef("zelora-button", "Zelora Tune düğmesi", "Tek dokunuşla oyun modu, çalışma modu ya da hızlandırma.", BrandIconData.dashboard, WidgetCategory.Control,
+    WidgetDef("zelora-button", "Zelora Tune düğmesi", "Tek dokunuşla oyun modu, çalışma modu ya da hızlandırma.", BrandIconData.boost, WidgetCategory.Control,
         CellSize(2, 2), scope = Scopes.ZELORA_CONTROL, cap = "zelora", options = listOf(WidgetOption("action", "İşlev", "game",
             ZeloraAction.entries.map { it.id to it.label }))) {
         ZeloraContent(listOf(ZeloraAction.entries.firstOrNull { it.id == option("action") } ?: ZeloraAction.Game))
     },
 )
 
-internal enum class ZeloraAction(val id: String, val label: String, val icon: ImageVector) {
-    Game("game", "Oyun modu", Icons.Filled.SportsEsports),
-    Work("work", "Çalışma modu", Icons.Filled.Work),
-    Boost("boost", "Hızlandır", Icons.Filled.RocketLaunch),
+internal enum class ZeloraAction(val id: String, val label: String, val icon: BrandIconDef) {
+    Game("game", "Oyun modu", BrandIconData.modeGame),
+    Work("work", "Çalışma modu", BrandIconData.modeWork),
+    Boost("boost", "Hızlandır", BrandIconData.boost),
 }
 
 /** Zelora'ya ulaşılamıyorsa ne yapılacağı; düğmeler kullanılabiliyorsa null. */
@@ -127,12 +123,17 @@ private fun ZeloraButton(action: ZeloraAction, on: Boolean, working: Boolean, en
             val scale = LocalDensity.current.fontScale
             val tall = maxHeight / scale >= 84.dp   // iki satır ad ve durum sığar
             val roomy = tall && maxWidth / scale >= 88.dp
+            val wordsFit = maxWidth / scale >= 52.dp
             val note = when { working -> "Sürüyor"; !isMode -> null; on -> "Açık"; else -> "Kapalı" }
+            // Yazıdan kalan yere göre: ince çizgili simge olabildiğince büyük dursun.
+            val textLines = (if (roomy) 20.dp else if (maxWidth / scale < 88.dp) 32.dp else 16.dp) + if (tall) 20.dp else 0.dp
+            val glyph = minOf(maxHeight - textLines * scale - 12.dp, maxWidth - 8.dp).coerceIn(28.dp, 80.dp)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                val glyph = if (roomy) 32.dp else 26.dp
                 if (working) CircularProgressIndicator(Modifier.size(glyph), strokeWidth = 3.dp, color = if (on) cs.onPrimaryContainer else cs.primary)
-                else Icon(action.icon, null, Modifier.size(glyph), tint = if (on) cs.onPrimaryContainer else cs.primary)
-                Text(action.label, style = if (roomy) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center,
+                else BrandIcon(action.icon, size = glyph)
+                val small = MaterialTheme.typography.labelMedium
+                // En dar düğmede büyütülmüş yazı sözcüğü ortadan böler; orada yazı büyümez.
+                Text(action.label, style = if (roomy) MaterialTheme.typography.titleSmall else if (wordsFit) small else small.copy(fontSize = small.fontSize / scale, lineHeight = small.lineHeight / scale), textAlign = TextAlign.Center,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (tall && note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = if (on) cs.onPrimaryContainer else cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
