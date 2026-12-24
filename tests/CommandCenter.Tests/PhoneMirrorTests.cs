@@ -272,7 +272,7 @@ public class PhoneMirrorGeometryTests
 }
 
 /// <summary>Telefonsuz adb: yönlendirmeyi gerçek bir yerel soketle, sunucuyu verilen baytlarla taklit eder.</summary>
-internal sealed class FakeAdb : IMirrorAdb
+internal sealed class FakeMirrorAdb : IMirrorAdb
 {
     public readonly List<string> Log = [];
     public readonly TaskCompletionSource ServerStopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -352,7 +352,7 @@ public class PhoneMirrorSessionTests
 {
     private static readonly byte[] Live = [.. Wire.Start(), .. Wire.Session(8, 8), .. Wire.Packet([1], 1)];
 
-    private static (MirrorSession Session, RecordingSink Sink, List<MirrorState> States) New(FakeAdb adb)
+    private static (MirrorSession Session, RecordingSink Sink, List<MirrorState> States) New(FakeMirrorAdb adb)
     {
         var sink = new RecordingSink();
         var s = new MirrorSession(adb, "SERI", MirrorOptions.For(PhoneLink.Usb), sink);
@@ -361,13 +361,13 @@ public class PhoneMirrorSessionTests
         return (s, sink, states);
     }
 
-    private static async Task<MirrorException> FailsAsync(FakeAdb adb) =>
+    private static async Task<MirrorException> FailsAsync(FakeMirrorAdb adb) =>
         await Assert.ThrowsAsync<MirrorException>(() => New(adb).Session.RunAsync(default).WaitAsync(TimeSpan.FromSeconds(10)));
 
     [Fact]
     public async Task ShowsTheScreenUntilStoppedAndLeavesNothingBehind()
     {
-        var adb = new FakeAdb { Bytes = Live };
+        var adb = new FakeMirrorAdb { Bytes = Live };
         var (s, sink, states) = New(adb);
         using var stop = new CancellationTokenSource();
         var run = s.RunAsync(stop.Token);
@@ -385,10 +385,10 @@ public class PhoneMirrorSessionTests
     [Fact]
     public async Task LostConnectionIsReported()
     {
-        Assert.Equal(MirrorFailure.ConnectionLost, (await FailsAsync(new FakeAdb { Bytes = Live, CloseAfterBytes = true })).Failure);
+        Assert.Equal(MirrorFailure.ConnectionLost, (await FailsAsync(new FakeMirrorAdb { Bytes = Live, CloseAfterBytes = true })).Failure);
 
         // Durağan ekranda akış susar; telefonun gittiği adb listesinden öğrenilir.
-        var (s, sink, states) = New(new FakeAdb { Bytes = Live });
+        var (s, sink, states) = New(new FakeMirrorAdb { Bytes = Live });
         var run = s.RunAsync(default);
         await sink.FirstPacket.Task.WaitAsync(TimeSpan.FromSeconds(10));
         s.PhoneGone();
@@ -399,7 +399,7 @@ public class PhoneMirrorSessionTests
     [Fact]
     public async Task SoundControlAndClipboardRunBesideThePicture()
     {
-        var adb = new FakeAdb { Bytes = Live, More = [[.. "\0raw"u8, .. Wire.Packet([1, 2, 3, 4])], Wire.Copied("ağ")] };
+        var adb = new FakeMirrorAdb { Bytes = Live, More = [[.. "\0raw"u8, .. Wire.Packet([1, 2, 3, 4])], Wire.Copied("ağ")] };
         var (sink, audio) = (new RecordingSink(), new RecordingAudio());
         var s = new MirrorSession(adb, "SERI", MirrorOptions.For(PhoneLink.Usb) with { Control = true, Clipboard = true }, sink, audio);
         var copied = new TaskCompletionSource<string>();
@@ -424,7 +424,7 @@ public class PhoneMirrorSessionTests
     [Fact]
     public async Task PictureGoesOnWithoutSoundAndWithoutKeyboard()
     {
-        var adb = new FakeAdb { Bytes = Live, More = [[0, 0, 0, 0], []], Keyboard = false };
+        var adb = new FakeMirrorAdb { Bytes = Live, More = [[0, 0, 0, 0], []], Keyboard = false };
         var (sink, audio) = (new RecordingSink(), new RecordingAudio());
         var s = new MirrorSession(adb, "SERI", MirrorOptions.For(PhoneLink.Usb) with { Control = true }, sink, audio);
         using var stop = new CancellationTokenSource();
@@ -450,7 +450,7 @@ public class PhoneMirrorSessionTests
     [Fact]
     public async Task RefusedPushNeverStartsTheServer()
     {
-        var adb = new FakeAdb { Push = (1, "adb.exe: device unauthorized.") };
+        var adb = new FakeMirrorAdb { Push = (1, "adb.exe: device unauthorized.") };
         Assert.Equal(MirrorFailure.Unauthorized, (await FailsAsync(adb)).Failure);
         Assert.DoesNotContain("start", adb.Log);
     }
@@ -458,7 +458,7 @@ public class PhoneMirrorSessionTests
     [Fact]
     public async Task ServerThatCannotStartGivesItsOwnReasonAndIsRemovedFromThePhone()
     {
-        var adb = new FakeAdb { Crash = "[server] ERROR: Could not create default video encoder for h264" };
+        var adb = new FakeMirrorAdb { Crash = "[server] ERROR: Could not create default video encoder for h264" };
         var ex = await FailsAsync(adb);
         Assert.Equal((MirrorFailure.ServerFailed, "Could not create default video encoder for h264"), (ex.Failure, ex.Detail));
         Assert.Equal(["forward --remove", "shell rm"], adb.Log[^2..]);

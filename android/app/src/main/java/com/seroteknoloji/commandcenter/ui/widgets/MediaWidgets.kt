@@ -54,7 +54,7 @@ val MediaWidgets: List<WidgetDef> = listOf(
     WidgetDef("media", "Medya ve ses", "Çalan parça, oynatıcı düğmeleri, oynatıcı ve sistem sesi, çıkış aygıtı",
         BrandIconData.media, WidgetCategory.Media, CellSize(4, 3), scope = Scopes.MEDIA_CONTROL) { MediaPanel(MediaPart.entries) },
     WidgetDef("nowplaying", "Şu an çalan", "Çalan parça ve oynatıcı düğmeleri",
-        BrandIconData.play, WidgetCategory.Media, CellSize(3, 2), scope = Scopes.MEDIA_CONTROL) { MediaPanel(NowPlayingParts) },
+        BrandIconData.nowplaying, WidgetCategory.Media, CellSize(3, 2), scope = Scopes.MEDIA_CONTROL) { MediaPanel(NowPlayingParts) },
     WidgetDef("volume", "Ses", "Tek ses kaydırıcısı ve sessiz düğmesi",
         BrandIconData.volume, WidgetCategory.Media, CellSize(3, 2), scope = Scopes.MEDIA_CONTROL,
         options = listOf(WidgetOption("target", "Hangi ses", "system", listOf("system" to "Sistem sesi", "player" to "Oynatıcı sesi")))) { VolumeWidget() },
@@ -213,7 +213,7 @@ private fun WidgetScope.AudioDeviceWidget() = WithMedia { v ->
         DevicePicker(v.status.devices, { setDevice(it) }, { noDevices(v) }, Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    BrandIcon(def.icon, size = 18.dp)
+                    BrandIcon(def.icon, size = 22.dp)
                     Text(def.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(start = 8.dp))
                     Icon(Icons.Filled.ArrowDropDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

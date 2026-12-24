@@ -9,7 +9,5 @@
     <color name="widget_text">#FFFFFFFF</color>
     <color name="widget_text2">#E6FFFFFF</color>
     <color name="widget_text_shadow">#8C000000</color>
-    <color name="widget_brand">#FF2E9BFF</color>
-    <color name="widget_accent">#FFFF8A1F</color>
     <color name="widget_button">#33FFFFFF</color>
 </resources>

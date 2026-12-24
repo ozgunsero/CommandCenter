@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Cihazlar">
-  <path d="M4 5h12a1 1 0 0 1 1 1v3" stroke="#2E9BFF"/>
-  <path d="M10 17H4a1 1 0 0 1-1-1V6" stroke="#2E9BFF"/>
-  <path d="M2 17h8" stroke="#2E9BFF"/>
-  <path d="M15 11h5a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 20 21h-5a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 15 11z" stroke="#2E9BFF"/>
-  <path d="M16.8 18.5h1.4" stroke="#FF8A1F"/>
-</svg>

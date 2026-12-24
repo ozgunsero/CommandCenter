@@ -68,7 +68,7 @@ val PowerChoices = listOf(
     PowerChoice("lock", "Kilitle", BrandIconData.lockClosed, null),
     PowerChoice("sleep", "Uyku", BrandIconData.sleep, "PC uyku moduna geçsin mi? Açık işler kaybolmaz ama bağlantı kopar."),
     PowerChoice("restart", "Yeniden başlat", BrandIconData.restart, "PC 10 saniye sonra yeniden başlatılacak. Kaydedilmemiş işler kaybolabilir. PC'de 'shutdown /a' ile iptal edilebilir."),
-    PowerChoice("shutdown", "Kapat", BrandIconData.power, "PC 10 saniye sonra kapatılacak. Kaydedilmemiş işler kaybolabilir."),
+    PowerChoice("shutdown", "Kapat", BrandIconData.shutdown, "PC 10 saniye sonra kapatılacak. Kaydedilmemiş işler kaybolabilir."),
     PowerChoice("signout", "Oturumu kapat", BrandIconData.signout, "Windows oturumu hemen kapatılacak. Açık uygulamalar kapanır."),
 )
 
@@ -195,7 +195,7 @@ fun PowerSheet(graph: AppGraph, actions: PcActions, state: ConnState, profile: P
     confirm?.let { p ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            icon = { BrandIcon(p.icon, size = 28.dp) },
+            icon = { BrandIcon(p.icon, size = 32.dp) },
             title = { Text("${p.label}?") },
             text = { Text(p.confirm.orEmpty()) },
             confirmButton = {
@@ -216,8 +216,8 @@ private fun PanelCard(item: PanelItem, suggested: Boolean, busy: Boolean, modifi
     Surface(onClick, modifier.heightIn(min = 72.dp).blockedState(item).semantics { role = Role.Button }, enabled = !busy, shape = CardShape,
         color = if (suggested) colors.primary else colors.surfaceContainerHigh, contentColor = if (suggested) colors.onPrimary else colors.onSurface) {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (busy) CircularProgressIndicator(Modifier.size(24.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
-            else BrandIcon(item.icon, size = 24.dp, tint = if (suggested) LocalContentColor.current else null)
+            if (busy) CircularProgressIndicator(Modifier.size(30.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
+            else BrandIcon(item.icon, size = 30.dp, tint = if (suggested) LocalContentColor.current else null)
             Text(item.label, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
     }

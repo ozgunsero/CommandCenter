@@ -50,7 +50,7 @@
                     <controls:SettingRow Icon="devices" Header="PC adı" Description="Telefonda ve tabletlerde bu adla görünür">
                         <TextBox x:Name="PcName" MaxLength="32" Width="260" LostFocus="OnPcNameLostFocus" AutomationProperties.Name="PC adı" />
                     </controls:SettingRow>
-                    <controls:SettingRow Icon="power" Header="Tepside başla" Description="Windows açılışında ve sonraki başlatmalarda pencere açılmadan bildirim alanında çalışır">
+                    <controls:SettingRow Icon="window" Header="Tepside başla" Description="Windows açılışında ve sonraki başlatmalarda pencere açılmadan bildirim alanında çalışır">
                         <ToggleSwitch x:Name="StartMinimized" Toggled="OnGeneralToggled" OnContent="Açık" OffContent="Kapalı" AutomationProperties.Name="Tepside başla" />
                     </controls:SettingRow>
 
@@ -184,7 +184,7 @@
                     <controls:SettingRow Icon="folder" Header="GitHub deposu" Description="sahip/ad biçiminde">
                         <TextBox x:Name="UpdateRepo" Width="260" LostFocus="OnRepoLostFocus" AutomationProperties.Name="GitHub deposu" />
                     </controls:SettingRow>
-                    <controls:SettingRow x:Name="TokenRow" Icon="lock" Header="Erişim anahtarı (token)">
+                    <controls:SettingRow x:Name="TokenRow" Icon="lock-closed" Header="Erişim anahtarı (token)">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <PasswordBox x:Name="TokenBox" Width="240" PlaceholderText="github_pat_…" AutomationProperties.Name="GitHub erişim anahtarı" />
                             <Button Content="Kaydet" Click="OnSaveToken" />
@@ -216,7 +216,7 @@
                             <TextBlock x:Name="UnlockStatus" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                         </controls:SettingRow.Footer>
                     </controls:SettingRow>
-                    <controls:SettingRow x:Name="BootUnlockRow" Icon="power" Header="Açılışta da telefondan giriş"
+                    <controls:SettingRow x:Name="BootUnlockRow" Icon="signin" Header="Açılışta da telefondan giriş"
                                          Description="Bilgisayar açıldıktan ya da yeniden başladıktan sonraki ilk girişi de telefondan yaparsınız. Oturum açılmamışken ağı yalnızca bu iş için dinleyen küçük bir Windows hizmeti çalışır.">
                         <ToggleSwitch x:Name="BootUnlock" Toggled="OnBootUnlockToggled" OnContent="Açık" OffContent="Kapalı" AutomationProperties.Name="Açılışta da telefondan giriş" />
                         <controls:SettingRow.Footer>

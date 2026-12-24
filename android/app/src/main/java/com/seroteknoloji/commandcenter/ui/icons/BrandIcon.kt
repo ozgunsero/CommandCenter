@@ -1,49 +1,40 @@
 package com.seroteknoloji.commandcenter.ui.icons
 
+import android.content.res.Resources
+import android.graphics.BitmapFactory
+import android.util.SparseArray
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.seroteknoloji.commandcenter.ui.theme.LocalStatus
+import com.seroteknoloji.commandcenter.ui.theme.LocalDark
 
-/** assets/icons/icons.json'daki bir ikon: p = birincil çizgi, a = vurgu çizgi, af/pf = dolgular. */
-data class BrandIconDef(
-    val name: String,
-    val label: String,
-    val primary: List<String>,
-    val accent: List<String>,
-    val accentFill: List<String>,
-    val primaryFill: List<String>,
-)
+/** Simge setinden kesilmiş bir resim ([dark]); [light]: aynı resmin açık tema için koyulaştırılmış renklisi. Liste: assets/icons/icons.json. */
+data class BrandIconDef(val name: String, val label: String, @param:DrawableRes val dark: Int, @param:DrawableRes val light: Int)
 
-fun BrandIconDef.toImageVector(primaryColor: Color, accentColor: Color): ImageVector {
-    val b = ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
-    fun nodes(d: String) = PathParser().parsePathString(d).toNodes()
-    primaryFill.forEach { b.addPath(nodes(it), fill = SolidColor(primaryColor)) }
-    primary.forEach { b.addPath(nodes(it), stroke = SolidColor(primaryColor), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) }
-    accent.forEach { b.addPath(nodes(it), stroke = SolidColor(accentColor), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) }
-    accentFill.forEach { b.addPath(nodes(it), fill = SolidColor(accentColor)) }
-    return b.build()
-}
+/** Resimler ekranda hep küçülür; mipmap ince çizgileri kırmadan küçültür. Yalnızca ana iş parçacığı kullanır. */
+private val bitmaps = SparseArray<ImageBitmap>()
+private fun bitmap(resources: Resources, @DrawableRes id: Int): ImageBitmap = bitmaps[id]
+    ?: BitmapFactory.decodeResource(resources, id, BitmapFactory.Options().apply { inScaled = false }).apply { setHasMipMap(true) }.asImageBitmap().also { bitmaps.put(id, it) }
 
 /**
- * Marka ikonu (mavi + tek turuncu vurgu). Dekoratiftir; anlamı yanındaki metin taşır.
- * [tint] verilirse tek renk çizilir (örn. seçili gezinme öğesi, renkli buton üstü).
+ * Marka simgesi, setin kendi renklerinde (camgöbeği ve turuncu); renk temasıyla değişmez. Dekoratiftir; anlamı yanındaki metin taşır.
+ * [tint] verilirse tek renk çizilir (örn. renkli düğme üstü).
  */
 @Composable
 fun BrandIcon(def: BrandIconDef, modifier: Modifier = Modifier, size: Dp = 24.dp, tint: Color? = null) {
-    val s = LocalStatus.current
-    val p = tint ?: s.brandPrimary
-    val a = tint ?: s.brandAccent
-    val vector = remember(def, p, a) { def.toImageVector(p, a) }
-    Image(vector, contentDescription = null, modifier = modifier.size(size))
+    val resources = LocalResources.current
+    val id = if (LocalDark.current) def.dark else def.light
+    Image(remember(id) { bitmap(resources, id) }, contentDescription = null, modifier = modifier.size(size),
+        colorFilter = tint?.let { ColorFilter.tint(it) }, filterQuality = FilterQuality.High)
 }

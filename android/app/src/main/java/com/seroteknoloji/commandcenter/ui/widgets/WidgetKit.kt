@@ -66,7 +66,7 @@ fun WidgetCard(
     Surface(modifier.fillMaxSize(), shape = WidgetShape, color = cs.surfaceContainer, border = BorderStroke(1.dp, cs.outlineVariant)) {
         Column((if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).fillMaxSize().padding(padding)) {
             if (title != null) Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (icon != null) { BrandIcon(icon, size = 18.dp); Spacer(Modifier.width(8.dp)) }
+                if (icon != null) { BrandIcon(icon, size = 22.dp); Spacer(Modifier.width(8.dp)) }
                 Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).semantics { heading() })
                 trailing()
@@ -78,11 +78,11 @@ fun WidgetCard(
 
 /** İçerik yerine kısa açıklama: izin kapalı, bağlantı yok, tür tanınmıyor, liste boş. */
 @Composable
-fun WidgetMessage(icon: BrandIconDef, title: String, body: String, modifier: Modifier = Modifier) {
-    WidgetCard(modifier) {
+fun WidgetMessage(icon: BrandIconDef, title: String, body: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    WidgetCard(modifier, onClick = onClick) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BrandIcon(icon, size = 18.dp)
+                BrandIcon(icon, size = 22.dp)
                 Spacer(Modifier.width(8.dp))
                 Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

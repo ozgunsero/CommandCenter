@@ -112,7 +112,7 @@ fun Sparkline(values: List<Double?>, modifier: Modifier = Modifier, max: Double 
 @Composable
 fun ListRow(icon: BrandIconDef?, title: String, subtitle: String?, modifier: Modifier = Modifier, titleLines: Int = 1, trailing: (@Composable () -> Unit)? = null) {
     Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) { BrandIcon(icon, size = 22.dp); Spacer(Modifier.width(14.dp)) }
+        if (icon != null) { BrandIcon(icon, size = 28.dp); Spacer(Modifier.width(12.dp)) }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = titleLines, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)

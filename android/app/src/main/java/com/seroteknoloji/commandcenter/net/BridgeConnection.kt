@@ -80,6 +80,9 @@ object HttpClients {
         .writeTimeout(60, TimeUnit.SECONDS)
         .build()
 
+    /** İnternet (hava durumu): sistemin sertifika denetimiyle, PC bağlantısının ayarları olmadan. */
+    val web: OkHttpClient by lazy { OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build() }
+
     /** Sertifika parmak izine sabitlenmiş istemci. Ana bilgisayar adı doğrulanmaz: kimlik, IP değil SPKI'dır. */
     fun pinned(certFp: ByteArray, connectTimeoutMs: Long = 3000): OkHttpClient {
         val tm = SpkiPinningTrustManager(certFp)

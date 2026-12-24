@@ -60,3 +60,8 @@ limitations under the License.
 
 Ses düzeyi, ses çıkışı seçimi ve ekran yansıtmada telefonun sesinin çalınması NAudio (`NAudio.Wasapi` 3.3.0) ile yapılır.
 <https://naudio.github.io/NAudio/> — Copyright © Mark Heath 2026. MIT License: metni yukarıda, PhoneBox bölümündekiyle aynıdır.
+
+## Open-Meteo — hava durumu
+
+**Hava durumu** widget'ının verisi ve şehir araması [Open-Meteo.com](https://open-meteo.com/) hizmetinden gelir (veri: CC BY 4.0,
+yer adları: GeoNames). Ücretsiz hizmet yalnızca ticari olmayan kullanım içindir; ticari kullanım ücretli plan gerektirir.

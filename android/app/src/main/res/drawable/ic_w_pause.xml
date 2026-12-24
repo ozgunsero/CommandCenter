@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ana ekran widget'ı simgesi: setteki resim, düzgün küçülmesi için mipmap'li -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/set_pause" android:mipMap="true" android:filter="true" android:antialias="true"/>

@@ -10,7 +10,7 @@
             <Grid>
             <controls:LookPreview x:Name="Look" Margin="6" Visibility="Collapsed" />
             <StackPanel x:Name="Face" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="2">
-                <controls:BrandIcon x:Name="Icon" Size="20" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <controls:BrandIcon x:Name="Icon" Size="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <TextBlock x:Name="Title" FontSize="12" TextTrimming="CharacterEllipsis" TextAlignment="Center" VerticalAlignment="Center" />
                 <TextBlock x:Name="Detail" FontSize="11" TextTrimming="CharacterEllipsis" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>

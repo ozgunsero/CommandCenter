@@ -84,7 +84,7 @@ public sealed partial class AppsPage : Page
         var iconPath = App.Runtime.Catalog.IconFileFor(a);
         FrameworkElement icon = iconPath is not null
             ? new Image { Width = 24, Height = 24, Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(iconPath)), VerticalAlignment = VerticalAlignment.Center }
-            : new BrandIcon { Icon = a.Kind == "url" && !a.Target.StartsWith("http") ? "media" : a.Kind == "url" ? "globe" : "apps", Size = 20, VerticalAlignment = VerticalAlignment.Center };
+            : new BrandIcon { Icon = a.Kind == "url" && a.Target.StartsWith("http") ? "globe" : "app", Size = 24, VerticalAlignment = VerticalAlignment.Center };
         row.Children.Add(icon);
         return row;
     }
@@ -230,7 +230,7 @@ public sealed partial class AppsPage : Page
             Width = 4, Height = 28, CornerRadius = new CornerRadius(2),
             Background = tone is { } t ? new SolidColorBrush(t) : (Brush)Application.Current.Resources["ControlStrokeColorDefaultBrush"],
         });
-        lead.Children.Add(new BrandIcon { Icon = "macro", Size = 20, VerticalAlignment = VerticalAlignment.Center });
+        lead.Children.Add(new BrandIcon { Icon = "macro", Size = 24, VerticalAlignment = VerticalAlignment.Center });
         return Ui.RowWithLead(lead, m.Name, $"{m.Steps.Count} adım: {string.Join(" → ", m.Steps.Take(4).Select(Describe))}{(m.Steps.Count > 4 ? " …" : "")}{cmd} · {ColorRoles.FirstOrDefault(c => c.Role == m.ColorRole).Label ?? "Nötr"}", actions);
     }
 

@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Eşleştir">
-  <path d="M4.5 3.5h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z" stroke="#1570DB"/>
-  <path d="M14.5 3.5h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z" stroke="#1570DB"/>
-  <path d="M4.5 13.5h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z" stroke="#1570DB"/>
-  <path d="M14 14h2.5v2.5" stroke="#D9650B"/>
-  <path d="M20.5 14v6.5H18" stroke="#D9650B"/>
-  <path d="M14 19.5v1" stroke="#D9650B"/>
-</svg>

@@ -196,7 +196,7 @@ private fun WidgetScope.GaugeWidget() {
         WidgetCard(Modifier.spoken(if (stale) "$StaleText: ${g.a11y}" else g.a11y, if (temp) "Kullanımı göster" else "Sıcaklığı göster", toggle),
             onClick = toggle, padding = pad) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-                if (showIcon) BrandIcon(g.icon, size = 18.dp)
+                if (showIcon) BrandIcon(g.icon, size = 22.dp)
                 Text(if (stale && !showStatus) "${g.title} · son" else g.title, style = MaterialTheme.typography.titleSmall,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (showStatus) StatusPill(if (stale) "neutral" else g.role, status)
@@ -232,7 +232,7 @@ private fun WidgetScope.NetworkWidget() {
         val titled = !side || (maxHeight - pad * 2) / scale >= 60.dp   // büyük yazıda başlık değil hızlar kalsın
         val values: @Composable () -> Unit = {
             if (titled || stale) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                BrandIcon(def.icon, size = 18.dp)
+                BrandIcon(def.icon, size = 22.dp)
                 Text(def.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, modifier = Modifier.weight(1f))
                 if (stale) StatusPill("neutral", StaleText)
             }

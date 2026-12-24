@@ -47,7 +47,7 @@ public sealed record LayoutDoc(int Version, IReadOnlyList<LayoutPage> Pages);
 /// <param name="Size">Bu görünüm eklenirken türün boyu yerine denenen boy.</param>
 public sealed record WidgetChoice(string Value, string Label, string? Group = null, WidgetSizes? Size = null);
 
-/// <param name="Source">Seçenekler PC'den gelir: "macros" ya da "apps". Boşsa <paramref name="Choices"/> kullanılır.</param>
+/// <param name="Source">Seçenekler PC'den gelir: "macros", "apps" ya da "places" (şehir araması). Boşsa <paramref name="Choices"/> kullanılır.</param>
 public sealed record WidgetOption(string Key, string Label, string Default, IReadOnlyList<WidgetChoice> Choices, string? Source = null);
 
 public sealed record WidgetSizes(CellSize Portrait, CellSize Landscape)

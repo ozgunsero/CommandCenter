@@ -1,12 +1,13 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 
 namespace CommandCenter.Agent.Controls;
 
 /// <summary>
-/// Marka ikon setinden (assets/icons/icons.json) bir ikon. Temaya göre açık/koyu SVG varyantını seçer.
+/// Marka ikon setinden (assets/icons/icons.json) bir ikon. Temaya göre açık/koyu resmini seçer.
 /// Dekoratiftir: erişilebilir ad, ikonun yanındaki metinden gelmelidir.
 /// </summary>
 public sealed partial class BrandIcon : Control
@@ -48,13 +49,14 @@ public sealed partial class BrandIcon : Control
         _image.Source = Source(Icon, ActualTheme, Size);
     }
 
-    public static SvgImageSource Source(string icon, ElementTheme theme, double size) =>
-        new(new Uri(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "Icons", theme == ElementTheme.Light ? "light" : "dark", icon + ".svg")))
-        {
-            RasterizePixelWidth = size * 2,
-            RasterizePixelHeight = size * 2,
-        };
+    /// <summary>Resim, ekrandaki boyda çözülür; böylece ince çizgiler düzgün küçülür.</summary>
+    public static ImageSource Source(string icon, ElementTheme theme, double size) => new BitmapImage
+    {
+        DecodePixelType = DecodePixelType.Logical,
+        DecodePixelWidth = (int)Math.Ceiling(size),
+        UriSource = new Uri(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "Icons", theme == ElementTheme.Light ? "light" : "dark", icon + ".png")),
+    };
 
     /// <summary>NavigationView vb. IconElement bekleyen yerler için.</summary>
-    public static ImageIcon Element(string icon, ElementTheme theme) => new() { Source = Source(icon, theme, 20) };
+    public static ImageIcon Element(string icon, ElementTheme theme) => new() { Source = Source(icon, theme, 24) };
 }

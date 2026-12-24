@@ -6,6 +6,17 @@ Android telefon/tabletten Windows PC'ye Wi-Fi veya USB kablo üzerinden bağlan�
 
 - **Ekran yansıtma (PC, sol menü):** Android telefonun canlı ekranı PC'de ayrı bir pencerede açılır; telefonla birlikte döner, boyutlandırılır, F11 ile tam ekran olur. PC'ye eşleşmiş telefonun ekranı uygulamanın kendi bağlantısından (Wi-Fi, USB, VPN) gelir; ikinci bir eşleştirme gerekmez, telefon her seferinde izin sorar (telefon uygulamasının da güncel olması gerekir). USB hata ayıklaması açık telefon kabloyla takılırsa PC'nin fare ve klavyesiyle de yönetilir (Türkçe harfler dahil), sesi PC'den çalar (Android 11+), kopyalanan metin iki yönde taşınır; üçü de sayfadan ayrı ayrı kapatılabilir. (scrcpy sunucusu, Apache-2.0; bkz. [tasarım notu](docs/ekran-yansitma/tasarim.md) ve THIRD-PARTY-NOTICES.md.)
 
+## Sürüm 1.5.2
+
+- **Yeni simge seti:** PC ve telefon uygulamasındaki bütün simgeler, exe ve apk simgesi, ana ekran widget'ları ve tepsi simgesi yeni setten gelir. Simgeler yeniden çizilmedi; setin resimleri kullanılıyor. Açık temada renkleri okunaklı kalsın diye biraz koyulaşır; renk temasıyla değişmez.
+- **Hava durumu widget'ı:** Dört görünümü var: Sade, Ayrıntılı, Saatlik ve Günlük. Şehir PC'de, widget'ın ayarlarında aranıp seçilir. Veriyi telefon internetten kendisi alır; PC kapalıyken de çalışır, internet yokken son bilinen havayı gösterir. (Veri: Open-Meteo.com, CC BY 4.0.)
+- **Widget listesinde kategori simgeleri** (PC, Telefon ekranı): Donanım, Saat ve hava, Medya ve ses, Kontrol, Ekran, Pano ve dosya.
+- **Kapat ile Güç'ün simgesi ayrıldı;** oynat ve duraklat, simgenin kendi halkasıyla daha büyük bir düğme oldu.
+- **Touchpad'de düğme yok:** Sol tık ve sağ tık düğmeleri kalktı, pad widget'ın bütün alanını kaplıyor; yatayda belirgin biçimde büyüdü. Dokunma sol tık, iki parmakla dokunma sağ tık, basılı tutup sürükleme taşıma, iki parmakla sürükleme kaydırmadır.
+- **Büyütme düğmesi** pad'in sağ üst köşesinde ve artık küçük touchpad'lerde de var.
+- **Ekran okuyucu:** Sol ve sağ tık, touchpad'in eylemleri olarak sunulur.
+- **USB:** Arka planda biriken `adb track-devices` süreçleri düzeldi; uygulama kapanınca ya da çökünce izleyici de kapanır.
+
 ## Sürüm 1.5.1
 
 Telefonun sayfaları artık PC'den diziliyor.
@@ -65,7 +76,7 @@ Telefon uygulamasını açmadan PC'yi ana ekrandan yönetmek için:
 
 > Arayüz kuralı: PC (WinUI 3) ve Android (Jetpack Compose) arayüzleri **`ui-ux-pro-max` skill'i** ile tasarlanır ve yazılır. Tasarım sistemi: [design-system/commandcenter/MASTER.md](design-system/commandcenter/MASTER.md).
 
-Marka ve ikonlar: [assets/icons/preview.html](assets/icons/preview.html) (kaynak: `assets/icons/icons.json`, referans: `design-system/commandcenter/brand/icon-pack-reference.jpg`).
+Marka ve ikonlar: [assets/icons/preview.html](assets/icons/preview.html) (kaynak: `assets/icons/icons.json`, simge setleri: `design-system/commandcenter/brand/icon-set-1.5.2*.webp`).
 
 ## Faz 1 belgeleri
 

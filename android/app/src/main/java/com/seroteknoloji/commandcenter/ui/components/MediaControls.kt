@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -120,17 +119,18 @@ fun Transport(playing: Boolean, onKey: (String) -> Unit, modifier: Modifier = Mo
     Row(modifier.widthIn(max = 232.dp).fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
         GlyphButton(BrandIconData.prev, "Önceki parça") { onKey("prev") }
         val label = if (playing) "Duraklat" else "Oynat"
-        FilledIconButton(onClick = { onKey("play_pause") }, modifier = Modifier.size(56.dp).semantics { contentDescription = label }) {
-            BrandIcon(if (playing) BrandIconData.pause else BrandIconData.play, size = 24.dp, tint = MaterialTheme.colorScheme.onPrimary)
+        // Simgenin kendi halkası düğmenin çerçevesidir; ayrıca dolgu çizilmez.
+        IconButton(onClick = { onKey("play_pause") }, modifier = Modifier.size(56.dp).semantics { contentDescription = label }) {
+            BrandIcon(if (playing) BrandIconData.pause else BrandIconData.play, size = 48.dp)
         }
         GlyphButton(BrandIconData.next, "Sonraki parça") { onKey("next") }
     }
 }
 
-/** Dolgusuz ikon düğmesi: 48 dp dokunma alanı, 22 dp ikon; yan yana gelince aradaki boşluğu ikonun çevresi verir. */
+/** Dolgusuz ikon düğmesi: 48 dp dokunma alanı, 26 dp simge; yan yana gelince aradaki boşluğu ikonun çevresi verir. */
 @Composable
 private fun GlyphButton(icon: BrandIconDef, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = modifier.size(48.dp).semantics { contentDescription = label }) { BrandIcon(icon, size = 22.dp) }
+    IconButton(onClick = onClick, modifier = modifier.size(48.dp).semantics { contentDescription = label }) { BrandIcon(icon, size = 26.dp) }
 }
 
 /** Etiket ikonlara ve kaydırıcı düğmesine değmesin diye ses satırına eklenen boy (dp). [sp]: bir sp'nin dp karşılığı. */

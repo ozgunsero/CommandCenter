@@ -111,14 +111,13 @@ class TouchpadTest {
         assertEquals(0 to 240, sum("scroll")); assertEquals(0 to 0, sum("move")); assertFalse("click:left" in text)
     }
 
-    @Test fun heldButtonDragsWithTheOtherFinger() {
+    @Test fun tapWithoutAFingerClicksOnceAndHoldsNothing() {
         val e = engine()
-        e.press("left", t); e.press("left", t)
-        e.down(1, 50f, 50f, t); e.drag(1, 50f, 50f, 40f, 0f); e.up(1, t)
-        assertTrue(e.active)
-        e.release("left", t); e.release("left", t)
-        assertEquals(1, sent.count { it.action == "down" }); assertEquals(PointerInput("up"), sent.last())
+        e.tap("left", t); e.tap("right", t)
+        assertEquals(listOf("left", "right"), sent.map { it.button }); assertTrue(sent.all { it.action == "click" })
         assertFalse(e.active)
+        e.down(1, 50f, 50f, t); t += 50; e.up(1, t)          // sonraki gerçek dokunuş da tıklar
+        assertEquals(3, sent.count { it.action == "click" })
     }
 
     @Test fun slowNetworkMergesMovesButKeepsTheOrder() {

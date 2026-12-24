@@ -127,7 +127,7 @@ fun WelcomeScreen(onScan: () -> Unit, onLink: (String) -> Unit) {
     }
     val start: @Composable () -> Unit = {
         Button(onClick = onScan, modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(min = 52.dp)) {
-            BrandIcon(BrandIconData.pair, size = 20.dp, tint = MaterialTheme.colorScheme.onPrimary)
+            BrandIcon(BrandIconData.pair, size = 24.dp, tint = MaterialTheme.colorScheme.onPrimary)
             Spacer(Modifier.size(8.dp)); Text("QR kodu tara")
         }
         TextButton(onClick = { manual = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Kodu elle yapıştır") }

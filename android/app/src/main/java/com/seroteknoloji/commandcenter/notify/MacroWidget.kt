@@ -113,10 +113,8 @@ class MacroWidget : AppWidgetProvider() {
             val v = RemoteViews(context.packageName, R.layout.widget_macro).apply {
                 setTextViewText(R.id.w_macro_name, e?.name ?: "Makro seçin")
                 setContentDescription(android.R.id.background, e?.let { "Makro ${it.name}. Çalıştır" } ?: "Makro seçin")
-                if (tone != null) {
-                    setImageViewResource(R.id.w_macro_icon, R.drawable.ic_w_macro_mono)
-                    setInt(R.id.w_macro_icon, "setColorFilter", tone.toArgb())
-                } else setImageViewResource(R.id.w_macro_icon, R.drawable.ic_w_macro)
+                setImageViewResource(R.id.w_macro_icon, R.drawable.ic_w_macro)
+                setInt(R.id.w_macro_icon, "setColorFilter", tone?.toArgb() ?: 0)          // 0: simge kendi renklerinde
                 val click = if (e != null) android.app.PendingIntent.getBroadcast(context, widgetId,
                     Intent(context, MacroWidget::class.java).setAction(ACTION_RUN).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId),
                     android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)

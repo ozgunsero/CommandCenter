@@ -51,7 +51,7 @@ public sealed partial class MetricTile : UserControl
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var ic = new BrandIcon { Icon = icon, Size = 20 };
+        var ic = new BrandIcon { Icon = icon, Size = 24 };
         var t = new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(t, 1);
         Grid.SetColumn(_badge, 2);
@@ -91,7 +91,7 @@ public static class Ui
 
     /// <summary>Liste satırı: ikon, başlık/alt satır, sağda içerik.</summary>
     public static Grid Row(string? icon, string title, string? subtitle, UIElement? trailing = null) =>
-        RowWithLead(icon is null ? null : new BrandIcon { Icon = icon, Size = 20, VerticalAlignment = VerticalAlignment.Center }, title, subtitle, trailing);
+        RowWithLead(icon is null ? null : new BrandIcon { Icon = icon, Size = 24, VerticalAlignment = VerticalAlignment.Center }, title, subtitle, trailing);
 
     /// <summary>Başında özel bir öğe (ör. renkli şerit + simge) olan satır.</summary>
     public static Grid RowWithLead(UIElement? lead, string title, string? subtitle, UIElement? trailing = null)

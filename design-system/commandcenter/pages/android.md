@@ -6,7 +6,7 @@ Kaynak: `ui-ux-pro-max` → `--stack jetpack-compose`, `--domain ux`, `reference
 - Jetpack Compose + Material 3. **Dinamik renk (Material You) kapalı**: marka renkleri MASTER'daki tablodan `lightColorScheme` / `darkColorScheme` olarak gelir.
 - Tema: sistem, açık, koyu (uygulama içi ayar). Koyu tema kontrastı ayrıca kontrol edilir; normal metin ≥ 4.5:1.
 - Tipografi: Material 3 ölçeği. Sayılar `fontFeatureSettings = "tnum"` (sabit genişlik) ile gösterilir, metrik değerler `titleLarge`/`headlineSmall`.
-- İkonlar: `assets/icons/icons.json` kaynağından üretilen `BrandIcons` (ImageVector). Mavi ana renk ve turuncu vurgu tema renklerinden gelir. Emoji ya da raster ikon kullanılmaz. Genel UI glifleri (geri, kapat, ekle) için Material Symbols kullanılır.
+- Simgeler: kullanıcının simge setinden kesilmiş resimler (`assets/icons/set`, liste `assets/icons/icons.json`, üretici `tools/CommandCenter.IconGen`). Yeniden çizilmez, vektöre çevrilmez; renkleri (camgöbeği, turuncu) renk temasıyla değişmez, açık temada koyulaşır. Çok ayrıntılı oldukları için widget başlığında 22 dp'den, gezinmede 28 dp'den küçük kullanılmaz. Setteki bir simge yoksa çizmek yerine kullanıcıdan istenir; emoji kullanılmaz. Genel UI glifleri (geri, kapat, ekle) için Material Symbols kullanılır.
 
 ## Yerleşim
 - **Sayfalar widget'lardan oluşur** (`ui/widgets`). Izgara dikeyde 6×12, yatayda 12×6 hücredir; bir hücre telefonda iki yönde de yaklaşık 50×50 dp'dir. Sayfa kaydırılmaz, uzun listeler kendi widget'ının içinde kayar.

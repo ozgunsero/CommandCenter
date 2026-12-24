@@ -84,7 +84,7 @@ class MediaWidget : AppWidgetProvider() {
             val v = RemoteViews(context.packageName, R.layout.widget_media).apply {
                 setTextViewText(R.id.w_title, prefs.getString("t", null) ?: "PC medya")
                 setTextViewText(R.id.w_sub, prefs.getString("s", null) ?: "PC'deki oynatıcıyı yönetir")
-                setImageViewResource(R.id.w_play, if (playing) R.drawable.ic_cc_pause else R.drawable.ic_cc_play)
+                setImageViewResource(R.id.w_play, if (playing) R.drawable.ic_w_pause else R.drawable.ic_w_play)
                 setContentDescription(R.id.w_play, if (playing) "Duraklat" else "Oynat")
                 setOnClickPendingIntent(R.id.w_open, openApp(context))
                 setOnClickPendingIntent(R.id.w_prev, keyIntent(context, "prev", 1))
